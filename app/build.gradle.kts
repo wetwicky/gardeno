@@ -1,4 +1,5 @@
 import com.android.build.api.artifact.SingleArtifact
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
@@ -34,7 +35,12 @@ android {
 }
 
 kotlin {
-    jvmToolchain(17)
+    // ADR 0006: build on JDK 21, ship bytecode 17 (compileOptions above).
+    jvmToolchain(21)
+    compilerOptions {
+        jvmTarget = JvmTarget.JVM_17
+        freeCompilerArgs.add("-Xjdk-release=17")
+    }
 }
 
 dependencies {

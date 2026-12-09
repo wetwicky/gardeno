@@ -1,10 +1,19 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     alias(libs.plugins.kotlin.jvm)
 }
 
 kotlin {
-    jvmToolchain(17)
+    jvmToolchain(21)
+    // ADR 0006: build on JDK 21, ship bytecode 17.
+    compilerOptions {
+        jvmTarget = JvmTarget.JVM_17
+        freeCompilerArgs.add("-Xjdk-release=17")
+    }
 }
+
+tasks.withType<JavaCompile>().configureEach { options.release = 17 }
 
 dependencies {
     testImplementation(project(":core"))
