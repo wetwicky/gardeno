@@ -1,0 +1,58 @@
+# Native Android (Kotlin + Jetpack Compose, Gradle) and the Python frost-data tool.
+
+# Secrets, signing and local config
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.jks
+*.keystore
+*.p8
+key.properties
+local.properties
+google-services.json
+secrets.properties
+
+# Gradle and Android build output
+.gradle/
+build/
+**/build/
+.cxx/
+captures/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+.kotlin/
+
+# Logs
+*.log
+logs/
+
+# OS
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Editors and IDEs
+*~
+*.swp
+*.swo
+.idea/
+*.iml
+.vscode/
+*.code-workspace
+.cursor/*
+!.cursor/rules/
+!.cursor/skills/
+
+# Python (tools/frost-data)
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
