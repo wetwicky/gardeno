@@ -1,4 +1,4 @@
-# Native Android (Kotlin + Jetpack Compose, Gradle).
+# Native Android (Kotlin + Jetpack Compose, Gradle) and the Python frost-data tool.
 
 # Secrets, signing and local config
 .env
@@ -50,3 +50,9 @@ Desktop.ini
 .cursor/*
 !.cursor/rules/
 !.cursor/skills/
+
+# Python (tools/frost-data)
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
