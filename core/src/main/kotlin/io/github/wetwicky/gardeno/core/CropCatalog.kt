@@ -21,7 +21,7 @@ data class Crop(
     val fouineRow: String,
 )
 
-/** The MVP catalog: the 30 rows of Fouine §3, in report order. French names come from the old FR calendar. */
+/** The MVP catalog: the 30 rows of Fouine §3, in French alphabetical order. French names come from the old FR calendar. */
 object CropCatalog {
     private val INDOOR = PlantingMethod.INDOOR_START_TRANSPLANT
     private val INDOOR_AFTER_FROST = PlantingMethod.INDOOR_START_TRANSPLANT_AFTER_FROST
@@ -29,35 +29,35 @@ object CropCatalog {
     private val DIRECT_AFTER_FROST = PlantingMethod.DIRECT_SOW_AFTER_FROST
 
     val crops: List<Crop> = listOf(
+        Crop("garlic", "Ail", listOf(PlantingMethod.FALL_CLOVES), "Garlic"),
+        Crop("eggplants", "Aubergines", listOf(INDOOR_AFTER_FROST), "Eggplants"),
+        Crop("beets", "Betteraves", listOf(DIRECT), "Beets"),
+        Crop("broccoli", "Brocoli", listOf(INDOOR), "Broccoli"),
+        Crop("carrots", "Carottes", listOf(DIRECT), "Carrots"),
+        Crop("ground-cherries", "Cerises de terre", listOf(INDOOR_AFTER_FROST), "Ground cherries"),
+        Crop("cauliflower", "Chou-fleur", listOf(INDOOR), "Cauliflower"),
+        Crop("cabbage", "Choux", listOf(INDOOR), "Cabbage"),
+        Crop("brussels-sprouts", "Choux de Bruxelles", listOf(INDOOR), "Brussels sprouts"),
+        Crop("pumpkins", "Citrouilles", listOf(INDOOR_AFTER_FROST, DIRECT_AFTER_FROST), "Pumpkins"),
+        Crop("cucumbers", "Concombres", listOf(INDOOR_AFTER_FROST, DIRECT_AFTER_FROST), "Cucumbers"),
+        Crop("winter-squash", "Courges", listOf(INDOOR_AFTER_FROST, DIRECT_AFTER_FROST), "Winter squash"),
+        Crop("zucchini", "Courgettes", listOf(INDOOR_AFTER_FROST, DIRECT_AFTER_FROST), "Zucchini"),
+        Crop("spinach", "Épinards", listOf(DIRECT), "Spinach"),
+        Crop("fava-beans", "Fèves", listOf(DIRECT), "Fava beans (fèves/gourganes)"),
         Crop("strawberries", "Fraises", listOf(PlantingMethod.PERENNIAL_PLANTS), "Strawberries"),
         Crop("raspberries", "Framboises", listOf(PlantingMethod.PERENNIAL_CANES), "Raspberries"),
-        Crop("rhubarb", "Rhubarbe", listOf(PlantingMethod.PERENNIAL_CROWNS), "Rhubarb"),
-        Crop("garlic", "Ail", listOf(PlantingMethod.FALL_CLOVES), "Garlic"),
-        Crop("lettuce", "Laitue", listOf(INDOOR, DIRECT), "Lettuce"),
-        Crop("radish", "Radis", listOf(DIRECT), "Radish"),
-        Crop("carrots", "Carottes", listOf(DIRECT), "Carrots"),
-        Crop("beets", "Betteraves", listOf(DIRECT), "Beets"),
-        Crop("fava-beans", "Fèves", listOf(DIRECT), "Fava beans (fèves/gourganes)"),
-        Crop("zucchini", "Courgettes", listOf(INDOOR_AFTER_FROST, DIRECT_AFTER_FROST), "Zucchini"),
-        Crop("tomatoes", "Tomates", listOf(INDOOR_AFTER_FROST), "Tomatoes"),
-        Crop("broccoli", "Brocoli", listOf(INDOOR), "Broccoli"),
-        Crop("cabbage", "Choux", listOf(INDOOR), "Cabbage"),
-        Crop("leeks", "Poireaux", listOf(INDOOR), "Leeks"),
-        Crop("winter-squash", "Courges", listOf(INDOOR_AFTER_FROST, DIRECT_AFTER_FROST), "Winter squash"),
-        Crop("pumpkins", "Citrouilles", listOf(INDOOR_AFTER_FROST, DIRECT_AFTER_FROST), "Pumpkins"),
-        Crop("corn", "Maïs", listOf(DIRECT_AFTER_FROST), "Corn"),
-        Crop("ground-cherries", "Cerises de terre", listOf(INDOOR_AFTER_FROST), "Ground cherries"),
-        Crop("spinach", "Épinards", listOf(DIRECT), "Spinach"),
-        Crop("turnips", "Navets", listOf(DIRECT), "Turnips"),
-        Crop("peas", "Pois", listOf(DIRECT), "Peas"),
         Crop("green-beans", "Haricots verts", listOf(DIRECT_AFTER_FROST), "Green beans"),
-        Crop("cucumbers", "Concombres", listOf(INDOOR_AFTER_FROST, DIRECT_AFTER_FROST), "Cucumbers"),
-        Crop("cherry-tomatoes", "Tomates cerises", listOf(INDOOR_AFTER_FROST), "Cherry tomatoes"),
-        Crop("peppers", "Poivrons", listOf(INDOOR_AFTER_FROST), "Peppers"),
-        Crop("eggplants", "Aubergines", listOf(INDOOR_AFTER_FROST), "Eggplants"),
-        Crop("cauliflower", "Chou-fleur", listOf(INDOOR), "Cauliflower"),
-        Crop("brussels-sprouts", "Choux de Bruxelles", listOf(INDOOR), "Brussels sprouts"),
+        Crop("lettuce", "Laitue", listOf(INDOOR, DIRECT), "Lettuce"),
+        Crop("corn", "Maïs", listOf(DIRECT_AFTER_FROST), "Corn"),
+        Crop("turnips", "Navets", listOf(DIRECT), "Turnips"),
         Crop("onions", "Oignons", listOf(INDOOR), "Onions"),
+        Crop("leeks", "Poireaux", listOf(INDOOR), "Leeks"),
+        Crop("peas", "Pois", listOf(DIRECT), "Peas"),
+        Crop("peppers", "Poivrons", listOf(INDOOR_AFTER_FROST), "Peppers"),
         Crop("potatoes", "Pommes de terre", listOf(PlantingMethod.SEED_TUBERS), "Potatoes"),
+        Crop("radish", "Radis", listOf(DIRECT), "Radish"),
+        Crop("rhubarb", "Rhubarbe", listOf(PlantingMethod.PERENNIAL_CROWNS), "Rhubarb"),
+        Crop("tomatoes", "Tomates", listOf(INDOOR_AFTER_FROST), "Tomatoes"),
+        Crop("cherry-tomatoes", "Tomates cerises", listOf(INDOOR_AFTER_FROST), "Cherry tomatoes"),
     )
 }

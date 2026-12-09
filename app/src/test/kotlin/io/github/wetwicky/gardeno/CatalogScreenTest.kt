@@ -20,6 +20,11 @@ class CatalogScreenTest {
 
     @Test
     fun launchShowsEachCropWithItsPlantingMethod() {
+        cropRow("garlic")
+            .assertIsDisplayed()
+            .assertTextContains("Ail")
+            .assertTextContains("Plantation d'automne des caïeux")
+        compose.onNodeWithTag("catalog").performScrollToNode(hasTestTag("crop-strawberries"))
         cropRow("strawberries")
             .assertIsDisplayed()
             .assertTextContains("Fraises")
