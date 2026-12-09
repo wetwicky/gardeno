@@ -33,3 +33,14 @@ def test_changed_file_is_reported(tmp_path):
 def test_missing_file_is_reported(tmp_path):
     manifest = _manifest(tmp_path, [f"{_sha256(b'{}')}  missing.json"])
     assert verify(manifest, tmp_path) == ["missing.json: file not found"]
+
+
+def test_binary_mode_manifest_line_is_accepted(tmp_path):
+    (tmp_path / "a.json").write_bytes(b"{}")
+    manifest = _manifest(tmp_path, [f"{_sha256(b'{}')} *a.json"])
+    assert verify(manifest, tmp_path) == []
+
+
+def test_malformed_line_is_reported(tmp_path):
+    manifest = _manifest(tmp_path, ["deadbeef"])
+    assert verify(manifest, tmp_path) == ["line 1: malformed (expected '<sha256>  <path>')"]
