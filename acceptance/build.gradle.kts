@@ -23,6 +23,8 @@ dependencies {
     testImplementation(libs.cucumber.java)
     testImplementation(libs.cucumber.junit.platform.engine)
     testImplementation(libs.kotest.assertions)
+    testImplementation(libs.junit.jupiter)
+    testImplementation(gradleTestKit())
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 
