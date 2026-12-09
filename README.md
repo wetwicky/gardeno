@@ -21,7 +21,7 @@ An Android app that is the gardener's calendar. The gardener picks the crops the
 
 Keep it simple, with a clean interface that is easy to test automatically.
 
-- Browse a crop catalog of the **30 crops** in the agronomic research.
+- Browse a crop catalog of the **30 crops** in the agronomic research (listed in [US-APP-01, issue #1](https://github.com/wetwicky/gardeno/issues/1)).
 - Select the crops to plant.
 - Use a last-frost date (and first-frost date) from location, a chosen place, or a date the gardener enters.
 - See personalized sowing and planting windows for those crops.
@@ -43,7 +43,7 @@ Monetization: the app stays fully free for now (decision 2026-12-01). A paid PRO
 - The calendar's season switches on 1 January.
 - Tender transplants are planted at last frost + 5 weeks.
 - The app stays fully free for now.
-- ECCC is not contacted for the private pilot.
+- ECCC (Environment and Climate Change Canada, the frost-date data source) is not contacted for the private pilot. The licence must be confirmed ([US-APP-11](https://github.com/wetwicky/gardeno/issues/13)) before any public release.
 
 ## Old ICS repo (context only)
 
