@@ -15,13 +15,13 @@ class CropCatalogTest {
     private fun crop(name: String) = catalog.single { it.name == name }
 
     @Test
-    fun `the catalog lists the 30 crops of Fouine section 3 by French name, in report order`() {
+    fun `the catalog lists the 30 crops of Fouine section 3 by French name, in French alphabetical order`() {
         catalog.map { it.name } shouldContainExactly listOf(
-            "Fraises", "Framboises", "Rhubarbe", "Ail", "Laitue", "Radis", "Carottes", "Betteraves",
-            "Fèves", "Courgettes", "Tomates", "Brocoli", "Choux", "Poireaux", "Courges", "Citrouilles",
-            "Maïs", "Cerises de terre", "Épinards", "Navets", "Pois", "Haricots verts", "Concombres",
-            "Tomates cerises", "Poivrons", "Aubergines", "Chou-fleur", "Choux de Bruxelles", "Oignons",
-            "Pommes de terre",
+            "Ail", "Aubergines", "Betteraves", "Brocoli", "Carottes", "Cerises de terre",
+            "Chou-fleur", "Choux", "Choux de Bruxelles", "Citrouilles", "Concombres", "Courges",
+            "Courgettes", "Épinards", "Fèves", "Fraises", "Framboises", "Haricots verts",
+            "Laitue", "Maïs", "Navets", "Oignons", "Poireaux", "Pois",
+            "Poivrons", "Pommes de terre", "Radis", "Rhubarbe", "Tomates", "Tomates cerises",
         )
     }
 
