@@ -11,11 +11,15 @@ class GardenService(private val catalog: List<Crop> = CropCatalog.crops) {
     fun catalog(): List<Crop> = catalog
 
     /** Adds the crop to the garden. An id that is not in the catalog is ignored (architecture §8). */
-    fun select(cropId: CropId): Unit = TODO("US-APP-02")
+    fun select(cropId: CropId) {
+        if (catalog.any { it.id == cropId }) state = GardenState(state.selectedCropIds + cropId)
+    }
 
     /** Removes the crop from the garden. A crop that is not selected is left as is. */
-    fun deselect(cropId: CropId): Unit = TODO("US-APP-02")
+    fun deselect(cropId: CropId) {
+        state = GardenState(state.selectedCropIds - cropId)
+    }
 
     /** The selected crops, in catalog order. */
-    fun garden(): List<Crop> = TODO("US-APP-02")
+    fun garden(): List<Crop> = catalog.filter { it.id in state.selectedCropIds }
 }
