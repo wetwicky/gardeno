@@ -18,12 +18,12 @@ import io.github.wetwicky.gardeno.core.Crop
 @Composable
 fun CatalogScreen(crops: List<Crop>, modifier: Modifier = Modifier) {
     LazyColumn(modifier = modifier.testTag("catalog")) {
-        items(crops, key = { it.id }) { crop ->
+        items(crops, key = { it.id.value }) { crop ->
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .testTag("crop-${crop.id}")
+                    .testTag("crop-${crop.id.value}")
                     .semantics(mergeDescendants = true) {},
             ) {
                 Text(text = crop.name, style = MaterialTheme.typography.titleMedium)

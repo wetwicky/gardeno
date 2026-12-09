@@ -27,7 +27,7 @@ class CropCatalogTest {
 
     @Test
     fun `crop ids are unique and every crop has a planting method`() {
-        catalog.map { it.id }.distinct().size shouldBe catalog.size
+        catalog.map { it.id.value }.distinct().size shouldBe catalog.size
         catalog.filter { it.methods.isEmpty() }.shouldBeEmpty()
         catalog.forEach { it.fouineRow.shouldNotBeEmpty() }
     }
