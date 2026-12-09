@@ -31,7 +31,8 @@ val checkStoryTraceability = tasks.register("checkStoryTraceability") {
     inputs.files(features)
     doLast {
         val tagsByFile = features.files.associate { file ->
-            file.name to Regex("@[\\w-]+").findAll(file.readText()).map { it.value }.toSet()
+            val tagLines = file.readLines().filter { it.trimStart().startsWith("@") }
+            file.name to tagLines.flatMap { line -> Regex("@[\\w-]+").findAll(line).map { it.value } }.toSet()
         }
         val problems = buildList {
             tagsByFile.filterValues { "@wip" in it }.keys.forEach { add("@wip scenario in $it") }
