@@ -7,7 +7,7 @@
 ## Definition of Done (ADR 0006)
 
 - [ ] Each acceptance criterion has a green Cucumber scenario tagged with the story id.
-- [ ] The story id is added to `requiredStories` in `acceptance/build.gradle.kts`.
+- [ ] The story id is removed from `pendingStories` in `acceptance/build.gradle.kts`.
 - [ ] Unit tests came first: the test commit precedes the implementation commit, or the red run is shown.
 - [ ] `./gradlew check` passes locally (includes the `:core` coverage gate).
 - [ ] No `@wip` scenario.

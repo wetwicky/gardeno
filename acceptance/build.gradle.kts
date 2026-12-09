@@ -32,9 +32,9 @@ tasks.test {
     useJUnitPlatform()
 }
 
-// ADR 0006 traceability gate. Each story PR adds its id here once its scenarios exist
-// (target set: US-APP-01..05, 08, 09, 10; 06 and 12 only if promoted; 11 never).
-extra["requiredStories"] = listOf("US-APP-01")
+// ADR 0006 traceability gate. A story PR removes its id from this ledger and adds its tagged scenarios in the
+// same change; the build fails if only one of the two happens. US-APP-01 is delivered.
+extra["pendingStories"] = listOf("US-APP-02", "US-APP-03", "US-APP-04", "US-APP-05", "US-APP-08", "US-APP-09", "US-APP-10")
 apply(from = "story-gate.gradle.kts")
 
 tasks.check {

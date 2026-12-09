@@ -1,13 +1,16 @@
 // ADR 0006 traceability gate, applied by acceptance/build.gradle.kts (and by its own test).
-val requiredStoryIds = (extra["requiredStories"] as List<*>).map { it.toString() }
+// `pendingStories` lists the target stories whose scenarios are not written yet. Reads tags only from Gherkin tag lines.
+val targetStories = listOf("US-APP-01", "US-APP-02", "US-APP-03", "US-APP-04", "US-APP-05", "US-APP-08", "US-APP-09", "US-APP-10")
+val pendingStoryIds = (extra["pendingStories"] as List<*>).map { it.toString() }
 
 tasks.register("checkStoryTraceability") {
     group = "verification"
-    description = "Fails if a required story has no tagged scenario, or if any scenario is @wip."
-    val required = requiredStoryIds
+    description = "Fails if a story is pending with a scenario, not pending without one, or if any scenario is @wip."
+    val target = targetStories
+    val pending = pendingStoryIds
     val features = fileTree("src/test/resources/features") { include("**/*.feature") }
     inputs.files(features)
-    inputs.property("requiredStories", required)
+    inputs.property("pendingStories", pending)
     doLast {
         val tagsByFile = features.files.associate { file ->
             val tagLines = file.readLines().filter { it.trimStart().startsWith("@") }
@@ -15,8 +18,12 @@ tasks.register("checkStoryTraceability") {
         }
         val problems = buildList {
             tagsByFile.filterValues { "@wip" in it }.keys.forEach { add("@wip scenario in $it") }
-            val allTags = tagsByFile.values.flatten().toSet()
-            required.filter { "@$it" !in allTags }.forEach { add("no scenario tagged @$it") }
+            val tagged = tagsByFile.values.flatten().toSet()
+            target.forEach { story ->
+                val hasScenario = "@$story" in tagged
+                if (story in pending && hasScenario) add("$story has a tagged scenario: remove $story from pendingStories")
+                if (story !in pending && !hasScenario) add("no scenario tagged @$story (or add $story to pendingStories)")
+            }
         }
         if (problems.isNotEmpty()) throw GradleException(problems.joinToString("\n"))
     }
