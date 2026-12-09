@@ -1,4 +1,4 @@
-"""Verify bundled assets against a sha256sum-style manifest ("<hex>  <path>")."""
+"""Verify bundled assets against a sha256sum-style manifest ("<hex>  <path>" or "<hex> *<path>")."""
 
 import hashlib
 import sys
@@ -7,11 +7,16 @@ from pathlib import Path
 
 def verify(manifest: Path, root: Path) -> list[str]:
     problems = []
-    for line in manifest.read_text().splitlines():
+    for number, line in enumerate(manifest.read_text().splitlines(), start=1):
         if not line.strip():
             continue
-        expected, name = line.split(maxsplit=1)
-        path = root / name.strip()
+        fields = line.split(maxsplit=1)
+        if len(fields) != 2:
+            problems.append(f"line {number}: malformed (expected '<sha256>  <path>')")
+            continue
+        expected, name = fields
+        name = name.strip().removeprefix("*")
+        path = root / name
         if not path.is_file():
             problems.append(f"{name}: file not found")
         elif hashlib.sha256(path.read_bytes()).hexdigest() != expected:
