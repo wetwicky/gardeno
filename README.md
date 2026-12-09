@@ -49,6 +49,17 @@ Monetization: the app stays fully free for now (decision 2026-12-01). A paid PRO
 
 [wetwicky/calendrier-recolte-et-semis-au-quebec](https://github.com/wetwicky/calendrier-recolte-et-semis-au-quebec) is a public pair of fixed ICS calendars for Quebec zones 3a–5b. It stays as it is. That work (former Phase 1) is superseded by this Android app.
 
+## Build and test
+
+Kotlin + Jetpack Compose, three Gradle modules (ADR 0001): `:core` (pure Kotlin domain), `:app` (Compose UI), `:acceptance` (Cucumber-JVM). Needs JDK 17 and the Android SDK.
+
+```sh
+./gradlew check            # unit tests, coverage gate, Cucumber scenarios, Robolectric, lint, no-INTERNET check
+./gradlew assembleDebug    # app/build/outputs/apk/debug/
+```
+
+The Python data tooling is in [tools/frost-data](tools/frost-data/README.md). CI runs both on every pull request.
+
 ## Agents
 
 See [AGENTS.md](AGENTS.md).
