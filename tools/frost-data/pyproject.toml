@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=80"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gardeno-frost-data"
+version = "0.1.0"
+description = "Build-time tooling for gardeno's bundled reference data (ADR 0001, 0002, 0003)."
+requires-python = ">=3.12"
+license = "MIT"
+
+[project.optional-dependencies]
+test = ["pytest>=9"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
