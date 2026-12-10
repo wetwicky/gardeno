@@ -1,0 +1,47 @@
+{
+  "_comment": "TEST FIXTURE, NOT ECCC DATA (ADR 0002, revision 2026-12-09, option 1). The two airport stations carry only the US-APP-03 story examples from the backlog; coordinates are rounded; every other station is invented. The real dataset is generated locally by tools/frost-data into a git-ignored folder.",
+  "source": "Fixture: US-APP-03 story examples and invented stations",
+  "datasetVersion": "fixture-1",
+  "stations": [
+    {
+      "id": "FIXTURE-TRUDEAU",
+      "name": "MONTREAL TRUDEAU (AIRPORT)",
+      "lat": 45.5,
+      "lon": -73.7,
+      "lastFrost": { "median": { "date": "04-29", "firstYear": 1947, "lastYear": 2012 } },
+      "firstFrost": { "mean": { "date": "10-14", "qualityCode": "C" } }
+    },
+    {
+      "id": "FIXTURE-JEAN-LESAGE",
+      "name": "QUEBEC JEAN LESAGE (AIRPORT)",
+      "lat": 46.8,
+      "lon": -71.4,
+      "lastFrost": { "median": { "date": "05-11", "firstYear": 1945, "lastYear": 2017 } },
+      "firstFrost": { "mean": { "date": "10-05", "qualityCode": "D" } }
+    },
+    {
+      "id": "FIXTURE-NO-MEAN",
+      "name": "STATION FICTIVE SANS MOYENNE",
+      "lat": 48.0,
+      "lon": -70.0,
+      "lastFrost": { "median": { "date": "05-20", "firstYear": 1960, "lastYear": 2000 } },
+      "firstFrost": { "median": { "date": "09-20", "firstYear": 1960, "lastYear": 2000 } }
+    },
+    {
+      "id": "FIXTURE-NO-MEDIAN",
+      "name": "STATION FICTIVE SANS MÉDIANE",
+      "lat": 47.0,
+      "lon": -75.0,
+      "lastFrost": { "mean": { "date": "05-15", "qualityCode": "D" } },
+      "firstFrost": { "mean": { "date": "10-01", "qualityCode": "D" } }
+    },
+    {
+      "id": "FIXTURE-NO-FIRST-FROST",
+      "name": "STATION FICTIVE SANS PREMIER GEL",
+      "lat": 45.46,
+      "lon": -73.76,
+      "lastFrost": { "median": { "date": "04-30", "firstYear": 1990, "lastYear": 2010 } },
+      "firstFrost": {}
+    }
+  ]
+}
