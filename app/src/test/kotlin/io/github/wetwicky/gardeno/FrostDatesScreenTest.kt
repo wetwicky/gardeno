@@ -35,7 +35,7 @@ class FrostDatesScreenTest {
 
     @Test
     fun noFrostDateIsUsedAtFirst() {
-        node("frost:used-last").assertTextContains("Aucune date", substring = true)
+        node("frost:used-last").assertTextContains("aucune date choisie", substring = true)
     }
 
     @Test
@@ -82,6 +82,6 @@ class FrostDatesScreenTest {
         node("action:use-typed-dates").performClick()
 
         node("frost:typed-error").assertIsDisplayed()
-        node("frost:used-last").assertTextContains("Aucune date", substring = true)
+        node("frost:used-last").assertTextContains("aucune date choisie", substring = true)
     }
 }

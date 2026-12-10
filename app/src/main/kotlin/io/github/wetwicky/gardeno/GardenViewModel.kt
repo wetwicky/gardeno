@@ -3,22 +3,68 @@ package io.github.wetwicky.gardeno
 import androidx.lifecycle.ViewModel
 import io.github.wetwicky.gardeno.core.Crop
 import io.github.wetwicky.gardeno.core.CropId
+import io.github.wetwicky.gardeno.core.FrostDate
+import io.github.wetwicky.gardeno.core.FrostSuggestion
 import io.github.wetwicky.gardeno.core.GardenService
+import io.github.wetwicky.gardeno.core.GardenState
+import io.github.wetwicky.gardeno.core.LocationProvider
+import io.github.wetwicky.gardeno.core.Place
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import java.time.MonthDay
 
-/** What the Catalogue screen shows: the crops in catalog order and which of them are in the garden (ADR 0010). */
-data class GardenUiState(val crops: List<Crop>, val selectedCropIds: Set<CropId>)
+/** What the screens show (ADR 0010). [suggestion] and [places] are the Dates de gel screen's pending choices. */
+data class GardenUiState(
+    val crops: List<Crop>,
+    val selectedCropIds: Set<CropId>,
+    val lastFrost: FrostDate? = null,
+    val firstFrost: FrostDate? = null,
+    val hasFrostData: Boolean = false,
+    val suggestion: FrostSuggestion? = null,
+    val places: List<Place> = emptyList(),
+    val locationUnavailable: Boolean = false,
+)
 
-/** One per Activity. Screens are stateless: they read [state] and call [onCropToggled]. */
-class GardenViewModel(private val service: GardenService) : ViewModel() {
-    private val _state = MutableStateFlow(snapshot())
+/** One per Activity. Screens are stateless: they read [state] and call the handlers. */
+class GardenViewModel(private val service: GardenService, private val location: LocationProvider) : ViewModel() {
+    private val _state = MutableStateFlow(GardenUiState(service.catalog(), emptySet(), hasFrostData = service.hasFrostData))
     val state: StateFlow<GardenUiState> = _state
+
+    val gardenState: GardenState get() = service.state
+
+    init {
+        refresh()
+    }
 
     fun onCropToggled(id: CropId) {
         if (id in service.state.selectedCropIds) service.deselect(id) else service.select(id)
-        _state.value = snapshot()
+        refresh()
     }
 
-    private fun snapshot() = GardenUiState(service.catalog(), service.state.selectedCropIds)
+    fun onUseMyLocation() = service.suggestFromLocation(location) { suggestion ->
+        _state.update { it.copy(suggestion = suggestion, locationUnavailable = suggestion == null) }
+    }
+
+    fun onLocationUnavailable() = _state.update { it.copy(locationUnavailable = true) }
+
+    fun onPlaceQuery(query: String) = _state.update { it.copy(places = service.searchPlaces(query)) }
+
+    fun onPlaceChosen(place: Place) =
+        _state.update { it.copy(suggestion = service.suggestForPlace(place), places = emptyList(), locationUnavailable = false) }
+
+    fun onAcceptSuggestion() {
+        _state.value.suggestion?.let(service::acceptSuggestion)
+        _state.update { it.copy(suggestion = null) }
+        refresh()
+    }
+
+    fun onTypedDates(lastFrost: MonthDay, firstFrost: MonthDay) {
+        service.setManualFrost(lastFrost, firstFrost)
+        refresh()
+    }
+
+    private fun refresh() = _state.update {
+        it.copy(selectedCropIds = service.state.selectedCropIds, lastFrost = service.state.lastFrost, firstFrost = service.state.firstFrost)
+    }
 }
