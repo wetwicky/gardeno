@@ -68,3 +68,31 @@ class GardenFrostTest {
         service.hasFrostData shouldBe true
     }
 }
+
+class LocationAndFrenchDateTest {
+    private val service = GardenService(frostSource = NearestStationFrostSource(Fixtures.stations()))
+
+    @Test
+    fun `a one-shot location becomes a suggestion`() {
+        var result: FrostSuggestion? = null
+        service.suggestFromLocation({ onResult -> onResult(Coordinates(Fixtures.NEAR_DORVAL_LAT, Fixtures.NEAR_DORVAL_LON)) }) { result = it }
+        result.shouldNotBeNull().lastFrost.date shouldBe MonthDay.of(4, 29)
+    }
+
+    @Test
+    fun `no location means no suggestion`() {
+        var called = false
+        service.suggestFromLocation({ onResult -> onResult(null) }) { called = true; it.shouldBeNull() }
+        called shouldBe true
+    }
+
+    @Test
+    fun `dates read the French way`() {
+        FrenchDate.format(MonthDay.of(4, 29)) shouldBe "29 avril"
+        FrenchDate.format(MonthDay.of(10, 1)) shouldBe "1er octobre"
+        FrenchDate.parse("29/04") shouldBe MonthDay.of(4, 29)
+        FrenchDate.parse(" 1/10 ") shouldBe MonthDay.of(10, 1)
+        FrenchDate.parse("31/02").shouldBeNull()
+        FrenchDate.parse("avril").shouldBeNull()
+    }
+}

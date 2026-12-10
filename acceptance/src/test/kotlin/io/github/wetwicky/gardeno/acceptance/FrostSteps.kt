@@ -1,0 +1,120 @@
+package io.github.wetwicky.gardeno.acceptance
+
+import io.cucumber.java.en.Given
+import io.cucumber.java.en.Then
+import io.cucumber.java.en.When
+import io.github.wetwicky.gardeno.core.Coordinates
+import io.github.wetwicky.gardeno.core.FrenchDate
+import io.github.wetwicky.gardeno.core.FrostDate
+import io.github.wetwicky.gardeno.core.FrostStatistic
+import io.github.wetwicky.gardeno.core.FrostSuggestion
+import io.github.wetwicky.gardeno.core.Fixtures
+import io.github.wetwicky.gardeno.core.GardenService
+import io.github.wetwicky.gardeno.core.LocationProvider
+import io.github.wetwicky.gardeno.core.NearestStationFrostSource
+import io.github.wetwicky.gardeno.core.ProvenanceLabel
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotContain
+import io.kotest.matchers.types.shouldBeInstanceOf
+import java.time.MonthDay
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+class FrostSteps {
+    private lateinit var service: GardenService
+    private var suggestion: FrostSuggestion? = null
+
+    /** A fake one-shot location near Dorval; never anyone's real coordinates. */
+    private val nearDorval = LocationProvider { onResult -> onResult(Coordinates(Fixtures.NEAR_DORVAL_LAT, Fixtures.NEAR_DORVAL_LON)) }
+
+    private fun monthDay(text: String): MonthDay =
+        MonthDay.parse(text.trim(), DateTimeFormatter.ofPattern("d MMMM", Locale.ENGLISH))
+
+    private fun suggestForLocation() = service.suggestFromLocation(nearDorval) { suggestion = it }
+
+    private fun suggestForPlace(name: String) {
+        suggestion = service.suggestForPlace(service.searchPlaces(name).first())
+    }
+
+    @Given("the frost data holds the story example stations")
+    fun storyExampleStations() {
+        service = GardenService(frostSource = NearestStationFrostSource(Fixtures.stations()), places = Fixtures.places())
+    }
+
+    @Given("the frost service resolves my current location to Montréal Trudeau")
+    fun locationResolvesToTrudeau() {
+        suggestForLocation()
+        suggestion.shouldNotBeNull().lastFrost.provenance.stationName shouldBe "MONTREAL TRUDEAU (AIRPORT)"
+    }
+
+    @Given("the gardener chooses the place {string}, which resolves to Québec Jean Lesage")
+    fun placeResolvesToJeanLesage(name: String) {
+        suggestForPlace(name)
+        suggestion.shouldNotBeNull().lastFrost.provenance.stationName shouldBe "QUEBEC JEAN LESAGE (AIRPORT)"
+    }
+
+    @Given("suggested dates are shown for the place {string}")
+    fun suggestionForPlace(name: String) {
+        suggestForPlace(name)
+        suggestion.shouldNotBeNull()
+    }
+
+    @Given("suggested dates are shown for my current location")
+    fun suggestionForLocation() {
+        suggestForLocation()
+        suggestion.shouldNotBeNull()
+    }
+
+    @When("the gardener accepts the suggested dates")
+    @When("they confirm that place")
+    fun accept() = service.acceptSuggestion(suggestion.shouldNotBeNull())
+
+    @When("the gardener types last frost = {} and first frost = {}")
+    fun types(lastFrost: String, firstFrost: String) = service.setManualFrost(monthDay(lastFrost), monthDay(firstFrost))
+
+    @When("the app shows the suggestion")
+    fun showsSuggestion() {
+        suggestion.shouldNotBeNull()
+    }
+
+    @Then("the garden uses last frost = {} and first frost = {}")
+    fun gardenUses(lastFrost: String, firstFrost: String) {
+        service.state.lastFrost.shouldNotBeNull().date shouldBe monthDay(lastFrost)
+        service.state.firstFrost.shouldNotBeNull().date shouldBe monthDay(firstFrost)
+    }
+
+    @Then("both frost dates are typed dates, with no station, statistic or zone")
+    fun typedDates() {
+        service.state.lastFrost.shouldBeInstanceOf<FrostDate.Manual>()
+        service.state.firstFrost.shouldBeInstanceOf<FrostDate.Manual>()
+    }
+
+    @Then("it shows the station {string}")
+    fun showsStation(name: String) {
+        suggestion!!.lastFrost.provenance.stationName shouldBe name
+        suggestion!!.firstFrost.provenance.stationName shouldBe name
+    }
+
+    @Then("last frost reads {string}")
+    fun lastFrostReads(text: String) {
+        val lastFrost = suggestion!!.lastFrost
+        "${FrenchDate.format(lastFrost.date)} — ${ProvenanceLabel.of(lastFrost.provenance)}" shouldBe text
+    }
+
+    @Then("first frost reads {string}")
+    fun firstFrostReads(text: String) {
+        val firstFrost = suggestion!!.firstFrost
+        "${FrenchDate.format(firstFrost.date)} — ${ProvenanceLabel.of(firstFrost.provenance)}" shouldBe text
+    }
+
+    @Then("no date labelled as a median is called a {string} normal")
+    fun medianNeverNormal(period: String) {
+        listOf(suggestion!!.lastFrost, suggestion!!.firstFrost)
+            .filter { it.provenance.statistic == FrostStatistic.MEDIAN }
+            .forEach {
+                ProvenanceLabel.of(it.provenance) shouldNotContain "normale"
+                if (it.provenance.period.firstYear != 1991) ProvenanceLabel.of(it.provenance) shouldNotContain period
+            }
+    }
+}
