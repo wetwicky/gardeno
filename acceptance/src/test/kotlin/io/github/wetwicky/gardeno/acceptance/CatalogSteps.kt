@@ -26,7 +26,7 @@ class CatalogSteps {
     @Then("exactly these crops are listed, with these planting methods:")
     fun exactlyTheseCrops(table: DataTable) {
         val expected = table.asMaps().map { it.getValue("crop") to it.getValue("planting method") }
-        shown.map { crop -> crop.name to crop.methods.joinToString(" ou ") { it.label } } shouldContainExactly expected
+        shown.map { crop -> crop.name to crop.methodsLabel } shouldContainExactly expected
     }
 
     @Then("none of these crops is listed: {}")

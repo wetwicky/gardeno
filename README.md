@@ -51,7 +51,7 @@ Monetization: the app stays fully free for now (decision 2026-12-01). A paid PRO
 
 ## Build and test
 
-Kotlin + Jetpack Compose, three Gradle modules (ADR 0001): `:core` (pure Kotlin domain), `:app` (Compose UI), `:acceptance` (Cucumber-JVM). Needs JDK 17 and the Android SDK.
+Kotlin + Jetpack Compose, three Gradle modules (ADR 0001): `:core` (pure Kotlin domain), `:app` (Compose UI), `:acceptance` (Cucumber-JVM). Needs JDK 21 (the bytecode stays at Java 17) and the Android SDK.
 
 ```sh
 ./gradlew check            # unit tests, coverage gate, Cucumber scenarios, Robolectric, lint, no-INTERNET check

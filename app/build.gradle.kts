@@ -1,4 +1,5 @@
 import com.android.build.api.artifact.SingleArtifact
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
@@ -34,7 +35,12 @@ android {
 }
 
 kotlin {
-    jvmToolchain(17)
+    // ADR 0006: build on JDK 21, ship bytecode 17 (compileOptions above).
+    jvmToolchain(21)
+    compilerOptions {
+        jvmTarget = JvmTarget.JVM_17
+        freeCompilerArgs.add("-Xjdk-release=17")
+    }
 }
 
 dependencies {
@@ -66,6 +72,30 @@ abstract class CheckNoInternetPermission : DefaultTask() {
     }
 }
 
+/** ADR 0001 and architecture §10: the only exported component of the release app is MainActivity. */
+abstract class CheckExportedComponents : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val mergedManifest: RegularFileProperty
+
+    @TaskAction
+    fun verify() {
+        val manifest = mergedManifest.get().asFile
+        val android = "http://schemas.android.com/apk/res/android"
+        val factory = javax.xml.parsers.DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+        val root = factory.newDocumentBuilder().parse(manifest).documentElement
+        val exported = listOf("activity", "activity-alias", "service", "receiver", "provider")
+            .flatMap { tag -> (0 until root.getElementsByTagName(tag).length).map { root.getElementsByTagName(tag).item(it) as org.w3c.dom.Element } }
+            .filter { it.getAttributeNS(android, "exported") == "true" }
+            .map { it.getAttributeNS(android, "name") }
+            .toSet()
+        val expected = setOf("io.github.wetwicky.gardeno.MainActivity")
+        if (exported != expected) {
+            throw GradleException("$manifest exports $exported, expected exactly $expected")
+        }
+    }
+}
+
 androidComponents {
     onVariants { variant ->
         val name = variant.name.replaceFirstChar { it.uppercase() }
@@ -73,5 +103,11 @@ androidComponents {
             mergedManifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
         }
         tasks.named("check") { dependsOn(task) }
+        if (variant.buildType == "release") {
+            val exportedTask = tasks.register<CheckExportedComponents>("check${name}ExportedComponents") {
+                mergedManifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
+            }
+            tasks.named("check") { dependsOn(exportedTask) }
+        }
     }
 }

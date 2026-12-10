@@ -15,19 +15,19 @@ class CropCatalogTest {
     private fun crop(name: String) = catalog.single { it.name == name }
 
     @Test
-    fun `the catalog lists the 30 crops of Fouine section 3 by French name, in report order`() {
+    fun `the catalog lists the 30 crops of Fouine section 3 by French name, in French alphabetical order`() {
         catalog.map { it.name } shouldContainExactly listOf(
-            "Fraises", "Framboises", "Rhubarbe", "Ail", "Laitue", "Radis", "Carottes", "Betteraves",
-            "Fèves", "Courgettes", "Tomates", "Brocoli", "Choux", "Poireaux", "Courges", "Citrouilles",
-            "Maïs", "Cerises de terre", "Épinards", "Navets", "Pois", "Haricots verts", "Concombres",
-            "Tomates cerises", "Poivrons", "Aubergines", "Chou-fleur", "Choux de Bruxelles", "Oignons",
-            "Pommes de terre",
+            "Ail", "Aubergines", "Betteraves", "Brocoli", "Carottes", "Cerises de terre",
+            "Chou-fleur", "Choux", "Choux de Bruxelles", "Citrouilles", "Concombres", "Courges",
+            "Courgettes", "Épinards", "Fèves", "Fraises", "Framboises", "Haricots verts",
+            "Laitue", "Maïs", "Navets", "Oignons", "Poireaux", "Pois",
+            "Poivrons", "Pommes de terre", "Radis", "Rhubarbe", "Tomates", "Tomates cerises",
         )
     }
 
     @Test
     fun `crop ids are unique and every crop has a planting method`() {
-        catalog.map { it.id }.distinct().size shouldBe catalog.size
+        catalog.map { it.id.value }.distinct().size shouldBe catalog.size
         catalog.filter { it.methods.isEmpty() }.shouldBeEmpty()
         catalog.forEach { it.fouineRow.shouldNotBeEmpty() }
     }
@@ -44,5 +44,11 @@ class CropCatalogTest {
     fun `woody crops and asparagus from the old ICS are absent`() {
         val absent = listOf("Cerises", "Bleuets", "Mûres", "Groseilles", "Cassis", "Pommes", "Poires", "Prunes", "Asperges")
         catalog.filter { it.name in absent }.shouldBeEmpty()
+    }
+
+    @Test
+    fun `a crop with two methods has them joined by ou in its methods label`() {
+        crop("Laitue").methodsLabel shouldBe "Semis à l'intérieur, puis repiquage ou Semis direct"
+        crop("Tomates").methodsLabel shouldBe "Semis à l'intérieur, puis repiquage après le gel"
     }
 }

@@ -20,6 +20,11 @@ class CatalogScreenTest {
 
     @Test
     fun launchShowsEachCropWithItsPlantingMethod() {
+        cropRow("garlic")
+            .assertIsDisplayed()
+            .assertTextContains("Ail")
+            .assertTextContains("Plantation d'automne des caïeux")
+        compose.onNodeWithTag("catalog").performScrollToNode(hasTestTag("crop-strawberries"))
         cropRow("strawberries")
             .assertIsDisplayed()
             .assertTextContains("Fraises")
@@ -29,6 +34,15 @@ class CatalogScreenTest {
             .assertIsDisplayed()
             .assertTextContains("Tomates")
             .assertTextContains("Semis à l'intérieur, puis repiquage après le gel")
+    }
+
+    @Test
+    fun aCropWithTwoMethodsShowsBothJoinedByOuInOneLine() {
+        compose.onNodeWithTag("catalog").performScrollToNode(hasTestTag("crop-lettuce"))
+        cropRow("lettuce")
+            .assertIsDisplayed()
+            .assertTextContains("Laitue")
+            .assertTextContains("Semis à l'intérieur, puis repiquage ou Semis direct")
     }
 
     @Test
