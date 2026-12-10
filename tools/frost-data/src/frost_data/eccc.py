@@ -41,14 +41,16 @@ def read_frost_figures(data_csv: str) -> dict[str, dict]:
 
 
 def read_inventory(inventory_csv: str) -> dict[str, dict]:
-    """Composite station name -> climate ids of its threads, and the first thread's coordinates."""
+    """Composite station name -> climate ids of its threads, and the coordinates of its last inventory row.
+
+    The inventory has no dates, so its last row is taken as the latest record (ADR 0002, "latest-record
+    coordinates"; Fouine's analysis used t[-1]). Threads of one station can sit several km apart.
+    """
     inventory: dict[str, dict] = {}
     for row in csv.DictReader(io.StringIO(inventory_csv.lstrip("\ufeff"))):
-        station = inventory.setdefault(
-            row["COMPOSITE_STATION_NAME"],
-            {"ids": [], "lat": float(row["LATITUDE"]), "lon": float(row["LONGITUDE"])},
-        )
+        station = inventory.setdefault(row["COMPOSITE_STATION_NAME"], {"ids": []})
         station["ids"].append(row["CLIMATE_ID"])
+        station["lat"], station["lon"] = float(row["LATITUDE"]), float(row["LONGITUDE"])
     return inventory
 
 

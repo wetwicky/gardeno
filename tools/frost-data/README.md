@@ -26,7 +26,9 @@ python -m frost_data.build      # about 20 minutes the first time (one station p
 
 It downloads:
 
-- the ECCC Canadian Climate Normals 1991–2020 bulk CSV and station inventory for QC, ON, NB and NL;
+- the ECCC Canadian Climate Normals 1991–2020 bulk CSV and station inventory for QC, ON, NB and NL. A station
+  with several threads (several inventory rows) is placed at its **last** row, the latest record (ADR 0002);
+  the inventory has no dates, and the threads of one station can be several km apart;
 - one ECCC station page per station, for the period of record of each median (the bulk CSV has no years);
 - the CTQ « Toponymes officiels » CSV and the MAMH `MUN.csv` (both CC BY 4.0).
 
