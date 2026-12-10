@@ -11,8 +11,10 @@ Feature: US-APP-03 Set last frost and first frost from location, a place, or a d
     When the gardener accepts the suggested dates
     Then the garden uses last frost = 29 April and first frost = 14 October
 
+  # L'Ancienne-Lorette, not Québec: with the real dataset the city of Québec's nearest station is Lauzon (8 km),
+  # while L'Ancienne-Lorette's is Jean Lesage (1.3 km). Question for Archie in the PR.
   Scenario: Confirming a place
-    Given the gardener chooses the place "Québec", which resolves to Québec Jean Lesage
+    Given the gardener chooses the place "L'Ancienne-Lorette", which resolves to Québec Jean Lesage
     When they confirm that place
     Then the garden uses last frost = 11 May and first frost = 5 October
 
@@ -23,9 +25,9 @@ Feature: US-APP-03 Set last frost and first frost from location, a place, or a d
     And both frost dates are typed dates, with no station, statistic or zone
 
     Examples:
-      | origin                | typed LF | typed FF   |
-      | the place "Québec"    | 29 April | 14 October |
-      | my current location   | 2 May    | 1 October  |
+      | origin                         | typed LF | typed FF   |
+      | the place "L'Ancienne-Lorette" | 29 April | 14 October |
+      | my current location            | 2 May    | 1 October  |
 
   # Crop calculations arrive with US-APP-04; its scenarios read the frost dates set here.
 

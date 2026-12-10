@@ -35,8 +35,9 @@ class FrostResolutionTest {
 
     @Test
     fun `a place resolves through its own coordinates to the Jean Lesage example`() {
-        val quebec = Fixtures.places().search("Quebec").first()
-        val suggestion = source.suggestForPlace(quebec).shouldNotBeNull()
+        // L'Ancienne-Lorette: with the real dataset too, its nearest station is Jean Lesage (1.3 km). Québec (Ville) is not.
+        val ancienneLorette = Fixtures.places().search("Ancienne-Lorette").first()
+        val suggestion = source.suggestForPlace(ancienneLorette).shouldNotBeNull()
 
         suggestion.lastFrost.date shouldBe MonthDay.of(5, 11)
         suggestion.firstFrost.date shouldBe MonthDay.of(10, 5)

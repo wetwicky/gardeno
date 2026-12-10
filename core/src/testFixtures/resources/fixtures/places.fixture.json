@@ -6,6 +6,7 @@
     { "id": "F2", "name": "Vieux-Québec", "type": "Quartier", "municipality": "Québec", "region": "Capitale-Nationale", "lat": 46.81, "lon": -71.21 },
     { "id": "F3", "name": "Sainte-Foy", "type": "Secteur", "municipality": "Québec", "region": "Capitale-Nationale", "lat": 46.77, "lon": -71.31 },
     { "id": "F4", "name": "Saint-Jérôme", "type": "Ville", "municipality": "Saint-Jérôme", "region": "Laurentides", "lat": 45.78, "lon": -74.0 },
+    { "id": "F9", "name": "L'Ancienne-Lorette", "type": "Ville", "municipality": "L'Ancienne-Lorette", "region": "Capitale-Nationale", "lat": 46.8, "lon": -71.36 },
     { "id": "F5", "name": "Dorval", "type": "Ville", "municipality": "Dorval", "region": "Montréal", "lat": 45.45, "lon": -73.75 },
     { "id": "F6", "name": "Lac-Fictif", "type": "Hameau", "municipality": "Saint-Jérôme", "region": "Laurentides", "lat": 45.8, "lon": -74.1 },
     { "id": "F7", "name": "Lac-Fictif", "type": "Hameau", "municipality": "Québec", "region": "Capitale-Nationale", "lat": 46.9, "lon": -71.3 },

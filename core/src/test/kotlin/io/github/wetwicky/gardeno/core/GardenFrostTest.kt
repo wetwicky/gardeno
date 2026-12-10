@@ -29,7 +29,7 @@ class GardenFrostTest {
 
     @Test
     fun `confirming a place uses that place's station`() {
-        val place = service.searchPlaces("Québec").first()
+        val place = service.searchPlaces("L'Ancienne-Lorette").first()
         service.acceptSuggestion(service.suggestForPlace(place).shouldNotBeNull())
 
         service.state.lastFrost!!.date shouldBe MonthDay.of(5, 11)

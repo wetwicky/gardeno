@@ -52,9 +52,9 @@ class FrostDatesScreenTest {
     }
 
     @Test
-    fun confirmingThePlaceQuebecUsesTheJeanLesageDates() {
-        node("field:place-search").performTextInput("Quebec")
-        node("place:F1").assertTextContains("Québec — ville, Québec (Capitale-Nationale)").performClick()
+    fun confirmingAPlaceUsesItsStationDates() {
+        node("field:place-search").performTextInput("ancienne lorette")
+        node("place:F9").assertTextContains("L'Ancienne-Lorette — ville, L'Ancienne-Lorette (Capitale-Nationale)").performClick()
 
         node("frost:suggestion-station").assertTextContains("QUEBEC JEAN LESAGE (AIRPORT)", substring = true)
         node("action:accept-suggestion").performClick()
