@@ -57,3 +57,6 @@ __pycache__/
 .venv/
 .pytest_cache/
 *.egg-info/
+
+# Frost data generated locally (ADR 0002, option 1): ECCC-derived, never committed or uploaded until US-APP-11
+tools/frost-data/local/

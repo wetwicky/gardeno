@@ -60,6 +60,10 @@ Kotlin + Jetpack Compose, three Gradle modules (ADR 0001): `:core` (pure Kotlin 
 
 The Python data tooling is in [tools/frost-data](tools/frost-data/README.md). CI runs both on every pull request.
 
+Frost-date suggestions (« Utiliser ma position », place search) need the ECCC frost stations and the Québec places,
+which are generated on your computer with `python -m frost_data.build` and never committed (ADR 0002, option 1).
+Without them the app still works with typed dates; the CI build and its APK carry no ECCC-derived file.
+
 ## Agents
 
 See [AGENTS.md](AGENTS.md).

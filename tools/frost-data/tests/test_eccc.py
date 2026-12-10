@@ -53,7 +53,7 @@ def _build(border=("STATION FICTIVE FRONTIERE",)):
         "STATION FICTIVE A": {"lf_median": (1950, 2015), "ff_median": (1951, 2014)},
         "STATION FICTIVE B": {"lf_median": (1970, 2000), "ff_median": (1970, 2001)},
     }
-    return build_stations(figures, inventory, analytics, list(border), dataset_version="test")
+    return build_stations(figures, inventory, analytics, list(border))
 
 
 def test_stations_are_quebec_stations_with_both_frosts_plus_the_listed_border_stations():
@@ -86,13 +86,13 @@ def test_a_listed_border_station_missing_from_the_data_fails_loudly():
 def test_a_station_missing_from_the_inventory_fails_loudly():
     figures = {"QC": {"STATION SANS FICHE": {"lf_mean": ("05-01", "C"), "ff_mean": ("10-01", "C")}}}
     with pytest.raises(ValueError, match="STATION SANS FICHE"):
-        build_stations(figures, {}, {}, [], dataset_version="test")
+        build_stations(figures, {}, {}, [])
 
 
 def test_a_median_without_its_period_of_record_fails_loudly():
     figures = {"QC": read_frost_figures(_text("fake_QC_Data.csv"))}
     with pytest.raises(ValueError, match="STATION FICTIVE A"):
-        build_stations(figures, read_inventory(_text("fake_inventory.csv")), {}, [], dataset_version="test")
+        build_stations(figures, read_inventory(_text("fake_inventory.csv")), {}, [])
 
 
 def test_expected_values_are_checked_on_the_generated_dataset():

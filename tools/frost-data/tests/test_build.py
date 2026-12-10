@@ -32,7 +32,7 @@ def test_a_changed_or_new_upstream_file_is_reported():
     ]
 
 
-def test_the_lock_must_cover_every_download(tmp_path):
+def test_offline_without_a_cache_stops(tmp_path):
     with pytest.raises(SystemExit):
         from frost_data.build import main
 
