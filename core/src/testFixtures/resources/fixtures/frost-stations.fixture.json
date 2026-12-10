@@ -42,6 +42,20 @@
       "lon": -73.76,
       "lastFrost": { "median": { "date": "04-30", "firstYear": 1990, "lastYear": 2010 } },
       "firstFrost": {}
+    },
+    {
+      "id": "FIXTURE-BOTH-STATISTICS",
+      "name": "STATION FICTIVE MÉDIANE ET MOYENNE",
+      "lat": 44.0,
+      "lon": -79.0,
+      "lastFrost": {
+        "median": { "date": "05-02", "firstYear": 1951, "lastYear": 2010 },
+        "mean": { "date": "05-08", "qualityCode": "B" }
+      },
+      "firstFrost": {
+        "median": { "date": "09-28", "firstYear": 1951, "lastYear": 2010 },
+        "mean": { "date": "10-03", "qualityCode": "B" }
+      }
     }
   ]
 }

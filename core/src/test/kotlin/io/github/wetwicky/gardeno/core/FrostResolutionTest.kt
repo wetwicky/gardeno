@@ -62,6 +62,20 @@ class FrostResolutionTest {
     }
 
     @Test
+    fun `a station with both statistics gives the median for LF and the 1991-2020 mean for FF (ADR 0002)`() {
+        // An invented station (far from every other fixture station) whose median and mean differ for both dates.
+        val suggestion = source.suggestAt(44.0, -79.0).shouldNotBeNull()
+
+        suggestion.lastFrost.date shouldBe MonthDay.of(5, 2)
+        suggestion.lastFrost.provenance.statistic shouldBe FrostStatistic.MEDIAN
+        suggestion.lastFrost.provenance.period shouldBe Period(1951, 2010, isNormal19912020 = false)
+        suggestion.firstFrost.date shouldBe MonthDay.of(10, 3)
+        suggestion.firstFrost.provenance.statistic shouldBe FrostStatistic.MEAN
+        suggestion.firstFrost.provenance.period shouldBe Period.NORMAL_1991_2020
+        suggestion.firstFrost.provenance.stationName shouldBe "STATION FICTIVE MÉDIANE ET MOYENNE"
+    }
+
+    @Test
     fun `no station data means no suggestion`() {
         val empty = NearestStationFrostSource(FrostStationCatalog(emptyList(), source = "none", datasetVersion = "none"))
         empty.suggestAt(45.0, -73.0).shouldBeNull()
