@@ -11,8 +11,8 @@ Feature: US-APP-03 Set last frost and first frost from location, a place, or a d
     When the gardener accepts the suggested dates
     Then the garden uses last frost = 29 April and first frost = 14 October
 
-  # L'Ancienne-Lorette, not Québec: with the real dataset the city of Québec's nearest station is Lauzon (8 km),
-  # while L'Ancienne-Lorette's is Jean Lesage (1.3 km). Question for Archie in the PR.
+  # L'Ancienne-Lorette, not Québec: the city of Québec's nearest station is not Jean Lesage, L'Ancienne-Lorette's is
+  # (1.3 km). The nearest station stays the rule, with no preferred-station table (Archie, point 13).
   Scenario: Confirming a place
     Given the gardener chooses the place "L'Ancienne-Lorette", which resolves to Québec Jean Lesage
     When they confirm that place
