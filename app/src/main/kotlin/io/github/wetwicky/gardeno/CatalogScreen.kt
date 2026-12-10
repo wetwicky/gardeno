@@ -41,9 +41,7 @@ fun CatalogScreen(
                 Checkbox(checked = selected, onCheckedChange = null)
                 Column(modifier = Modifier.padding(start = 16.dp)) {
                     Text(text = crop.name, style = MaterialTheme.typography.titleMedium)
-                    crop.methods.forEach { method ->
-                        Text(text = method.label, style = MaterialTheme.typography.bodyMedium)
-                    }
+                    Text(text = crop.methodsLabel, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }

@@ -26,7 +26,10 @@ data class Crop(
     val name: String,
     val methods: List<PlantingMethod>,
     val fouineRow: String,
-)
+) {
+    /** The planting methods as the catalog shows them: one line, joined by « ou » (backlog US-APP-01). */
+    val methodsLabel: String get() = methods.joinToString(" ou ") { it.label }
+}
 
 /** The MVP catalog: the 30 rows of Fouine §3, in French alphabetical order. French names come from the old FR calendar. */
 object CropCatalog {
