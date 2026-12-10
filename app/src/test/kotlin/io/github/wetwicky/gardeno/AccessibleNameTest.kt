@@ -28,12 +28,12 @@ class AccessibleNameTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
-    private fun row(id: String) = compose.onNodeWithTag("crop-$id").also {
-        compose.onNodeWithTag("catalog").performScrollToNode(hasTestTag("crop-$id"))
+    private fun row(id: String) = compose.onNodeWithTag("crop:$id").also {
+        compose.onNodeWithTag("screen:catalogue").performScrollToNode(hasTestTag("crop:$id"))
     }
 
     private fun assertNoToggleableInside(id: String) =
-        compose.onAllNodes(isToggleable() and hasAnyAncestor(hasTestTag("crop-$id"))).assertCountEquals(0)
+        compose.onAllNodes(isToggleable() and hasAnyAncestor(hasTestTag("crop:$id"))).assertCountEquals(0)
 
     @Test
     fun theTomatoesRowIsOneCheckboxNamedTomatoes() {

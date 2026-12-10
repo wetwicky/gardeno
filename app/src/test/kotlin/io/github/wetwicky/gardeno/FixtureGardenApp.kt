@@ -1,0 +1,18 @@
+package io.github.wetwicky.gardeno
+
+import io.github.wetwicky.gardeno.core.Coordinates
+import io.github.wetwicky.gardeno.core.Fixtures
+import io.github.wetwicky.gardeno.core.LocationProvider
+
+/** The fake one-shot location near Dorval used by the screen tests; never anyone's real coordinates. */
+val nearDorval = LocationProvider { onResult -> onResult(Coordinates(Fixtures.NEAR_DORVAL_LAT, Fixtures.NEAR_DORVAL_LON)) }
+
+/** Robolectric's application (robolectric.properties): the story-example fixture and a fake location. */
+class FixtureGardenApp : GardenApp() {
+    override val container: AppContainer by lazy { AppContainer(Fixtures.stations(), Fixtures.places(), nearDorval) }
+}
+
+/** A build without generated frost data, as in CI (ADR 0002 option 1). */
+class NoFrostDataGardenApp : GardenApp() {
+    override val container: AppContainer by lazy { AppContainer(stations = null, places = null, locationProvider = nearDorval) }
+}
