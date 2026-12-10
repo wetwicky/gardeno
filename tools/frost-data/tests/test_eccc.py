@@ -39,7 +39,13 @@ def test_frost_figures_keep_the_median_and_the_mean_with_its_code():
 
 def test_inventory_groups_threads_under_their_composite_station():
     inventory = read_inventory(_text("fake_inventory.csv"))
-    assert inventory["STATION FICTIVE A"] == {"ids": ["9990001", "999A002"], "lat": 46.0, "lon": -72.0}
+    assert inventory["STATION FICTIVE A"] == {"ids": ["9990001", "999A002"], "lat": 46.01, "lon": -72.01}
+
+
+def test_inventory_takes_the_coordinates_of_the_last_thread_even_when_threads_are_km_apart():
+    # ADR 0002, latest-record coordinates: the inventory has no dates, its last row is the latest (Fouine, t[-1]).
+    station = read_inventory(_text("fake_inventory_far_threads.csv"))["STATION FICTIVE ETIREE"]
+    assert station == {"ids": ["9990101", "999E102", "999E103"], "lat": 46.05, "lon": -71.95}
 
 
 def test_station_page_gives_the_period_of_record_of_each_median():
@@ -66,8 +72,8 @@ def test_a_station_carries_median_years_and_mean_codes_in_the_app_schema():
     assert station == {
         "id": "9990001",
         "name": "STATION FICTIVE A",
-        "lat": 46.0,
-        "lon": -72.0,
+        "lat": 46.01,
+        "lon": -72.01,
         "lastFrost": {"median": {"date": "05-05", "firstYear": 1950, "lastYear": 2015}, "mean": {"date": "05-03", "qualityCode": "D"}},
         "firstFrost": {"median": {"date": "09-30", "firstYear": 1951, "lastYear": 2014}, "mean": {"date": "10-02", "qualityCode": "D"}},
     }
