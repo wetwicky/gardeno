@@ -37,6 +37,15 @@ class CatalogScreenTest {
     }
 
     @Test
+    fun aCropWithTwoMethodsShowsBothJoinedByOuInOneLine() {
+        compose.onNodeWithTag("catalog").performScrollToNode(hasTestTag("crop-lettuce"))
+        cropRow("lettuce")
+            .assertIsDisplayed()
+            .assertTextContains("Laitue")
+            .assertTextContains("Semis à l'intérieur, puis repiquage ou Semis direct")
+    }
+
+    @Test
     fun theLastCropOfTheCatalogCanBeReached() {
         compose.onNodeWithTag("catalog").performScrollToNode(hasTestTag("crop-potatoes"))
         cropRow("potatoes")
