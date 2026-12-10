@@ -16,3 +16,10 @@ class FixtureGardenApp : GardenApp() {
 class NoFrostDataGardenApp : GardenApp() {
     override val container: AppContainer by lazy { AppContainer(stations = null, places = null, locationProvider = nearDorval) }
 }
+
+/** A phone that cannot tell where it is (location off, no fix): the provider answers null (ADR 0003). */
+class NoLocationGardenApp : GardenApp() {
+    override val container: AppContainer by lazy {
+        AppContainer(Fixtures.stations(), Fixtures.places(), LocationProvider { onResult -> onResult(null) })
+    }
+}
