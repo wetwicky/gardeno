@@ -1,5 +1,6 @@
 // ADR 0006 traceability gate, applied by acceptance/build.gradle.kts (and by its own test).
 // `pendingStories` lists the target stories whose scenarios are not written yet. Reads tags only from Gherkin tag lines.
+// US-APP-06 and US-APP-12 (Coulds) join targetStories only when the product owner promotes them; US-APP-11 never.
 val targetStories = listOf("US-APP-01", "US-APP-02", "US-APP-03", "US-APP-04", "US-APP-05", "US-APP-08", "US-APP-09", "US-APP-10")
 val pendingStoryIds = (extra["pendingStories"] as List<*>).map { it.toString() }
 
