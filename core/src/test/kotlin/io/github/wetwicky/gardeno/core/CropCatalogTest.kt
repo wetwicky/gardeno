@@ -45,4 +45,10 @@ class CropCatalogTest {
         val absent = listOf("Cerises", "Bleuets", "Mûres", "Groseilles", "Cassis", "Pommes", "Poires", "Prunes", "Asperges")
         catalog.filter { it.name in absent }.shouldBeEmpty()
     }
+
+    @Test
+    fun `a crop with two methods has them joined by ou in its methods label`() {
+        crop("Laitue").methodsLabel shouldBe "Semis à l'intérieur, puis repiquage ou Semis direct"
+        crop("Tomates").methodsLabel shouldBe "Semis à l'intérieur, puis repiquage après le gel"
+    }
 }
