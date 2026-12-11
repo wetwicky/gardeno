@@ -1,4 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="fr">
     <string name="app_name">Gardeno</string>
+
+    <string name="tab_catalogue">Catalogue</string>
+    <string name="tab_dates_de_gel">Dates de gel</string>
+
+    <string name="frost_used_title">Dates utilisées pour vos cultures</string>
+    <string name="frost_last">Dernier gel : %1$s</string>
+    <string name="frost_first">Premier gel : %1$s</string>
+    <string name="frost_none">aucune date choisie</string>
+    <string name="frost_typed">date entrée</string>
+    <string name="frost_from_station">station %1$s</string>
+
+    <string name="frost_suggest_title">Trouver vos dates</string>
+    <string name="frost_use_location">Utiliser ma position</string>
+    <string name="frost_location_unavailable">Position non disponible : cherchez un lieu ou entrez vos dates.</string>
+    <string name="frost_place_search">Chercher un lieu</string>
+    <string name="frost_no_data">Cette version de l\'application ne contient pas les données de gel d\'ECCC. Entrez vos dates ci-dessous.</string>
+    <string name="frost_suggestion_station">Station météo : %1$s</string>
+    <string name="frost_accept">Utiliser ces dates</string>
+
+    <string name="frost_typed_title">Entrer mes dates</string>
+    <string name="frost_typed_last">Dernier gel (jj/mm)</string>
+    <string name="frost_typed_first">Premier gel (jj/mm)</string>
+    <string name="frost_typed_use">Utiliser mes dates</string>
+    <string name="frost_typed_error">Entrez deux dates réelles au format jj/mm, par exemple 29/04.</string>
 </resources>

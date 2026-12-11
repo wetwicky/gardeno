@@ -3,6 +3,8 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kover)
+    alias(libs.plugins.kotlin.serialization)
+    `java-test-fixtures`
 }
 
 kotlin {
@@ -17,6 +19,8 @@ kotlin {
 tasks.withType<JavaCompile>().configureEach { options.release = 17 }
 
 dependencies {
+    // Reads the bundled frost-station and place assets (ADR 0002, 0003); DataStore reuses it in US-APP-05 (ADR 0004).
+    implementation(libs.kotlinx.serialization.json)
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.kotest.assertions)

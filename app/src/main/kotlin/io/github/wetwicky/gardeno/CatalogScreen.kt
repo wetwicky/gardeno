@@ -27,13 +27,13 @@ fun CatalogScreen(
     onCropToggled: (CropId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyColumn(modifier = modifier.testTag("catalog")) {
+    LazyColumn(modifier = modifier.testTag("screen:catalogue")) {
         items(crops, key = { it.id.value }) { crop ->
             val selected = crop.id in selectedCropIds
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("crop-${crop.id.value}")
+                    .testTag("crop:${crop.id.value}")
                     .toggleable(value = selected, role = Role.Checkbox, onValueChange = { onCropToggled(crop.id) })
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,

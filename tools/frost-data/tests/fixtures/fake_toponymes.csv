@@ -1,0 +1,7 @@
+Identifiant,Toponyme,Type_entite,Latitude,Longitude,Feuillet_cartographique,Code_geographique,Municipalite,Designation,Date_decision,Date_parution,IDE,Origine_linguistique,Partie_specifique,Partie_generique,ToponymeRedresse,Sexe
+1,Villefictive,Ville,46.1,-72.1,21M12,99001,Villefictive,Ville,2000-01-01,2000-01-01,x,Français,,,,
+2,Hameau-Fictif,Hameau,46.2,-72.2,21M12,99001,Villefictive,Ville,2000-01-01,2000-01-01,x,Français,,,,
+3,"Fictif, Lac",Lac,46.3,-72.3,21M12,99001,Villefictive,Ville,2000-01-01,2000-01-01,x,Français,,,,
+4,Canton Fictif,Canton,46.4,-72.4,21M12,99001,Villefictive,Ville,2000-01-01,2000-01-01,x,Français,,,,
+5,Secteur Fictif,Secteur,46.5,-72.5,21M12,99002,Bourg-Fictif,Municipalité,2000-01-01,2000-01-01,x,Français,,,,
+6,Lieu Sans Code,Lieu-dit,50.0,-70.0,22A01,99999,Territoire fictif,Territoire non organisé,2000-01-01,2000-01-01,x,Français,,,,

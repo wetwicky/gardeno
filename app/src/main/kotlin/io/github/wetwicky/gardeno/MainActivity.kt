@@ -1,46 +1,116 @@
 package io.github.wetwicky.gardeno
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.ui.NavDisplay
+import io.github.wetwicky.gardeno.core.StartDestination
 
 class MainActivity : ComponentActivity() {
     private val viewModel: GardenViewModel by viewModels {
-        viewModelFactory { initializer { GardenViewModel((application as GardenApp).container.gardenService) } }
+        viewModelFactory {
+            initializer {
+                val container = (application as GardenApp).container
+                GardenViewModel(container.gardenService, container.locationProvider)
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { padding ->
+                // ADR 0010: a cold start lands on StartDestination; a restored session keeps its saved stack.
+                val backStack = rememberNavBackStack(TopLevel.keyOf(StartDestination.of(viewModel.gardenState)))
+                val state by viewModel.state.collectAsState()
+                Scaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    bottomBar = { BottomBar(current = backStack.last(), onSelect = { TopLevel.select(backStack, it) }) },
+                ) { padding ->
                     Column(modifier = Modifier.padding(padding)) {
-                        Text(
-                            text = stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.headlineMedium,
-                        )
-                        val state by viewModel.state.collectAsState()
-                        CatalogScreen(
-                            crops = state.crops,
-                            selectedCropIds = state.selectedCropIds,
-                            onCropToggled = viewModel::onCropToggled,
+                        Text(text = stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
+                        NavDisplay(
+                            backStack = backStack,
+                            onBack = { if (backStack.size > 1) backStack.removeLastOrNull() else finish() },
+                            entryProvider = entryProvider {
+                                entry<Catalogue> {
+                                    CatalogScreen(
+                                        crops = state.crops,
+                                        selectedCropIds = state.selectedCropIds,
+                                        onCropToggled = viewModel::onCropToggled,
+                                    )
+                                }
+                                entry<DatesDeGel> { FrostDatesRoute(state, viewModel) }
+                            },
                         )
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun BottomBar(current: NavKey, onSelect: (NavKey) -> Unit) {
+    NavigationBar {
+        TopLevel.tabs.forEach { tab ->
+            val (tag, label) = when (tab) {
+                Catalogue -> "tab:catalogue" to R.string.tab_catalogue
+                else -> "tab:dates-de-gel" to R.string.tab_dates_de_gel
+            }
+            NavigationBarItem(
+                selected = current == tab,
+                onClick = { onSelect(tab) },
+                icon = {},
+                label = { Text(stringResource(label)) },
+                modifier = Modifier.testTag(tag),
+            )
+        }
+    }
+}
+
+/** Asks for coarse location only when the gardener taps « Utiliser ma position » (ADR 0003). */
+@Composable
+private fun FrostDatesRoute(state: GardenUiState, viewModel: GardenViewModel) {
+    val context = LocalContext.current
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) viewModel.onUseMyLocation() else viewModel.onLocationUnavailable()
+    }
+    FrostDatesScreen(
+        state = state,
+        onUseMyLocation = {
+            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (granted) viewModel.onUseMyLocation() else permission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+        },
+        onPlaceQuery = viewModel::onPlaceQuery,
+        onPlaceChosen = viewModel::onPlaceChosen,
+        onAcceptSuggestion = viewModel::onAcceptSuggestion,
+        onTypedDates = viewModel::onTypedDates,
+    )
 }

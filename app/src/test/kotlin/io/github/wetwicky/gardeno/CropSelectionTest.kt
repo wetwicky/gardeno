@@ -19,8 +19,8 @@ class CropSelectionTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
-    private fun row(id: String) = compose.onNodeWithTag("crop-$id").also {
-        compose.onNodeWithTag("catalog").performScrollToNode(hasTestTag("crop-$id"))
+    private fun row(id: String) = compose.onNodeWithTag("crop:$id").also {
+        compose.onNodeWithTag("screen:catalogue").performScrollToNode(hasTestTag("crop:$id"))
     }
 
     private fun toggle(id: String) = row(id).performClick()

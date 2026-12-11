@@ -1,0 +1,155 @@
+"""Generate the frost-station and place assets locally (ADR 0002 option 1, ADR 0003).
+
+    python -m frost_data.build                 # downloads into local/cache, writes local/assets
+    python -m frost_data.build --offline       # reuses local/cache only
+    python -m frost_data.build --update-lock   # accept changed upstream files deliberately
+
+local/ is git-ignored: the ECCC-derived frost-stations.json must never be committed or uploaded by CI
+until US-APP-11 closes. Every download is compared with the SHA-256 pinned in sources.lock.json.
+"""
+
+import argparse
+import csv
+import hashlib
+import io
+import json
+import sys
+import time
+import urllib.parse
+import urllib.request
+import zipfile
+from pathlib import Path
+
+from frost_data.eccc import build_stations, check_expected, parse_analytics, read_frost_figures, read_inventory
+from frost_data.places import build_places, read_regions
+
+HERE = Path(__file__).resolve().parents[2]
+LOCK = HERE / "sources.lock.json"
+USER_AGENT = "gardeno-frost-data/0.1 (personal project; build-time ETL; https://github.com/wetwicky/gardeno)"
+
+ECCC_BULK = "https://climate.weather.gc.ca/climate_normals/download/1991_e.html?area=province&{provinces}&product%5B%5D=data&product%5B%5D=station_inventory"
+ECCC_PAGE = "https://climate.weather.gc.ca/climate_normals/results_1991_2020_e.html?climate_id={climate_id}&dispBack=0&lstProvince=&searchType=stnProv&stnID=123000000&txtCentralLatMin=0&txtCentralLatSec=0&txtCentralLongMin=0&txtCentralLongSec=0&wbdisable=true"
+CTQ = "https://www.donneesquebec.ca/recherche/dataset/0d7c1c75-4a46-4a65-bf60-5f7847121055/resource/50ed47a8-51dd-4756-81b6-c8b67a0420f1/download/toponymes_officiels.csv"
+MAMH = "https://donneesouvertes.affmunqc.net/repertoire/MUN.csv"
+
+ECCC_SOURCE = "ECCC, Normales climatiques canadiennes 1991–2020 (fichier en bloc et pages des stations)"
+PLACES_SOURCE = "Commission de toponymie, Toponymes officiels; MAMH, Répertoire des municipalités (Données Québec, CC BY 4.0)"
+
+# The US-APP-03 story examples (backlog, Fouine §4) and the station count of ADR 0002 rev. (c): checked on every run.
+EXPECTED = {
+    "count": 71,
+    "stations": {
+        "MONTREAL TRUDEAU (AIRPORT)": {"lastFrost": "04-29", "firstFrost": "10-14"},
+        "QUEBEC JEAN LESAGE (AIRPORT)": {"lastFrost": "05-11", "firstFrost": "10-05"},
+    },
+}
+
+
+def zip_members(data: bytes) -> dict[str, bytes]:
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        return {name: archive.read(name) for name in archive.namelist()}
+
+
+def check_lock(downloads: dict[str, bytes], lock: dict[str, str]) -> list[str]:
+    problems = []
+    for name, data in sorted(downloads.items()):
+        if name not in lock:
+            problems.append(f"{name}: not in sources.lock.json")
+        elif hashlib.sha256(data).hexdigest() != lock[name]:
+            problems.append(f"{name}: SHA-256 differs from sources.lock.json")
+    return problems
+
+
+def _fetch(url: str, cache: Path, offline: bool) -> bytes:
+    if cache.is_file():
+        return cache.read_bytes()
+    if offline:
+        raise SystemExit(f"{cache} is not cached; run without --offline")
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(request, timeout=120) as response:
+        data = response.read()
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_bytes(data)
+    time.sleep(1)  # one request at a time, politely
+    return data
+
+
+def _eccc_downloads(cache: Path, offline: bool) -> dict[str, bytes]:
+    members = {}
+    for group in (("QC", "ON"), ("NB", "NL")):
+        provinces = "&".join(f"province%5B%5D={p}" for p in group)
+        members |= zip_members(_fetch(ECCC_BULK.format(provinces=provinces), cache / f"eccc-{'-'.join(group)}.zip", offline))
+    return members
+
+
+def _analytics(names: list[str], inventory: dict, cache: Path, offline: bool) -> dict[str, dict]:
+    analytics = {}
+    for name in names:
+        for climate_id in inventory[name]["ids"]:
+            page = _fetch(ECCC_PAGE.format(climate_id=urllib.parse.quote(climate_id)), cache / "pages" / f"{climate_id}.html", offline)
+            periods = parse_analytics(page.decode("utf-8", errors="replace"))
+            if periods:
+                analytics[name] = periods
+                break
+    return analytics
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--cache", type=Path, default=HERE / "local" / "cache")
+    parser.add_argument("--out", type=Path, default=HERE / "local" / "assets")
+    parser.add_argument("--offline", action="store_true")
+    parser.add_argument("--update-lock", action="store_true")
+    args = parser.parse_args(argv)
+
+    downloads = _eccc_downloads(args.cache, args.offline)
+    downloads["toponymes_officiels.csv"] = _fetch(CTQ, args.cache / "toponymes_officiels.csv", args.offline)
+    downloads["MUN.csv"] = _fetch(MAMH, args.cache / "MUN.csv", args.offline)
+
+    lock = {name: hashlib.sha256(data).hexdigest() for name, data in sorted(downloads.items())}
+    if args.update_lock:
+        LOCK.write_text(json.dumps(lock, indent=2) + "\n")
+        print(f"updated {LOCK}")
+    else:
+        problems = check_lock(downloads, json.loads(LOCK.read_text()))
+        if problems:
+            print("\n".join(problems + ["upstream changed: review it, then rerun with --update-lock"]), file=sys.stderr)
+            return 1
+
+    text = {name: data.decode("utf-8-sig") for name, data in downloads.items()}
+    figures = {name.split("_")[-2]: read_frost_figures(t) for name, t in text.items() if name.endswith("_Data.csv")}
+    inventory = {}
+    for name, t in text.items():
+        if name.endswith("_station_inventory.csv"):
+            inventory |= read_inventory(t)
+    border = [row["name"] for row in csv.DictReader(io.StringIO((HERE / "border_stations.csv").read_text(encoding="utf-8")))]
+    others = {n: f for province, by_name in figures.items() if province != "QC" for n, f in by_name.items()}
+    candidates = figures["QC"] | {n: others[n] for n in border if n in others}
+    needs_page = [n for n, f in candidates.items() if n in inventory and ("lf_median" in f or "ff_median" in f)]
+    stations = build_stations(figures, inventory, _analytics(needs_page, inventory, args.cache, args.offline), border)
+
+    problems = check_expected(stations, EXPECTED)
+    if problems:
+        print("\n".join(problems), file=sys.stderr)
+        return 1
+
+    version = "eccc-1991-2020-" + hashlib.sha256("".join(v for k, v in lock.items() if "Normals" in k).encode()).hexdigest()[:8]
+    places, unmatched = build_places(text["toponymes_officiels.csv"], read_regions(text["MUN.csv"]))
+
+    args.out.mkdir(parents=True, exist_ok=True)
+    note = "Generated locally by tools/frost-data. ECCC-derived: never commit it or upload it (ADR 0002 option 1, US-APP-11)."
+    (args.out / "frost-stations.json").write_text(
+        json.dumps({"_comment": note, "source": ECCC_SOURCE, "datasetVersion": version, "stations": stations}, ensure_ascii=False, indent=1) + "\n",
+        encoding="utf-8",
+    )
+    (args.out / "places-qc.json").write_text(
+        json.dumps({"source": PLACES_SOURCE, "places": places}, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8",
+    )
+    print(f"{len(stations)} stations ({version}), {len(places)} places ({unmatched} without a region) -> {args.out}")
+    for name, dates in EXPECTED["stations"].items():
+        print(f"  {name}: LF {dates['lastFrost']}, FF {dates['firstFrost']} (checked)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

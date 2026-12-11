@@ -16,7 +16,7 @@ class CatalogScreenTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
-    private fun cropRow(id: String) = compose.onNodeWithTag("crop-$id")
+    private fun cropRow(id: String) = compose.onNodeWithTag("crop:$id")
 
     @Test
     fun launchShowsEachCropWithItsPlantingMethod() {
@@ -24,12 +24,12 @@ class CatalogScreenTest {
             .assertIsDisplayed()
             .assertTextContains("Ail")
             .assertTextContains("Plantation d'automne des caïeux")
-        compose.onNodeWithTag("catalog").performScrollToNode(hasTestTag("crop-strawberries"))
+        compose.onNodeWithTag("screen:catalogue").performScrollToNode(hasTestTag("crop:strawberries"))
         cropRow("strawberries")
             .assertIsDisplayed()
             .assertTextContains("Fraises")
             .assertTextContains("Vivace : plants achetés, plantés une fois")
-        compose.onNodeWithTag("catalog").performScrollToNode(hasTestTag("crop-tomatoes"))
+        compose.onNodeWithTag("screen:catalogue").performScrollToNode(hasTestTag("crop:tomatoes"))
         cropRow("tomatoes")
             .assertIsDisplayed()
             .assertTextContains("Tomates")
@@ -38,7 +38,7 @@ class CatalogScreenTest {
 
     @Test
     fun aCropWithTwoMethodsShowsBothJoinedByOuInOneLine() {
-        compose.onNodeWithTag("catalog").performScrollToNode(hasTestTag("crop-lettuce"))
+        compose.onNodeWithTag("screen:catalogue").performScrollToNode(hasTestTag("crop:lettuce"))
         cropRow("lettuce")
             .assertIsDisplayed()
             .assertTextContains("Laitue")
@@ -47,7 +47,7 @@ class CatalogScreenTest {
 
     @Test
     fun theLastCropOfTheCatalogCanBeReached() {
-        compose.onNodeWithTag("catalog").performScrollToNode(hasTestTag("crop-potatoes"))
+        compose.onNodeWithTag("screen:catalogue").performScrollToNode(hasTestTag("crop:potatoes"))
         cropRow("potatoes")
             .assertIsDisplayed()
             .assertTextContains("Pommes de terre")
