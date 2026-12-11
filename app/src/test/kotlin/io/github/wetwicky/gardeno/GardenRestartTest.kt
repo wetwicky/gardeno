@@ -22,12 +22,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-/** What an earlier launch left in garden.json for the story example: Tomates and Ail, typed 29 April and 14 October. */
+/** What an earlier launch wrote to garden.json, as the app writes it: Tomates and Ail, typed 29 April and 14 October. */
 class PreviousSessionGardenApp : FixtureGardenApp() {
     override fun onCreate() {
         super.onCreate()
         gardenFile().apply { parentFile!!.mkdirs() }.writeText(
-            """{"schemaVersion":2,"selectedCropIds":["tomatoes","garlic"],"lastFrost":{"date":"04-29"},"firstFrost":{"date":"10-14"}}""",
+            """{"schemaVersion":2,"gardenId":"fec2423c-1aca-4600-bcce-589ffd63454b","selectedCropIds":["tomatoes","garlic"],""" +
+                """"lastFrost":{"date":"04-29","provenance":null},"firstFrost":{"date":"10-14","provenance":null},""" +
+                """"marginDays":null,"marginPolicyVersion":null}""",
         )
     }
 }
