@@ -19,8 +19,10 @@ kotlin {
 tasks.withType<JavaCompile>().configureEach { options.release = 17 }
 
 dependencies {
-    // Reads the bundled frost-station and place assets (ADR 0002, 0003); DataStore reuses it in US-APP-05 (ADR 0004).
+    // Reads the bundled frost-station and place assets (ADR 0002, 0003) and garden.json (ADR 0004).
     implementation(libs.kotlinx.serialization.json)
+    // ADR 0004: the typed DataStore runs on the plain JVM, so the BDD suite drives the real adapter.
+    api(libs.datastore.core)
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.kotest.assertions)
