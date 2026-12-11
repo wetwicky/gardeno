@@ -4,16 +4,19 @@ import androidx.navigation3.runtime.NavKey
 import io.github.wetwicky.gardeno.core.Destination
 import kotlinx.serialization.Serializable
 
-/** ADR 0010 keys. Serializable, so the back stack survives process death. Calendrier comes with US-APP-04. */
+/** ADR 0010 keys. Serializable, so the back stack survives process death. */
 @Serializable
 data object Catalogue : NavKey
 
 @Serializable
 data object DatesDeGel : NavKey
 
+@Serializable
+data object Calendrier : NavKey
+
 /** ADR 0010: choosing a tab replaces the stack; back from another tab returns to the start destination. */
 object TopLevel {
-    val tabs: List<NavKey> = listOf(Catalogue, DatesDeGel)
+    val tabs: List<NavKey> = listOf(Catalogue, DatesDeGel, Calendrier)
 
     fun select(stack: MutableList<NavKey>, tab: NavKey) {
         val start = stack.first()
@@ -26,6 +29,6 @@ object TopLevel {
     fun keyOf(destination: Destination): NavKey = when (destination) {
         Destination.CATALOGUE -> Catalogue
         Destination.FROST_DATES -> DatesDeGel
-        Destination.CALENDAR -> DatesDeGel // until US-APP-04 adds the Calendrier screen
+        Destination.CALENDAR -> Calendrier
     }
 }

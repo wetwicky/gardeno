@@ -51,4 +51,19 @@ class CropCatalogTest {
         crop("Laitue").methodsLabel shouldBe "Semis à l'intérieur, puis repiquage ou Semis direct"
         crop("Tomates").methodsLabel shouldBe "Semis à l'intérieur, puis repiquage après le gel"
     }
+
+    @Test
+    fun `a transplant-anchored rule has a frost-anchored transplant, and no window ends before it starts`() {
+        catalog.forEach { crop ->
+            if (crop.windows.any { it.anchor == Anchor.TRANSPLANT }) {
+                crop.windows.count { it.step == Step.TRANSPLANT && it.anchor != Anchor.TRANSPLANT } shouldBe 1
+            }
+            crop.windows.forEach { rule -> (rule.fromDays <= rule.toDays) shouldBe true }
+        }
+    }
+
+    @Test
+    fun `every crop's windows use exactly its declared methods`() {
+        catalog.forEach { crop -> (crop.name to crop.windows.map { it.method }.toSet()) shouldBe (crop.name to crop.methods.toSet()) }
+    }
 }

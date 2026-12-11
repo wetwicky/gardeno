@@ -1,7 +1,9 @@
 package io.github.wetwicky.gardeno
 
 import androidx.lifecycle.ViewModel
+import io.github.wetwicky.gardeno.core.Clock
 import io.github.wetwicky.gardeno.core.Crop
+import io.github.wetwicky.gardeno.core.CropDates
 import io.github.wetwicky.gardeno.core.CropId
 import io.github.wetwicky.gardeno.core.FrostDate
 import io.github.wetwicky.gardeno.core.FrostSuggestion
@@ -9,12 +11,16 @@ import io.github.wetwicky.gardeno.core.GardenService
 import io.github.wetwicky.gardeno.core.GardenState
 import io.github.wetwicky.gardeno.core.LocationProvider
 import io.github.wetwicky.gardeno.core.Place
+import io.github.wetwicky.gardeno.core.currentSeason
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import java.time.MonthDay
 
-/** What the screens show (ADR 0010). [suggestion] and [places] are the Dates de gel screen's pending choices. */
+/**
+ * What the screens show (ADR 0010). [suggestion] and [places] are the Dates de gel screen's pending choices.
+ * [calendar] is the selected crops' dates for the current season, null until both frost dates are set (US-APP-04).
+ */
 data class GardenUiState(
     val crops: List<Crop>,
     val selectedCropIds: Set<CropId>,
@@ -24,10 +30,15 @@ data class GardenUiState(
     val suggestion: FrostSuggestion? = null,
     val places: List<Place> = emptyList(),
     val locationUnavailable: Boolean = false,
+    val calendar: List<CropDates>? = null,
 )
 
 /** One per Activity. Screens are stateless: they read [state] and call the handlers. */
-class GardenViewModel(private val service: GardenService, private val location: LocationProvider) : ViewModel() {
+class GardenViewModel(
+    private val service: GardenService,
+    private val location: LocationProvider,
+    private val clock: Clock,
+) : ViewModel() {
     private val _state = MutableStateFlow(GardenUiState(service.catalog(), emptySet(), hasFrostData = service.hasFrostData))
     val state: StateFlow<GardenUiState> = _state
 
@@ -65,6 +76,11 @@ class GardenViewModel(private val service: GardenService, private val location: 
     }
 
     private fun refresh() = _state.update {
-        it.copy(selectedCropIds = service.state.selectedCropIds, lastFrost = service.state.lastFrost, firstFrost = service.state.firstFrost)
+        it.copy(
+            selectedCropIds = service.state.selectedCropIds,
+            lastFrost = service.state.lastFrost,
+            firstFrost = service.state.firstFrost,
+            calendar = service.calendar(currentSeason(clock)),
+        )
     }
 }
