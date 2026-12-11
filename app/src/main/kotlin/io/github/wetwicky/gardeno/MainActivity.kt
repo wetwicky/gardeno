@@ -37,7 +37,7 @@ class MainActivity : ComponentActivity() {
         viewModelFactory {
             initializer {
                 val container = (application as GardenApp).container
-                GardenViewModel(container.gardenService, container.locationProvider)
+                GardenViewModel(container.gardenService, container.locationProvider, container.clock)
             }
         }
     }
@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                                 entry<DatesDeGel> { FrostDatesRoute(state, viewModel) }
+                                entry<Calendrier> { CalendarScreen(calendar = state.calendar, hasCrops = state.selectedCropIds.isNotEmpty()) }
                             },
                         )
                     }
@@ -82,7 +83,8 @@ private fun BottomBar(current: NavKey, onSelect: (NavKey) -> Unit) {
         TopLevel.tabs.forEach { tab ->
             val (tag, label) = when (tab) {
                 Catalogue -> "tab:catalogue" to R.string.tab_catalogue
-                else -> "tab:dates-de-gel" to R.string.tab_dates_de_gel
+                DatesDeGel -> "tab:dates-de-gel" to R.string.tab_dates_de_gel
+                else -> "tab:calendrier" to R.string.tab_calendrier
             }
             NavigationBarItem(
                 selected = current == tab,
