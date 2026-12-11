@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.wetwicky.gardeno.core.CropId
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -86,5 +87,18 @@ class GardenSavedFromTheScreensTest {
         assertEquals(setOf("tomatoes", "garlic"), ids)
         assertEquals("04-29", saved.getJSONObject("lastFrost").getString("date"))
         assertEquals("10-14", saved.getJSONObject("firstFrost").getString("date"))
+    }
+}
+
+/** The app's own container (not a test one) saves to garden.json. It reads no frost value, fixture or generated. */
+@RunWith(AndroidJUnit4::class)
+class ProductionContainerSavesTest {
+    @Test
+    fun theContainerBuiltFromAssetsSavesTheSelectionToGardenJson() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        AppContainer.fromAssets(context).gardenService.select(CropId("tomatoes"))
+
+        val saved = JSONObject(context.gardenFile().readText())
+        assertEquals("tomatoes", saved.getJSONArray("selectedCropIds").getString(0))
     }
 }
