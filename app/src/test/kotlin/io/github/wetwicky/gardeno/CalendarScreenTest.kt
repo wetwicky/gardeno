@@ -108,6 +108,20 @@ class CalendarScreenTest {
     }
 
     @Test
+    fun raspberriesAndRhubarbShowTheirPerennialTip() {
+        select("raspberries", "rhubarb")
+        typeFrostDates("29/04", "14/10")
+        openCalendar()
+
+        date("date:raspberries:plant", "Framboises — Vivace : cannes, plantées une fois — Plantation : du 1er avril au 15 avril")
+        node("tip:raspberries").assertTextEquals("Pour établir ou renouveler une plantation de framboisiers, pas un semis annuel.")
+        date("date:rhubarb:plant", "Rhubarbe — Vivace : couronnes ou divisions, plantées une fois — Plantation : du 1er avril au 15 avril")
+        node("tip:rhubarb").assertTextEquals(
+            "Pour établir ou renouveler une plantation de rhubarbe à partir de couronnes ou de divisions, pas un semis annuel.",
+        )
+    }
+
+    @Test
     fun withoutFrostDatesTheCalendarAsksForThem() {
         select("tomatoes")
         openCalendar()

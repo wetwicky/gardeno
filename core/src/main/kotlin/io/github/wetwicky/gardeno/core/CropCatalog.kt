@@ -112,6 +112,7 @@ object CropCatalog {
         Crop(
             CropId("raspberries"), "Framboises", listOf(PlantingMethod.PERENNIAL_CANES), "Raspberries",
             listOf(plant(PlantingMethod.PERENNIAL_CANES, -4, -2)),
+            tip = "Pour établir ou renouveler une plantation de framboisiers, pas un semis annuel.",
         ),
         Crop(CropId("green-beans"), "Haricots verts", listOf(DIRECT_AFTER_FROST), "Green beans", listOf(sow(DIRECT_AFTER_FROST, 2, 4))),
         Crop(
@@ -136,6 +137,7 @@ object CropCatalog {
         Crop(
             CropId("rhubarb"), "Rhubarbe", listOf(PlantingMethod.PERENNIAL_CROWNS), "Rhubarb",
             listOf(plant(PlantingMethod.PERENNIAL_CROWNS, -4, -2)),
+            tip = "Pour établir ou renouveler une plantation de rhubarbe à partir de couronnes ou de divisions, pas un semis annuel.",
         ),
         Crop(
             CropId("tomatoes"), "Tomates", listOf(INDOOR_AFTER_FROST), "Tomatoes",
