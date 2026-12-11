@@ -44,7 +44,7 @@ private fun CropDatesCard(dates: CropDates) {
                 text = CalendarText.line(event),
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier
-                    .testTag("date:$id:${event.step.name.lowercase().replace('_', '-')}")
+                    .testTag("date:$id:${event.step.tag}")
                     .semantics { contentDescription = description },
             )
         }

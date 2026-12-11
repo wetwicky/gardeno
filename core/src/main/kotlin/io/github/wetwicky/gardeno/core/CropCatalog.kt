@@ -20,12 +20,15 @@ enum class PlantingMethod(val label: String) {
 @JvmInline
 value class CropId(val value: String)
 
-/** What the gardener does in a window, with the word the calendar shows. */
+/** What the gardener does in a window, with the word the calendar shows. [tag] names it in test tags (architecture §13). */
 enum class Step(val label: String) {
     SOW("Semis"),
     INDOOR_START("Semis à l'intérieur"),
     TRANSPLANT("Repiquage"),
     PLANT("Plantation"),
+    ;
+
+    val tag: String get() = name.lowercase().replace('_', '-')
 }
 
 /** What a window is counted from. [TRANSPLANT] is this crop's own frost-anchored transplant date (ADR 0007). */
