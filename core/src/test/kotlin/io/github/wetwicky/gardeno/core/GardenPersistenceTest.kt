@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Test
@@ -213,6 +214,38 @@ class GardenPersistenceTest {
         val keys = allKeys(Json.parseToJsonElement(file.readText()))
         keys.filter { it.lowercase() in COORDINATE_KEYS || "distance" in it.lowercase() || "coord" in it.lowercase() } shouldBe emptyList()
         file.readText().lowercase() shouldNotContain "distance"
+    }
+
+    @Test
+    fun `a key this build does not know, at the root and in a provenance, is ignored and the garden is read in full`() {
+        val accepted = launch {
+            select(id("Tomates"))
+            val suggestion = suggestAt(Fixtures.NEAR_DORVAL_LAT, Fixtures.NEAR_DORVAL_LON)!!
+            acceptSuggestion(suggestion)
+            suggestion
+        }
+        writeWithUnknownKeys()
+
+        launch {
+            garden().map { it.name } shouldContainExactly listOf("Tomates")
+            state.lastFrost shouldBe accepted.lastFrost
+            state.firstFrost shouldBe accepted.firstFrost
+            gardenWasReset shouldBe false
+            select(id("Ail"))
+        }
+        file.readText() shouldNotContain "addedByALaterBuild"
+    }
+
+    private fun writeWithUnknownKeys() {
+        fun JsonObject.plusUnknown() = JsonObject(this + ("addedByALaterBuild" to JsonPrimitive(true)))
+        fun JsonObject.withProvenanceKey() = JsonObject(
+            this + ("provenance" to this["provenance"]!!.jsonObject.plusUnknown()),
+        )
+        val root = Json.parseToJsonElement(file.readText()).jsonObject
+        val edited = root.plusUnknown().let {
+            JsonObject(it + ("lastFrost" to root["lastFrost"]!!.jsonObject.withProvenanceKey()))
+        }
+        file.writeText(edited.toString())
     }
 
     private fun gardenId(from: File = file): String = Json.parseToJsonElement(from.readText()).jsonObject["gardenId"]!!.jsonPrimitive.content
