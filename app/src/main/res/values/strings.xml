@@ -2,7 +2,7 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="fr">
     <string name="app_name">Gardeno</string>
 
-    <string name="garden_reset">Données réinitialisées.</string>
+    <string name="garden_reset">Les données enregistrées du jardin n\'ont pas pu être lues. Vos cultures et vos dates de gel sont à choisir de nouveau.</string>
 
     <string name="tab_catalogue">Catalogue</string>
     <string name="tab_dates_de_gel">Dates de gel</string>
