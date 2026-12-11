@@ -27,7 +27,9 @@ class GardenResetTest {
 
     @Test
     fun anUnreadableGardenStartsEmptyOnTheCatalogueWithTheResetMessage() {
-        compose.onNodeWithTag("message:garden-reset").assertIsDisplayed().assertTextEquals("Données réinitialisées.")
+        compose.onNodeWithTag("message:garden-reset").assertIsDisplayed().assertTextEquals(
+            "Les données enregistrées du jardin n'ont pas pu être lues. Vos cultures et vos dates de gel sont à choisir de nouveau.",
+        )
         compose.onNodeWithTag("screen:catalogue").assertIsDisplayed()
     }
 }
