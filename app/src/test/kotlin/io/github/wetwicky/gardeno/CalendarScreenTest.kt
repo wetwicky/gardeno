@@ -94,11 +94,17 @@ class CalendarScreenTest {
     }
 
     @Test
-    fun aSelectedCropWithoutDateRulesSaysSo() {
-        select("carrots")
+    fun courgettesGoOutAsTransplantsOrDirectSowingOnTheSameDayAndLeeksHaveATransplantWindow() {
+        select("zucchini", "leeks")
         typeFrostDates("29/04", "14/10")
         openCalendar()
-        node("date:carrots:none").assertTextEquals("Dates pas encore disponibles pour cette culture.")
+
+        val zucchini = "Courgettes — Semis à l'intérieur, puis repiquage après le gel"
+        date("date:zucchini:indoor-start", "$zucchini — Semis à l'intérieur : le 6 mai")
+        date("date:zucchini:transplant", "$zucchini — Repiquage : le 3 juin")
+        date("date:zucchini:sow", "Courgettes — Semis direct après le gel — Semis : le 3 juin")
+        date("date:leeks:indoor-start", "Poireaux — Semis à l'intérieur, puis repiquage — Semis à l'intérieur : le 4 mars")
+        date("date:leeks:transplant", "Poireaux — Semis à l'intérieur, puis repiquage — Repiquage : du 29 avril au 6 mai")
     }
 
     @Test
