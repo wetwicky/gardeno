@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ADR 0004, Android 11 and older: back up only garden.json (no coordinate, no distance), never cache or exports. -->
+<full-backup-content>
+    <include domain="file" path="datastore/garden.json" />
+</full-backup-content>
