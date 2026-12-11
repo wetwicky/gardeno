@@ -138,6 +138,11 @@ class PlantingCalendarTest {
     }
 
     @Test
+    fun `each step has the kebab-case tag of the date lines`() {
+        Step.entries.map { it.tag } shouldContainExactly listOf("sow", "indoor-start", "transplant", "plant")
+    }
+
+    @Test
     fun `strawberries carry the bed tip and no yearly sowing`() {
         val strawberries = GardenService().catalog().single { it.name == "Fraises" }
         strawberries.tip shouldBe
