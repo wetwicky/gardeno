@@ -57,6 +57,14 @@ class PlantingCalendarTest {
     }
 
     @Test
+    fun `events come out in date order whatever order the windows are declared in`() {
+        val tomatoes = CropCatalog.crops.single { it.name == "Tomates" }
+        val reversed = tomatoes.copy(windows = tomatoes.windows.reversed())
+        CalendarCalculator.events(reversed, MonthDay.of(4, 29), MonthDay.of(10, 14), 2026).map { it.step } shouldContainExactly
+            listOf(Step.INDOOR_START, Step.TRANSPLANT)
+    }
+
+    @Test
     fun `only the selected crops are in the calendar, in catalog order`() {
         val service = service(MonthDay.of(4, 29), MonthDay.of(10, 14), listOf("Tomates", "Pois", "Ail"))
         service.calendar(2026).shouldNotBeNull().map { it.crop.name } shouldContainExactly listOf("Ail", "Pois", "Tomates")
