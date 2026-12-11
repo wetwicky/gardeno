@@ -33,7 +33,11 @@ class TopLevelNavigationTest {
     fun theStartDestinationMapsToAKey() {
         assertEquals(Catalogue, TopLevel.keyOf(Destination.CATALOGUE))
         assertEquals(DatesDeGel, TopLevel.keyOf(Destination.FROST_DATES))
-        // No Calendrier screen until US-APP-04: a complete garden opens Dates de gel for now.
-        assertEquals(DatesDeGel, TopLevel.keyOf(Destination.CALENDAR))
+        assertEquals(Calendrier, TopLevel.keyOf(Destination.CALENDAR))
+    }
+
+    @Test
+    fun theBottomBarHasTheThreeTopLevelDestinations() {
+        assertEquals(listOf(Catalogue, DatesDeGel, Calendrier), TopLevel.tabs)
     }
 }

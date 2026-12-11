@@ -28,6 +28,17 @@ class NavigationTest {
         compose.onNodeWithTag("screen:catalogue").assertIsDisplayed()
         compose.onNodeWithTag("tab:catalogue").assertIsSelected()
         compose.onNodeWithTag("tab:dates-de-gel").assertIsNotSelected()
+        compose.onNodeWithTag("tab:calendrier").assertIsNotSelected()
+    }
+
+    @Test
+    fun theCalendrierTabOpensItsScreenAndBackReturnsToTheCatalogue() {
+        compose.onNodeWithTag("tab:calendrier").performClick()
+        compose.onNodeWithTag("screen:calendrier").assertIsDisplayed()
+        compose.onNodeWithTag("tab:calendrier").assertIsSelected()
+
+        back()
+        compose.onNodeWithTag("screen:catalogue").assertIsDisplayed()
     }
 
     @Test
