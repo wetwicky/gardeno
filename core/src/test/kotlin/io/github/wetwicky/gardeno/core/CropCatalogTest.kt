@@ -5,7 +5,9 @@ import io.github.wetwicky.gardeno.core.PlantingMethod.FALL_CLOVES
 import io.github.wetwicky.gardeno.core.PlantingMethod.INDOOR_START_TRANSPLANT_AFTER_FROST
 import io.github.wetwicky.gardeno.core.PlantingMethod.PERENNIAL_PLANTS
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.string.shouldNotBeEmpty
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -50,5 +52,21 @@ class CropCatalogTest {
     fun `a crop with two methods has them joined by ou in its methods label`() {
         crop("Laitue").methodsLabel shouldBe "Semis à l'intérieur, puis repiquage ou Semis direct"
         crop("Tomates").methodsLabel shouldBe "Semis à l'intérieur, puis repiquage après le gel"
+    }
+
+    @Test
+    fun `every date rule uses one of its crop's methods, and a transplant-anchored rule has a frost-anchored transplant`() {
+        catalog.forEach { crop ->
+            crop.windows.forEach { rule -> crop.methods shouldContain rule.method }
+            if (crop.windows.any { it.anchor == Anchor.TRANSPLANT }) {
+                crop.windows.count { it.step == Step.TRANSPLANT && it.anchor != Anchor.TRANSPLANT } shouldBe 1
+            }
+            crop.windows.forEach { rule -> (rule.fromDays <= rule.toDays) shouldBe true }
+        }
+    }
+
+    @Test
+    fun `the six story crops have date rules`() {
+        listOf("Pois", "Radis", "Haricots verts", "Fraises", "Tomates", "Ail").forEach { crop(it).windows.shouldNotBeEmpty() }
     }
 }
