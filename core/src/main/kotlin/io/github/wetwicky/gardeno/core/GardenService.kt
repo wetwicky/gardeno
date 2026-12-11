@@ -11,15 +11,27 @@ data class GardenState(
 
 /**
  * Single entry point for the ViewModels and the BDD steps (architecture §4). [frostSource] and [places] are absent
- * when the build carries no frost data (ADR 0002, option 1); typed dates still work.
+ * when the build carries no frost data (ADR 0002, option 1); typed dates still work. Without a [repository] the
+ * garden lives in memory only; with one, it starts from the saved garden and saves every change (US-APP-05).
  */
 class GardenService(
     private val catalog: List<Crop> = CropCatalog.crops,
     private val frostSource: FrostDateSource? = null,
     private val places: PlaceDirectory = PlaceDirectory(emptyList()),
+    private val repository: GardenRepository? = null,
 ) {
-    var state: GardenState = GardenState()
-        private set
+    private val stored = repository?.load()
+
+    /** True when the saved garden could not be read and was replaced by an empty one (ADR 0004). */
+    val gardenWasReset: Boolean = stored == StoredGarden.Reset
+
+    var state: GardenState = (stored as? StoredGarden.Found)?.state?.let { saved ->
+        saved.copy(selectedCropIds = saved.selectedCropIds.filterTo(mutableSetOf()) { id -> catalog.any { it.id == id } })
+    } ?: GardenState()
+        private set(value) {
+            field = value
+            repository?.save(value)
+        }
 
     fun catalog(): List<Crop> = catalog
 
