@@ -58,7 +58,8 @@ class DataStoreGardenRepository(file: File) : GardenRepository, Closeable {
 
 /**
  * The stored shape of garden.json. Field names are a persisted contract, like the crop ids (ADR 0004).
- * [gardenId] is made on the first save and kept by every later one (architecture §8: used only for ICS UIDs).
+ * [gardenId] is made on the first save and kept by every later one. It is used only for ICS UIDs, never for telemetry
+ * (architecture §8).
  * [marginDays] and [marginPolicyVersion] are null until US-APP-10 computes a margin; nothing here computes one.
  */
 @Serializable
@@ -145,7 +146,7 @@ private object UuidSerializer : KSerializer<UUID> {
 }
 
 private object GardenFileSerializer : Serializer<GardenFile> {
-    private val json = Json { encodeDefaults = true }
+    private val json = Json { encodeDefaults = true; ignoreUnknownKeys = true }
 
     override val defaultValue = GardenFile()
 
