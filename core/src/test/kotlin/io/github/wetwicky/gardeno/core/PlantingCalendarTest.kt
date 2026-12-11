@@ -149,4 +149,16 @@ class PlantingCalendarTest {
             "Pour établir ou renouveler une fraisière, pas un semis annuel. La plantation d'automne n'est pas recommandée."
         strawberries.windows.map { it.step } shouldContainExactly listOf(Step.PLANT)
     }
+
+    @Test
+    fun `raspberries and rhubarb carry the tip PO gave and no yearly sowing`() {
+        val catalog = GardenService().catalog()
+        val raspberries = catalog.single { it.name == "Framboises" }
+        val rhubarb = catalog.single { it.name == "Rhubarbe" }
+        raspberries.tip shouldBe "Pour établir ou renouveler une plantation de framboisiers, pas un semis annuel."
+        rhubarb.tip shouldBe
+            "Pour établir ou renouveler une plantation de rhubarbe à partir de couronnes ou de divisions, pas un semis annuel."
+        raspberries.windows.map { it.step } shouldContainExactly listOf(Step.PLANT)
+        rhubarb.windows.map { it.step } shouldContainExactly listOf(Step.PLANT)
+    }
 }

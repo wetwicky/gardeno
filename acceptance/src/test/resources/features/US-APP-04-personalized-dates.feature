@@ -88,6 +88,9 @@ Feature: US-APP-04 See personalized sowing and planting dates for my crops
       | Rhubarbe           | Vivace : couronnes ou divisions, plantées une fois    | Plantation : du 1er avril au 15 avril |
       | Tomates cerises    | Semis à l'intérieur, puis repiquage après le gel      | Semis à l'intérieur : le 22 avril     |
       | Tomates cerises    | Semis à l'intérieur, puis repiquage après le gel      | Repiquage : le 3 juin                 |
+    # PO, 2026-12-10: exact French tips for the two perennials, on the model of the strawberry tip.
+    And Framboises shows the tip "Pour établir ou renouveler une plantation de framboisiers, pas un semis annuel."
+    And Rhubarbe shows the tip "Pour établir ou renouveler une plantation de rhubarbe à partir de couronnes ou de divisions, pas un semis annuel."
 
   # The screen shows « Dates pas encore disponibles pour cette culture. » for such a crop (app copy, CalendarScreenTest).
   Scenario: A selected crop whose dates are not in the app yet stays in the calendar
