@@ -102,6 +102,17 @@ class GardenPersistenceTest {
     }
 
     @Test
+    fun `a date that is not a real day is an unreadable file too`() {
+        file.parentFile.mkdirs()
+        file.writeText("""{"schemaVersion":2,"selectedCropIds":["tomatoes"],"lastFrost":{"date":"02-30"},"firstFrost":null}""")
+
+        launch {
+            state shouldBe GardenState()
+            gardenWasReset shouldBe true
+        }
+    }
+
+    @Test
     fun `garden json is schema 2 and stores inputs only, with no coordinate, distance or computed date`() {
         storyGarden()
 
