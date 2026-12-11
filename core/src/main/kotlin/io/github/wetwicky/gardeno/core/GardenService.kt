@@ -36,6 +36,13 @@ class GardenService(
     /** The selected crops, in catalog order. */
     fun garden(): List<Crop> = catalog.filter { it.id in state.selectedCropIds }
 
+    /** US-APP-04: each selected crop's dates for [season], or null until both frost dates are set. */
+    fun calendar(season: Int): List<CropDates>? {
+        val lastFrost = state.lastFrost ?: return null
+        val firstFrost = state.firstFrost ?: return null
+        return garden().map { CropDates(it, CalendarCalculator.events(it, lastFrost.date, firstFrost.date, season)) }
+    }
+
     val hasFrostData: Boolean get() = frostSource != null
 
     /** US-APP-03: dates from the station nearest to a one-shot coarse location. The coordinate is not stored. */
