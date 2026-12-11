@@ -11,7 +11,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 import java.io.Closeable
 import java.io.File
@@ -20,9 +25,10 @@ import java.io.OutputStream
 import java.time.DateTimeException
 import java.time.MonthDay
 import java.time.format.DateTimeFormatter
+import java.util.UUID
 
 /**
- * ADR 0004: a typed DataStore on [file] (`garden.json`), schema v2, inputs only: no coordinate, no distance, no
+ * ADR 0004: a typed DataStore on [file] (`garden.json`), schema v2, inputs only (plus the garden id): no coordinate, no distance, no
  * computed date. Reads and writes block the caller; the file is a few hundred bytes. [close] stands for process death.
  */
 class DataStoreGardenRepository(file: File) : GardenRepository, Closeable {
@@ -44,19 +50,26 @@ class DataStoreGardenRepository(file: File) : GardenRepository, Closeable {
     }
 
     override fun save(state: GardenState) {
-        runBlocking { store.updateData { GardenFile.of(state) } }
+        runBlocking { store.updateData { saved -> GardenFile.of(state, saved.gardenId ?: UUID.randomUUID()) } }
     }
 
     override fun close() = runBlocking { scope.coroutineContext[Job]!!.cancelAndJoin() }
 }
 
-/** The stored shape of garden.json. Field names are a persisted contract, like the crop ids (ADR 0004). */
+/**
+ * The stored shape of garden.json. Field names are a persisted contract, like the crop ids (ADR 0004).
+ * [gardenId] is made on the first save and kept by every later one (architecture §8: used only for ICS UIDs).
+ * [marginDays] and [marginPolicyVersion] are null until US-APP-10 computes a margin; nothing here computes one.
+ */
 @Serializable
 private data class GardenFile(
     val schemaVersion: Int = SCHEMA_VERSION,
+    @Serializable(with = UuidSerializer::class) val gardenId: UUID? = null,
     val selectedCropIds: List<String> = emptyList(),
     val lastFrost: StoredFrostDate? = null,
     val firstFrost: StoredFrostDate? = null,
+    val marginDays: Int? = null,
+    val marginPolicyVersion: String? = null,
 ) {
     fun toState() = GardenState(
         selectedCropIds = selectedCropIds.map(::CropId).toSet(),
@@ -67,7 +80,8 @@ private data class GardenFile(
     companion object {
         const val SCHEMA_VERSION = 2
 
-        fun of(state: GardenState) = GardenFile(
+        fun of(state: GardenState, gardenId: UUID) = GardenFile(
+            gardenId = gardenId,
             selectedCropIds = state.selectedCropIds.map { it.value },
             lastFrost = state.lastFrost?.let(StoredFrostDate::of),
             firstFrost = state.firstFrost?.let(StoredFrostDate::of),
@@ -93,6 +107,7 @@ private data class StoredFrostDate(val date: String, val provenance: StoredProve
     }
 }
 
+/** ADR 0004 (c): [lowRepresentativeness] and [reason] stay null, as no station data carries them yet. */
 @Serializable
 private data class StoredProvenance(
     val stationId: String,
@@ -102,6 +117,8 @@ private data class StoredProvenance(
     val source: String,
     val datasetVersion: String,
     val qualityCode: String?,
+    val lowRepresentativeness: Boolean? = null,
+    val reason: String? = null,
 ) {
     fun toProvenance() = FrostProvenance(stationId, stationName, statistic, period.toPeriod(), source, datasetVersion, qualityCode)
 
@@ -119,6 +136,12 @@ private data class StoredPeriod(val firstYear: Int, val lastYear: Int, val isNor
     companion object {
         fun of(p: Period) = StoredPeriod(p.firstYear, p.lastYear, p.isNormal19912020)
     }
+}
+
+private object UuidSerializer : KSerializer<UUID> {
+    override val descriptor = PrimitiveSerialDescriptor("UUID", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: UUID) = encoder.encodeString(value.toString())
+    override fun deserialize(decoder: Decoder): UUID = UUID.fromString(decoder.decodeString())
 }
 
 private object GardenFileSerializer : Serializer<GardenFile> {
