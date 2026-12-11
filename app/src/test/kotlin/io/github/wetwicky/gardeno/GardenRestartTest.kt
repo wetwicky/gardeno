@@ -1,0 +1,90 @@
+package io.github.wetwicky.gardeno
+
+import android.content.Context
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/** What an earlier launch left in garden.json for the story example: Tomates and Ail, typed 29 April and 14 October. */
+class PreviousSessionGardenApp : FixtureGardenApp() {
+    override fun onCreate() {
+        super.onCreate()
+        gardenFile().apply { parentFile!!.mkdirs() }.writeText(
+            """{"schemaVersion":2,"selectedCropIds":["tomatoes","garlic"],"lastFrost":{"date":"04-29"},"firstFrost":{"date":"10-14"}}""",
+        )
+    }
+}
+
+/** US-APP-05: a cold start restores the garden that the last launch saved (ADR 0004, ADR 0010 start destination). */
+@RunWith(AndroidJUnit4::class)
+@Config(application = PreviousSessionGardenApp::class)
+class GardenRestartTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    private fun cropRow(id: String) = compose.onNodeWithTag("crop:$id").also {
+        compose.onNodeWithTag("screen:catalogue").performScrollToNode(hasTestTag("crop:$id"))
+    }
+
+    @Test
+    fun theSavedGardenOpensOnTheCalendrierWithTheTomatoTransplantOn3June() {
+        compose.onNodeWithTag("screen:calendrier").assertIsDisplayed()
+        compose.onNodeWithTag("date:tomatoes:transplant")
+            .assertContentDescriptionEquals("Tomates — Semis à l'intérieur, puis repiquage après le gel — Repiquage : le 3 juin")
+        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag("date:garlic:plant"))
+        compose.onNodeWithTag("date:garlic:plant")
+            .assertContentDescriptionEquals("Ail — Plantation d'automne des caïeux — Plantation : du 14 octobre au 4 novembre")
+
+        compose.onNodeWithTag("tab:catalogue").performClick()
+        cropRow("tomatoes").assertIsOn()
+        cropRow("garlic").assertIsOn()
+        cropRow("peas").assertIsOff()
+    }
+}
+
+/** US-APP-05: what the gardener does on the screens reaches garden.json, so the next launch finds it. */
+@RunWith(AndroidJUnit4::class)
+class GardenSavedFromTheScreensTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun selectingCropsAndTypingFrostDatesSavesThemToGardenJson() {
+        compose.onNodeWithTag("tab:catalogue").performClick()
+        listOf("tomatoes", "garlic").forEach { id ->
+            compose.onNodeWithTag("screen:catalogue").performScrollToNode(hasTestTag("crop:$id"))
+            compose.onNodeWithTag("crop:$id").performClick()
+        }
+        compose.onNodeWithTag("tab:dates-de-gel").performClick()
+        listOf("field:last-frost" to "29/04", "field:first-frost" to "14/10").forEach { (tag, text) ->
+            compose.onNodeWithTag("screen:dates-de-gel").performScrollToNode(hasTestTag(tag))
+            compose.onNodeWithTag(tag).performTextClearance()
+            compose.onNodeWithTag(tag).performTextInput(text)
+        }
+        compose.onNodeWithTag("screen:dates-de-gel").performScrollToNode(hasTestTag("action:use-typed-dates"))
+        compose.onNodeWithTag("action:use-typed-dates").performClick()
+        compose.waitForIdle()
+
+        val saved = JSONObject(ApplicationProvider.getApplicationContext<Context>().gardenFile().readText())
+        val ids = saved.getJSONArray("selectedCropIds").let { array -> (0 until array.length()).map(array::getString).toSet() }
+        assertEquals(setOf("tomatoes", "garlic"), ids)
+        assertEquals("04-29", saved.getJSONObject("lastFrost").getString("date"))
+        assertEquals("10-14", saved.getJSONObject("firstFrost").getString("date"))
+    }
+}
