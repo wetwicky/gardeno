@@ -19,6 +19,7 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     compileOptions {
@@ -32,6 +33,18 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        // ADR 0006: each instrumented test runs in its own app process, so a test can find what an earlier one saved
+        // (process death, US-APP-05). Run with ./gradlew pixel6Api36DebugAndroidTest (README, Build and test).
+        execution = "ANDROIDX_TEST_ORCHESTRATOR"
+        managedDevices {
+            allDevices {
+                create<com.android.build.api.dsl.ManagedVirtualDevice>("pixel6Api36") {
+                    device = "Pixel 6"
+                    apiLevel = 36
+                    systemImageSource = "aosp-atd"
+                }
+            }
+        }
     }
 
     // ADR 0002 option 1: frost-stations.json and places-qc.json are generated locally by tools/frost-data into this
@@ -63,6 +76,13 @@ dependencies {
     testImplementation(libs.compose.ui.test.junit4)
     testImplementation(testFixtures(project(":core")))
     debugImplementation(libs.compose.ui.test.manifest)
+
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestUtil(libs.androidx.test.orchestrator)
+    androidTestUtil(libs.androidx.test.services)
 }
 
 /** ADR 0001: the app declares no INTERNET permission. Checked on the merged manifest. */

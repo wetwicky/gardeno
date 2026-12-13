@@ -58,6 +58,15 @@ Kotlin + Jetpack Compose, three Gradle modules (ADR 0001): `:core` (pure Kotlin 
 ./gradlew assembleDebug    # app/build/outputs/apk/debug/
 ```
 
+Instrumented tests (`app/src/androidTest`: process death for US-APP-05, the real timeline for US-APP-09) need an emulator
+with hardware acceleration (KVM on Linux) and are not run by `check` or by CI yet. Each test runs in its own app process
+(Android Test Orchestrator); run the whole classes, in order:
+
+```sh
+./gradlew pixel6Api36DebugAndroidTest   # Gradle Managed Device, API 36 ATD image, downloaded on first use
+./gradlew connectedDebugAndroidTest     # or on an emulator or phone already connected (adb devices)
+```
+
 The Python data tooling is in [tools/frost-data](tools/frost-data/README.md). CI runs both on every pull request.
 
 Frost-date suggestions (« Utiliser ma position », place search) need the ECCC frost stations and the Québec places,
