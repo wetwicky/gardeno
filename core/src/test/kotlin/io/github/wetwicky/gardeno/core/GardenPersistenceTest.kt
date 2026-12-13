@@ -192,6 +192,17 @@ class GardenPersistenceTest {
     }
 
     @Test
+    fun `a null where the crop list is required is an unreadable file, not an empty selection`() {
+        file.parentFile.mkdirs()
+        file.writeText("""{"schemaVersion":2,"selectedCropIds":null,"lastFrost":{"date":"04-29"},"firstFrost":{"date":"10-14"}}""")
+
+        launch {
+            state shouldBe GardenState()
+            gardenWasReset shouldBe true
+        }
+    }
+
+    @Test
     fun `a station date is stored with its provenance, lowRepresentativeness and reason as null, and no place`() {
         launch { acceptSuggestion(suggestAt(Fixtures.NEAR_DORVAL_LAT, Fixtures.NEAR_DORVAL_LON)!!) }
 
