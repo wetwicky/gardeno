@@ -8,11 +8,12 @@ import io.github.wetwicky.gardeno.core.Crop
 import io.github.wetwicky.gardeno.core.CropDates
 import io.github.wetwicky.gardeno.core.CropId
 import io.github.wetwicky.gardeno.core.PlantingMethod
+import io.github.wetwicky.gardeno.core.SeasonCalendarModel
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** US-APP-04 (PO, 2026-12-10): a selected crop whose windows are not in the app stays visible and says so. */
+/** US-APP-04 and 09 (PO, 2026-12-10): a selected crop whose windows are not in the app stays visible and says so. */
 @RunWith(AndroidJUnit4::class)
 class CropWithoutDatesTest {
     @get:Rule
@@ -23,7 +24,7 @@ class CropWithoutDatesTest {
 
     @Test
     fun aSelectedCropWithoutDateRulesSaysSo() {
-        compose.setContent { CalendarScreen(calendar = listOf(CropDates(noDates, emptyList())), hasCrops = true) }
-        compose.onNodeWithTag("date:crop-without-dates:none").assertTextEquals("Dates pas encore disponibles pour cette culture.")
+        compose.setContent { CalendarScreen(calendar = SeasonCalendarModel.layout(listOf(CropDates(noDates, emptyList())), 2026)) }
+        compose.onNodeWithTag("row:crop-without-dates:none").assertTextEquals("Dates pas encore disponibles pour cette culture.")
     }
 }

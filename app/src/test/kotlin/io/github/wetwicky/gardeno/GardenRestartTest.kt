@@ -48,10 +48,10 @@ class GardenRestartTest {
     @Test
     fun theSavedGardenOpensOnTheCalendrierWithTheTomatoTransplantOn3June() {
         compose.onNodeWithTag("screen:calendrier").assertIsDisplayed()
-        compose.onNodeWithTag("date:tomatoes:transplant")
+        compose.onNodeWithTag("bar:tomatoes:transplant")
             .assertContentDescriptionEquals("Tomates — Semis à l'intérieur, puis repiquage après le gel — Repiquage : le 3 juin")
-        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag("date:garlic:plant"))
-        compose.onNodeWithTag("date:garlic:plant")
+        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag("bar:garlic:plant"))
+        compose.onNodeWithTag("bar:garlic:plant")
             .assertContentDescriptionEquals("Ail — Plantation d'automne des caïeux — Plantation : du 14 octobre au 4 novembre")
 
         compose.onNodeWithTag("tab:catalogue").performClick()
