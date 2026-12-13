@@ -33,6 +33,7 @@ class GardenProcessDeathTest {
     val compose = createEmptyComposeRule()
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()
+    private val test2Ran: java.io.File get() = java.io.File(context.filesDir, "test2-ran")
     private val transplant = "Tomates — Semis à l'intérieur, puis repiquage après le gel — Repiquage : le 3 juin"
 
     private fun cropRow(id: String) = compose.onNodeWithTag("crop:$id").also {
@@ -42,6 +43,7 @@ class GardenProcessDeathTest {
     @Test
     fun test1_aColdStartWithNoGardenFileOpensTheCatalogue() {
         context.gardenFile().delete()
+        test2Ran.delete()
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.onNodeWithTag("screen:catalogue").assertIsDisplayed()
             cropRow("tomatoes").assertIsOff()
@@ -64,12 +66,14 @@ class GardenProcessDeathTest {
             compose.onNodeWithTag("tab:calendrier").performClick()
             compose.onNodeWithTag("bar:tomatoes:transplant").assertContentDescriptionEquals(transplant)
             compose.waitUntil(5_000) { context.gardenFile().readTextOrNull()?.contains("\"10-14\"") == true }
+            test2Ran.writeText("done")
         }
     }
 
     @Test
     fun test3_afterProcessDeathTheGardenOpensOnTheCalendrierUnchanged() {
-        assertTrue("garden.json is missing: run the whole class in order: test2 must run first", context.gardenFile().exists())
+        assertTrue("test2 has not run since test1: run the whole class in order", test2Ran.exists())
+        assertTrue("garden.json does not hold test2's dates", context.gardenFile().readTextOrNull()?.contains("\"10-14\"") == true)
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.onNodeWithTag("screen:calendrier").assertIsDisplayed()
             compose.onNodeWithTag("bar:tomatoes:transplant").assertContentDescriptionEquals(transplant)
