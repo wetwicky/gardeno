@@ -104,6 +104,28 @@ abstract class CheckExportedComponents : DefaultTask() {
     }
 }
 
+/** ADR 0004: Auto Backup is on, with the rules that include only garden.json. Checked on the merged manifest. */
+abstract class CheckBackupRules : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val mergedManifest: RegularFileProperty
+
+    @TaskAction
+    fun verify() {
+        val manifest = mergedManifest.get().asFile
+        val factory = javax.xml.parsers.DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+        val application = factory.newDocumentBuilder().parse(manifest).documentElement
+            .getElementsByTagName("application").item(0) as org.w3c.dom.Element
+        val expected = mapOf(
+            "allowBackup" to "true",
+            "dataExtractionRules" to "@xml/data_extraction_rules",
+            "fullBackupContent" to "@xml/backup_rules",
+        )
+        val actual = expected.keys.associateWith { application.getAttributeNS("http://schemas.android.com/apk/res/android", it) }
+        if (actual != expected) throw GradleException("$manifest has backup attributes $actual, expected $expected")
+    }
+}
+
 androidComponents {
     onVariants { variant ->
         val name = variant.name.replaceFirstChar { it.uppercase() }
@@ -111,6 +133,10 @@ androidComponents {
             mergedManifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
         }
         tasks.named("check") { dependsOn(task) }
+        val backupTask = tasks.register<CheckBackupRules>("check${name}BackupRules") {
+            mergedManifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
+        }
+        tasks.named("check") { dependsOn(backupTask) }
         if (variant.buildType == "release") {
             val exportedTask = tasks.register<CheckExportedComponents>("check${name}ExportedComponents") {
                 mergedManifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))

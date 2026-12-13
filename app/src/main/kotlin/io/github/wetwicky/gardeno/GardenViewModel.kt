@@ -31,6 +31,7 @@ data class GardenUiState(
     val places: List<Place> = emptyList(),
     val locationUnavailable: Boolean = false,
     val calendar: List<CropDates>? = null,
+    val gardenWasReset: Boolean = false,
 )
 
 /** One per Activity. Screens are stateless: they read [state] and call the handlers. */
@@ -39,7 +40,9 @@ class GardenViewModel(
     private val location: LocationProvider,
     private val clock: Clock,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(GardenUiState(service.catalog(), emptySet(), hasFrostData = service.hasFrostData))
+    private val _state = MutableStateFlow(
+        GardenUiState(service.catalog(), emptySet(), hasFrostData = service.hasFrostData, gardenWasReset = service.gardenWasReset),
+    )
     val state: StateFlow<GardenUiState> = _state
 
     val gardenState: GardenState get() = service.state

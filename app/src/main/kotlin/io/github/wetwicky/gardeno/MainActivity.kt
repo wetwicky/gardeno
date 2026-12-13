@@ -55,6 +55,9 @@ class MainActivity : ComponentActivity() {
                 ) { padding ->
                     Column(modifier = Modifier.padding(padding)) {
                         Text(text = stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
+                        if (state.gardenWasReset) {
+                            Text(text = stringResource(R.string.garden_reset), modifier = Modifier.testTag("message:garden-reset"))
+                        }
                         NavDisplay(
                             backStack = backStack,
                             onBack = { if (backStack.size > 1) backStack.removeLastOrNull() else finish() },
