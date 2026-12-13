@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertTrue
 import org.junit.FixMethodOrder
 import org.junit.Rule
 import org.junit.Test
@@ -68,6 +69,7 @@ class GardenProcessDeathTest {
 
     @Test
     fun test3_afterProcessDeathTheGardenOpensOnTheCalendrierUnchanged() {
+        assertTrue("garden.json is missing: run the whole class in order: test2 must run first", context.gardenFile().exists())
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.onNodeWithTag("screen:calendrier").assertIsDisplayed()
             compose.onNodeWithTag("bar:tomatoes:transplant").assertContentDescriptionEquals(transplant)
