@@ -82,13 +82,23 @@ class GardenSavedFromTheScreensTest {
         }
         compose.onNodeWithTag("screen:dates-de-gel").performScrollToNode(hasTestTag("action:use-typed-dates"))
         compose.onNodeWithTag("action:use-typed-dates").performClick()
-        compose.waitForIdle()
-
-        val saved = JSONObject(ApplicationProvider.getApplicationContext<Context>().gardenFile().readText())
+        val saved = awaitSavedGarden { it.has("firstFrost") && !it.isNull("firstFrost") }
         val ids = saved.getJSONArray("selectedCropIds").let { array -> (0 until array.length()).map(array::getString).toSet() }
         assertEquals(setOf("tomatoes", "garlic"), ids)
         assertEquals("04-29", saved.getJSONObject("lastFrost").getString("date"))
         assertEquals("10-14", saved.getJSONObject("firstFrost").getString("date"))
+    }
+}
+
+/** ADR 0004: writes are deferred, so a test waits (up to 5 s) for garden.json to hold what it expects. */
+fun awaitSavedGarden(expected: (JSONObject) -> Boolean): JSONObject {
+    val file = ApplicationProvider.getApplicationContext<Context>().gardenFile()
+    val deadline = System.currentTimeMillis() + 5_000
+    while (true) {
+        val saved = file.takeIf { it.exists() }?.readText()?.takeIf { it.isNotBlank() }?.let(::JSONObject)
+        if (saved != null && expected(saved)) return saved
+        check(System.currentTimeMillis() < deadline) { "garden.json was not saved as expected: $saved" }
+        Thread.sleep(20)
     }
 }
 
@@ -100,7 +110,7 @@ class ProductionContainerSavesTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         AppContainer.fromAssets(context).gardenService.select(CropId("tomatoes"))
 
-        val saved = JSONObject(context.gardenFile().readText())
+        val saved = awaitSavedGarden { it.getJSONArray("selectedCropIds").length() > 0 }
         assertEquals("tomatoes", saved.getJSONArray("selectedCropIds").getString(0))
     }
 }
