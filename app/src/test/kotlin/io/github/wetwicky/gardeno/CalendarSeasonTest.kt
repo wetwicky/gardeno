@@ -1,6 +1,7 @@
 package io.github.wetwicky.gardeno
 
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.lifecycle.Lifecycle
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -40,6 +41,18 @@ class CalendarSeasonTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     private fun openCalendar() = compose.onNodeWithTag("tab:calendrier").performClick()
+
+    @Test
+    fun comingBackToTheAppOn1January2027ShowsSaison2027WithoutLeavingTheCalendrier() {
+        openCalendar()
+        compose.onNodeWithTag("calendar:season").assertTextEquals("Saison 2026")
+
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        ApplicationProvider.getApplicationContext<NewYearsEveGardenApp>().today = LocalDate.of(2027, 1, 1)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+
+        compose.onNodeWithTag("calendar:season").assertTextEquals("Saison 2027")
+    }
 
     @Test
     fun on31December2026TheCalendarShows2026AndOpeningItOn1January2027Shows2027() {
