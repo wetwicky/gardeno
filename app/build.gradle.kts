@@ -36,6 +36,7 @@ android {
         // ADR 0006: each instrumented test runs in its own app process, so a test can find what an earlier one saved
         // (process death, US-APP-05). Run with ./gradlew pixel6Api36DebugAndroidTest (README, Build and test).
         execution = "ANDROIDX_TEST_ORCHESTRATOR"
+        // No clearPackageData: it would wipe garden.json between tests, and test3 must find what test2 saved (Archie, Q4).
         managedDevices {
             allDevices {
                 create<com.android.build.api.dsl.ManagedVirtualDevice>("pixel6Api36") {
