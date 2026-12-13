@@ -9,7 +9,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -20,6 +22,7 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 import java.io.Closeable
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.time.DateTimeException
@@ -29,7 +32,9 @@ import java.util.UUID
 
 /**
  * ADR 0004: a typed DataStore on [file] (`garden.json`), schema v2, inputs only (plus the garden id): no coordinate, no distance, no
- * computed date. Reads and writes block the caller; the file is a few hundred bytes. [close] stands for process death.
+ * computed date. The first read blocks; writes are deferred to the repository's own scope, one after another, and only the latest
+ * pending state is written. An IOException keeps the garden in memory; the next change writes it again. [close] writes what is
+ * pending, then stops, and stands for process death.
  */
 class DataStoreGardenRepository(file: File) : GardenRepository, Closeable {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -49,11 +54,25 @@ class DataStoreGardenRepository(file: File) : GardenRepository, Closeable {
         if (reset) StoredGarden.Reset else StoredGarden.Found(stored.toState())
     }
 
-    override fun save(state: GardenState) {
-        runBlocking { store.updateData { saved -> GardenFile.of(state, saved.gardenId ?: UUID.randomUUID()) } }
+    private val pending = Channel<GardenState>(Channel.CONFLATED)
+    private val writer = scope.launch {
+        for (state in pending) {
+            try {
+                store.updateData { saved -> GardenFile.of(state, saved.gardenId ?: UUID.randomUUID()) }
+            } catch (_: IOException) {
+            }
+        }
     }
 
-    override fun close() = runBlocking { scope.coroutineContext[Job]!!.cancelAndJoin() }
+    override fun save(state: GardenState) {
+        pending.trySend(state)
+    }
+
+    override fun close() = runBlocking {
+        pending.close()
+        writer.join()
+        scope.coroutineContext[Job]!!.cancelAndJoin()
+    }
 }
 
 /**
