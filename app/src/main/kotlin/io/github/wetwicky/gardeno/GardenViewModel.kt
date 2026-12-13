@@ -65,6 +65,9 @@ class GardenViewModel(
     /** ADR 0007: the season is the one of today each time the Calendrier opens or the app comes back, so it rolls over on 1 January. */
     fun refreshSeason() = refresh()
 
+    /** Writes the garden to garden.json now; the Activity calls it when it stops, as the process may be killed after that. */
+    fun flush() = service.flush()
+
     fun onUseMyLocation() = service.suggestFromLocation(location) { suggestion ->
         _state.update { it.copy(suggestion = suggestion, locationUnavailable = suggestion == null) }
     }
