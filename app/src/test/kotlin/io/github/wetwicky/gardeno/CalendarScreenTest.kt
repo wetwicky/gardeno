@@ -1,8 +1,10 @@
 package io.github.wetwicky.gardeno
 
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -15,7 +17,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** US-APP-04 on the Calendrier screen: the story crops, typed frost dates, one readable node per date. */
+/** US-APP-09 (and US-APP-04's dates) on the Calendrier: a season timeline with one tagged bar per window (ADR 0008). */
 @RunWith(AndroidJUnit4::class)
 class CalendarScreenTest {
     @get:Rule
@@ -23,7 +25,7 @@ class CalendarScreenTest {
 
     private val storyCrops = listOf("peas", "radish", "green-beans", "strawberries", "tomatoes", "garlic")
 
-    private fun select(vararg ids: String) {
+    private fun toggle(vararg ids: String) {
         compose.onNodeWithTag("tab:catalogue").performClick()
         ids.forEach { id ->
             compose.onNodeWithTag("screen:catalogue").performScrollToNode(hasTestTag("crop:$id"))
@@ -48,74 +50,92 @@ class CalendarScreenTest {
         compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag(tag))
     }
 
-    private fun date(tag: String, description: String) = node(tag).assertContentDescriptionEquals(description)
+    private fun bar(tag: String, description: String) = node(tag).assertContentDescriptionEquals(description)
+
+    private fun assertOneNode(tag: String) = compose.onAllNodes(hasTestTag(tag)).assertCountEquals(1)
+
+    @Test
+    fun theStoryGardenShowsGarlicAsOneBarFrom14OctoberTo4NovemberAndTheTomatoDays() {
+        toggle("tomatoes", "garlic")
+        typeFrostDates("29/04", "14/10")
+        openCalendar()
+
+        assertOneNode("bar:garlic:plant")
+        bar("bar:garlic:plant", "Ail — Plantation d'automne des caïeux — Plantation : du 14 octobre au 4 novembre")
+            .assertWidthIsEqualTo(DayWidth * 22)
+        bar("bar:tomatoes:indoor-start", "Tomates — Semis à l'intérieur, puis repiquage après le gel — Semis à l'intérieur : le 22 avril")
+        bar("bar:tomatoes:transplant", "Tomates — Semis à l'intérieur, puis repiquage après le gel — Repiquage : le 3 juin")
+        compose.onNodeWithTag("row:peas").assertDoesNotExist()
+        compose.onNodeWithTag("bar:peas:sow").assertDoesNotExist()
+    }
+
+    @Test
+    fun peasFrom1To29AprilAreOneBarCoveringEveryDay() {
+        toggle("peas")
+        typeFrostDates("29/04", "14/10")
+        openCalendar()
+
+        assertOneNode("bar:peas:sow")
+        bar("bar:peas:sow", "Pois — Semis direct — Semis : du 1er avril au 29 avril").assertWidthIsEqualTo(DayWidth * 29)
+    }
 
     @Test
     fun theStoryCropsShowTheOfficialExampleDates() {
-        select(*storyCrops.toTypedArray())
+        toggle(*storyCrops.toTypedArray())
         typeFrostDates("29/04", "14/10")
         openCalendar()
 
-        date("date:peas:sow", "Pois — Semis direct — Semis : du 1er avril au 29 avril")
-        date("date:radish:sow", "Radis — Semis direct — Semis : du 29 avril au 6 mai")
-        date("date:green-beans:sow", "Haricots verts — Semis direct après le gel — Semis : du 13 mai au 27 mai")
-        date("date:strawberries:plant", "Fraises — Vivace : plants achetés, plantés une fois — Plantation : du 1er avril au 15 avril")
+        bar("bar:peas:sow", "Pois — Semis direct — Semis : du 1er avril au 29 avril")
+        bar("bar:radish:sow", "Radis — Semis direct — Semis : du 29 avril au 6 mai")
+        bar("bar:green-beans:sow", "Haricots verts — Semis direct après le gel — Semis : du 13 mai au 27 mai")
+        bar("bar:strawberries:plant", "Fraises — Vivace : plants achetés, plantés une fois — Plantation : du 1er avril au 15 avril")
         node("tip:strawberries").assertTextEquals(
             "Pour établir ou renouveler une fraisière, pas un semis annuel. La plantation d'automne n'est pas recommandée.",
         )
-        date("date:tomatoes:indoor-start", "Tomates — Semis à l'intérieur, puis repiquage après le gel — Semis à l'intérieur : le 22 avril")
-        date("date:tomatoes:transplant", "Tomates — Semis à l'intérieur, puis repiquage après le gel — Repiquage : le 3 juin")
-        date("date:garlic:plant", "Ail — Plantation d'automne des caïeux — Plantation : du 14 octobre au 4 novembre")
+        bar("bar:tomatoes:indoor-start", "Tomates — Semis à l'intérieur, puis repiquage après le gel — Semis à l'intérieur : le 22 avril")
+        bar("bar:tomatoes:transplant", "Tomates — Semis à l'intérieur, puis repiquage après le gel — Repiquage : le 3 juin")
+        bar("bar:garlic:plant", "Ail — Plantation d'automne des caïeux — Plantation : du 14 octobre au 4 novembre")
     }
 
     @Test
-    fun newFrostDatesMoveTheDatesWithoutAnyRefresh() {
-        select("tomatoes", "garlic")
+    fun newFrostDatesAndANewCropSelectionShowWithoutAnyRefresh() {
+        toggle("tomatoes", "garlic")
         typeFrostDates("29/04", "14/10")
         openCalendar()
-        date("date:tomatoes:transplant", "Tomates — Semis à l'intérieur, puis repiquage après le gel — Repiquage : le 3 juin")
+        bar("bar:tomatoes:transplant", "Tomates — Semis à l'intérieur, puis repiquage après le gel — Repiquage : le 3 juin")
 
         typeFrostDates("11/05", "05/10")
+        toggle("garlic", "peas")
         openCalendar()
-        date("date:tomatoes:indoor-start", "Tomates — Semis à l'intérieur, puis repiquage après le gel — Semis à l'intérieur : le 4 mai")
-        date("date:tomatoes:transplant", "Tomates — Semis à l'intérieur, puis repiquage après le gel — Repiquage : le 15 juin")
-        date("date:garlic:plant", "Ail — Plantation d'automne des caïeux — Plantation : du 5 octobre au 26 octobre")
-    }
-
-    @Test
-    fun cropsThatAreNotSelectedAreNotShown() {
-        select("tomatoes", "garlic")
-        typeFrostDates("29/04", "14/10")
-        openCalendar()
-
-        node("dates:garlic").assertIsDisplayed()
-        node("dates:tomatoes").assertIsDisplayed()
-        listOf("peas", "radish", "carrots").forEach { compose.onNodeWithTag("dates:$it").assertDoesNotExist() }
+        bar("bar:tomatoes:indoor-start", "Tomates — Semis à l'intérieur, puis repiquage après le gel — Semis à l'intérieur : le 4 mai")
+        bar("bar:tomatoes:transplant", "Tomates — Semis à l'intérieur, puis repiquage après le gel — Repiquage : le 15 juin")
+        bar("bar:peas:sow", "Pois — Semis direct — Semis : du 13 avril au 11 mai")
+        compose.onNodeWithTag("bar:garlic:plant").assertDoesNotExist()
     }
 
     @Test
     fun courgettesGoOutAsTransplantsOrDirectSowingOnTheSameDayAndLeeksHaveATransplantWindow() {
-        select("zucchini", "leeks")
+        toggle("zucchini", "leeks")
         typeFrostDates("29/04", "14/10")
         openCalendar()
 
         val zucchini = "Courgettes — Semis à l'intérieur, puis repiquage après le gel"
-        date("date:zucchini:indoor-start", "$zucchini — Semis à l'intérieur : le 6 mai")
-        date("date:zucchini:transplant", "$zucchini — Repiquage : le 3 juin")
-        date("date:zucchini:sow", "Courgettes — Semis direct après le gel — Semis : le 3 juin")
-        date("date:leeks:indoor-start", "Poireaux — Semis à l'intérieur, puis repiquage — Semis à l'intérieur : le 4 mars")
-        date("date:leeks:transplant", "Poireaux — Semis à l'intérieur, puis repiquage — Repiquage : du 29 avril au 6 mai")
+        bar("bar:zucchini:indoor-start", "$zucchini — Semis à l'intérieur : le 6 mai")
+        bar("bar:zucchini:transplant", "$zucchini — Repiquage : le 3 juin")
+        bar("bar:zucchini:sow", "Courgettes — Semis direct après le gel — Semis : le 3 juin")
+        bar("bar:leeks:indoor-start", "Poireaux — Semis à l'intérieur, puis repiquage — Semis à l'intérieur : le 4 mars")
+        bar("bar:leeks:transplant", "Poireaux — Semis à l'intérieur, puis repiquage — Repiquage : du 29 avril au 6 mai")
     }
 
     @Test
     fun raspberriesAndRhubarbShowTheirPerennialTip() {
-        select("raspberries", "rhubarb")
+        toggle("raspberries", "rhubarb")
         typeFrostDates("29/04", "14/10")
         openCalendar()
 
-        date("date:raspberries:plant", "Framboises — Vivace : cannes, plantées une fois — Plantation : du 1er avril au 15 avril")
+        bar("bar:raspberries:plant", "Framboises — Vivace : cannes, plantées une fois — Plantation : du 1er avril au 15 avril")
         node("tip:raspberries").assertTextEquals("Pour établir ou renouveler une plantation de framboisiers, pas un semis annuel.")
-        date("date:rhubarb:plant", "Rhubarbe — Vivace : couronnes ou divisions, plantées une fois — Plantation : du 1er avril au 15 avril")
+        bar("bar:rhubarb:plant", "Rhubarbe — Vivace : couronnes ou divisions, plantées une fois — Plantation : du 1er avril au 15 avril")
         node("tip:rhubarb").assertTextEquals(
             "Pour établir ou renouveler une plantation de rhubarbe à partir de couronnes ou de divisions, pas un semis annuel.",
         )
@@ -123,16 +143,18 @@ class CalendarScreenTest {
 
     @Test
     fun withoutFrostDatesTheCalendarAsksForThem() {
-        select("tomatoes")
+        toggle("tomatoes")
         openCalendar()
         node("calendar:no-frost-dates").assertIsDisplayed()
-        compose.onNodeWithTag("dates:tomatoes").assertDoesNotExist()
+        compose.onNodeWithTag("row:tomatoes").assertDoesNotExist()
     }
 
     @Test
-    fun withoutCropsTheCalendarAsksForOne() {
+    fun withoutCropsTheCalendarIsEmptyWithItsSeasonAndAHint() {
         typeFrostDates("29/04", "14/10")
         openCalendar()
-        node("calendar:no-crop").assertIsDisplayed()
+        node("calendar:season").assertIsDisplayed()
+        node("calendar:no-crop").assertTextEquals("Choisissez au moins une culture dans le Catalogue.")
+        compose.onAllNodes(hasTestTag("bar:garlic:plant")).assertCountEquals(0)
     }
 }

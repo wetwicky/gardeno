@@ -4,6 +4,7 @@ import io.github.wetwicky.gardeno.core.Clock
 import io.github.wetwicky.gardeno.core.CropId
 import io.github.wetwicky.gardeno.core.GardenService
 import io.github.wetwicky.gardeno.core.LocationProvider
+import io.github.wetwicky.gardeno.core.SeasonCalendar
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalDate
@@ -17,6 +18,6 @@ class GardenViewModelTest {
         viewModel.onCropToggled(CropId("peas"))
         viewModel.onTypedDates(MonthDay.of(3, 10), MonthDay.of(10, 14))
 
-        assertEquals(LocalDate.of(2028, 2, 11), viewModel.state.value.calendar!!.single().events.single().start)
+        assertEquals(LocalDate.of(2028, 2, 11), (viewModel.state.value.calendar as SeasonCalendar.Timeline).rows.single().bars.single().event.start)
     }
 }

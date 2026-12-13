@@ -55,6 +55,13 @@ class GardenService(
         return garden().map { CropDates(it, CalendarCalculator.events(it, lastFrost.date, firstFrost.date, season)) }
     }
 
+    /** US-APP-09: the Calendrier timeline for [season], recomputed from the current garden on every call. */
+    fun seasonCalendar(season: Int): SeasonCalendar {
+        if (garden().isEmpty()) return SeasonCalendar.NoCrop(season)
+        val dates = calendar(season) ?: return SeasonCalendar.NoFrostDates(season)
+        return SeasonCalendarModel.layout(dates, season)
+    }
+
     val hasFrostData: Boolean get() = frostSource != null
 
     /** US-APP-03: dates from the station nearest to a one-shot coarse location. The coordinate is not stored. */
