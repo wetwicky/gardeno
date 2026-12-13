@@ -3,7 +3,6 @@ package io.github.wetwicky.gardeno
 import androidx.lifecycle.ViewModel
 import io.github.wetwicky.gardeno.core.Clock
 import io.github.wetwicky.gardeno.core.Crop
-import io.github.wetwicky.gardeno.core.CropDates
 import io.github.wetwicky.gardeno.core.CropId
 import io.github.wetwicky.gardeno.core.FrostDate
 import io.github.wetwicky.gardeno.core.FrostSuggestion
@@ -11,6 +10,7 @@ import io.github.wetwicky.gardeno.core.GardenService
 import io.github.wetwicky.gardeno.core.GardenState
 import io.github.wetwicky.gardeno.core.LocationProvider
 import io.github.wetwicky.gardeno.core.Place
+import io.github.wetwicky.gardeno.core.SeasonCalendar
 import io.github.wetwicky.gardeno.core.currentSeason
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,10 +19,11 @@ import java.time.MonthDay
 
 /**
  * What the screens show (ADR 0010). [suggestion] and [places] are the Dates de gel screen's pending choices.
- * [calendar] is the selected crops' dates for the current season, null until both frost dates are set (US-APP-04).
+ * [calendar] is the Calendrier for the season of today (US-APP-09).
  */
 data class GardenUiState(
     val crops: List<Crop>,
+    val calendar: SeasonCalendar,
     val selectedCropIds: Set<CropId>,
     val lastFrost: FrostDate? = null,
     val firstFrost: FrostDate? = null,
@@ -30,7 +31,6 @@ data class GardenUiState(
     val suggestion: FrostSuggestion? = null,
     val places: List<Place> = emptyList(),
     val locationUnavailable: Boolean = false,
-    val calendar: List<CropDates>? = null,
     val gardenWasReset: Boolean = false,
 )
 
@@ -41,7 +41,13 @@ class GardenViewModel(
     private val clock: Clock,
 ) : ViewModel() {
     private val _state = MutableStateFlow(
-        GardenUiState(service.catalog(), emptySet(), hasFrostData = service.hasFrostData, gardenWasReset = service.gardenWasReset),
+        GardenUiState(
+            service.catalog(),
+            service.seasonCalendar(currentSeason(clock)),
+            emptySet(),
+            hasFrostData = service.hasFrostData,
+            gardenWasReset = service.gardenWasReset,
+        ),
     )
     val state: StateFlow<GardenUiState> = _state
 
@@ -55,6 +61,9 @@ class GardenViewModel(
         if (id in service.state.selectedCropIds) service.deselect(id) else service.select(id)
         refresh()
     }
+
+    /** ADR 0007: the season is the one of today each time the Calendrier opens, so it rolls over on 1 January. */
+    fun onCalendarOpened() = refresh()
 
     fun onUseMyLocation() = service.suggestFromLocation(location) { suggestion ->
         _state.update { it.copy(suggestion = suggestion, locationUnavailable = suggestion == null) }
@@ -83,7 +92,7 @@ class GardenViewModel(
             selectedCropIds = service.state.selectedCropIds,
             lastFrost = service.state.lastFrost,
             firstFrost = service.state.firstFrost,
-            calendar = service.calendar(currentSeason(clock)),
+            calendar = service.seasonCalendar(currentSeason(clock)),
         )
     }
 }
