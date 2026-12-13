@@ -13,6 +13,9 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.descriptors.PrimitiveKind
@@ -29,12 +32,13 @@ import java.time.DateTimeException
 import java.time.MonthDay
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * ADR 0004: a typed DataStore on [file] (`garden.json`), schema v2, inputs only (plus the garden id): no coordinate, no distance, no
  * computed date. The first read blocks; writes are deferred to the repository's own scope, one after another, and only the latest
- * pending state is written. An IOException keeps the garden in memory; the next change writes it again. [close] writes what is
- * pending, then stops, and stands for process death.
+ * pending state is written. [flush] writes it now (MainActivity.onStop). An IOException keeps the garden in memory; the next change
+ * writes it again. [close] writes what is pending, then stops, and stands for process death.
  */
 class DataStoreGardenRepository(file: File) : GardenRepository, Closeable {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -54,24 +58,40 @@ class DataStoreGardenRepository(file: File) : GardenRepository, Closeable {
         if (reset) StoredGarden.Reset else StoredGarden.Found(stored.toState())
     }
 
-    private val pending = Channel<GardenState>(Channel.CONFLATED)
+    private val latest = AtomicReference<GardenState?>(null)
+    private val writing = Mutex()
+    private val changed = Channel<Unit>(Channel.CONFLATED)
     private val writer = scope.launch {
-        for (state in pending) {
-            try {
-                store.updateData { saved -> GardenFile.of(state, saved.gardenId ?: UUID.randomUUID()) }
-            } catch (_: IOException) {
-            }
+        for (signal in changed) writePending()
+    }
+
+    /** Takes the latest unwritten state and writes it. One writer at a time, so the last state always wins. */
+    private suspend fun writePending() = writing.withLock {
+        val state = latest.getAndSet(null) ?: return@withLock
+        try {
+            store.updateData { saved -> GardenFile.of(state, saved.gardenId ?: UUID.randomUUID()) }
+        } catch (_: IOException) {
         }
     }
 
     override fun save(state: GardenState) {
-        pending.trySend(state)
+        latest.set(state)
+        changed.trySend(Unit)
+    }
+
+    override fun flush() = runBlocking {
+        withTimeoutOrNull(FLUSH_TIMEOUT_MS) { writePending() }
+        Unit
     }
 
     override fun close() = runBlocking {
-        pending.close()
+        changed.close()
         writer.join()
         scope.coroutineContext[Job]!!.cancelAndJoin()
+    }
+
+    private companion object {
+        const val FLUSH_TIMEOUT_MS = 1_000L
     }
 }
 

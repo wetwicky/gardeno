@@ -35,6 +35,11 @@ class GardenService(
 
     fun catalog(): List<Crop> = catalog
 
+    /** Writes the latest change to the saved garden now (called when the app stops). A no-op without a repository. */
+    fun flush() {
+        repository?.flush()
+    }
+
     /** Adds the crop to the garden. An id that is not in the catalog is ignored (architecture §8). */
     fun select(cropId: CropId) {
         if (catalog.any { it.id == cropId }) state = state.copy(selectedCropIds = state.selectedCropIds + cropId)
