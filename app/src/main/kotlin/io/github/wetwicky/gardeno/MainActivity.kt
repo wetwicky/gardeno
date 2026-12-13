@@ -43,6 +43,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        viewModel.refreshSeason()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
@@ -72,7 +77,7 @@ class MainActivity : ComponentActivity() {
                                 }
                                 entry<DatesDeGel> { FrostDatesRoute(state, viewModel) }
                                 entry<Calendrier> {
-                                    LaunchedEffect(Unit) { viewModel.onCalendarOpened() }
+                                    LaunchedEffect(Unit) { viewModel.refreshSeason() }
                                     CalendarScreen(calendar = state.calendar)
                                 }
                             },
