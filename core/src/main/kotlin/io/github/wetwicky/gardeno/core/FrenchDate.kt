@@ -1,5 +1,6 @@
 package io.github.wetwicky.gardeno.core
 
+import java.time.LocalDate
 import java.time.MonthDay
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -11,6 +12,9 @@ object FrenchDate {
 
     fun format(date: MonthDay): String =
         "${if (date.dayOfMonth == 1) "1er" else date.dayOfMonth} ${MONTH.format(date)}"
+
+    fun format(date: LocalDate): String =
+        "${if (date.dayOfMonth == 1) "1er" else date.dayOfMonth} ${MONTH.format(date)} ${date.year}"
 
     /** Reads « 29/04 »; returns null for anything that is not a real day and month. */
     fun parse(text: String): MonthDay? {
