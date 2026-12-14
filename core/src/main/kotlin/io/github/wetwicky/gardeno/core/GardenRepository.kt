@@ -4,6 +4,9 @@ package io.github.wetwicky.gardeno.core
 interface GardenRepository {
     fun load(): StoredGarden
     fun save(state: GardenState)
+
+    /** Writes any pending state now, for at most one second, so a kill right after cannot lose it. IOException handling is unchanged. */
+    fun flush()
 }
 
 /** What a launch finds: the saved garden (empty on the first launch), or an unreadable file replaced by an empty one. */

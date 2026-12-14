@@ -54,6 +54,44 @@ class GardenPersistenceTest {
     }
 
     @Test
+    fun `three quick changes then process death are all in the next launch`() {
+        launch {
+            select(id("Tomates"))
+            select(id("Ail"))
+            setManualFrost(MonthDay.of(4, 29), MonthDay.of(10, 14))
+        }
+
+        launch {
+            garden().map { it.name } shouldContainExactly listOf("Ail", "Tomates")
+            state.firstFrost shouldBe FrostDate.Manual(MonthDay.of(10, 14))
+        }
+    }
+
+    @Test
+    fun `a garden json that cannot be written keeps the garden in memory, does not crash, and is saved at the next change`() {
+        dir.resolve("datastore").writeText("a file where the folder should be, so garden.json cannot be written")
+        val crashes = mutableListOf<Throwable>()
+        val appHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { _, e -> synchronized(crashes) { crashes += e } }
+        try {
+            DataStoreGardenRepository(file).use { repository ->
+                val service = GardenService(repository = repository)
+                service.select(service.id("Tomates"))
+                service.state.selectedCropIds shouldBe setOf(CropId("tomatoes"))
+                Thread.sleep(500) // the deferred write of Tomates fails in this time; the next change must still be written
+
+                dir.resolve("datastore").delete()
+                service.select(service.id("Ail"))
+            }
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(appHandler)
+        }
+
+        synchronized(crashes) { crashes shouldBe emptyList() }
+        launch { garden().map { it.name } shouldContainExactly listOf("Ail", "Tomates") }
+    }
+
+    @Test
     fun `accepted station dates keep their full provenance after a restart`() {
         val accepted = launch {
             val suggestion = suggestAt(Fixtures.NEAR_DORVAL_LAT, Fixtures.NEAR_DORVAL_LON)!!
