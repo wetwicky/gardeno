@@ -7,6 +7,18 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// ADR 0012 decision 3: version.txt (written only by release-please) is the single source of the app version.
+val appVersion = providers.fileContents(rootProject.layout.projectDirectory.file("version.txt")).asText.get().trim()
+val appVersionCode = run {
+    val parts = Regex("""(\d+)\.(\d+)\.(\d+)""").matchEntire(appVersion)?.destructured?.toList()?.map(String::toInt)
+        ?: throw GradleException("version.txt must hold MAJOR.MINOR.PATCH, found '$appVersion'")
+    val (major, minor, patch) = parts
+    if (minor > 99 || patch > 99) {
+        throw GradleException("version.txt: minor and patch must stay below 100 (versionCode = major*10000 + minor*100 + patch), found '$appVersion'")
+    }
+    major * 10_000 + minor * 100 + patch
+}
+
 android {
     namespace = "io.github.wetwicky.gardeno"
     compileSdk {
@@ -17,8 +29,8 @@ android {
         applicationId = "io.github.wetwicky.gardeno"
         minSdk = 26
         targetSdk = 37
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = appVersionCode
+        versionName = appVersion
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
