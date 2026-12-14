@@ -78,6 +78,28 @@ Their sources and licences are in [NOTICE.md](NOTICE.md); CI never downloads dat
 
 See [AGENTS.md](AGENTS.md).
 
+## Releases
+
+Releases are drafts made by the `release` workflow (ADR 0012), started by hand on `main` (Actions → release → Run
+workflow). Nothing starts it by itself.
+
+1. **Run A** opens or updates the release PR: release-please picks the next version from the Conventional Commits since
+   the last release and writes `version.txt`, `CHANGELOG.md` and `.release-please-manifest.json`. Approve its checks,
+   read the changelog, merge it with a merge commit.
+2. **Run B** tags the merge, creates the **draft** release, builds the APK (no secrets), signs it in the `release`
+   environment after your approval (`tools/release/sign-apk.sh`, key and certificate in
+   [docs/release-signing.md](docs/release-signing.md)) and attaches `gardeno-X.Y.Z.apk` and its `.sha256`.
+3. In the draft, replace « À RÉDIGER EN FRANÇAIS AVANT PUBLICATION » with a short French paragraph for the gardener,
+   then publish it.
+
+`version.txt` is written only by release-please. The app's `versionName` is its content and `versionCode` is
+`major*10000 + minor*100 + patch` (minor and patch stay below 100). Never lower the version with `Release-As`.
+
+```sh
+tools/release/compose-notes-test.sh
+BUILD_TOOLS=$ANDROID_HOME/build-tools/36.0.0 tools/release/sign-apk-test.sh app/build/outputs/apk/release/app-release-unsigned.apk
+```
+
 ## License
 
 [MIT](LICENSE)
