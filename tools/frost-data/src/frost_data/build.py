@@ -1,11 +1,12 @@
-"""Generate the frost-station and place assets locally (ADR 0002 option 1, ADR 0003).
+"""Generate the frost-station and place assets that the app bundles (ADR 0002 revision 2026-12-13, ADR 0003).
 
-    python -m frost_data.build                 # downloads into local/cache, writes local/assets
+    python -m frost_data.build                 # downloads into local/cache, writes app/src/main/assets
     python -m frost_data.build --offline       # reuses local/cache only
     python -m frost_data.build --update-lock   # accept changed upstream files deliberately
 
-local/ is git-ignored: the ECCC-derived frost-stations.json must never be committed or uploaded by CI
-until US-APP-11 closes. Every download is compared with the SHA-256 pinned in sources.lock.json.
+A manual tool: CI and release builds never run it. The generated files are committed, each with a provenance block
+built from sources.json (credit dates) and sources.lock.json (input hashes). Every download is compared with the
+SHA-256 pinned in sources.lock.json.
 """
 
 import argparse
@@ -22,9 +23,11 @@ from pathlib import Path
 
 from frost_data.eccc import build_stations, check_expected, parse_analytics, read_frost_figures, read_inventory
 from frost_data.places import build_places, read_regions
+from frost_data.provenance import load_sources, provenance_block
 
 HERE = Path(__file__).resolve().parents[2]
 LOCK = HERE / "sources.lock.json"
+SOURCES = HERE / "sources.json"
 USER_AGENT = "gardeno-frost-data/0.1 (personal project; build-time ETL; https://github.com/wetwicky/gardeno)"
 
 ECCC_BULK = "https://climate.weather.gc.ca/climate_normals/download/1991_e.html?area=province&{provinces}&product%5B%5D=data&product%5B%5D=station_inventory"
@@ -97,7 +100,7 @@ def _analytics(names: list[str], inventory: dict, cache: Path, offline: bool) ->
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--cache", type=Path, default=HERE / "local" / "cache")
-    parser.add_argument("--out", type=Path, default=HERE / "local" / "assets")
+    parser.add_argument("--out", type=Path, default=HERE.parents[1] / "app" / "src" / "main" / "assets")
     parser.add_argument("--offline", action="store_true")
     parser.add_argument("--update-lock", action="store_true")
     args = parser.parse_args(argv)
@@ -136,14 +139,21 @@ def main(argv: list[str]) -> int:
     version = "eccc-1991-2020-" + hashlib.sha256("".join(v for k, v in lock.items() if "Normals" in k).encode()).hexdigest()[:8]
     places, unmatched = build_places(text["toponymes_officiels.csv"], read_regions(text["MUN.csv"]))
 
+    sources = load_sources(SOURCES)
     args.out.mkdir(parents=True, exist_ok=True)
-    note = "Generated locally by tools/frost-data. ECCC-derived: never commit it or upload it (ADR 0002 option 1, US-APP-11)."
     (args.out / "frost-stations.json").write_text(
-        json.dumps({"_comment": note, "source": ECCC_SOURCE, "datasetVersion": version, "stations": stations}, ensure_ascii=False, indent=1) + "\n",
+        json.dumps(
+            {"source": ECCC_SOURCE, "datasetVersion": version, "provenance": provenance_block(["eccc-normals"], sources, lock), "stations": stations},
+            ensure_ascii=False, indent=1,
+        ) + "\n",
         encoding="utf-8",
     )
     (args.out / "places-qc.json").write_text(
-        json.dumps({"source": PLACES_SOURCE, "places": places}, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8",
+        json.dumps(
+            {"source": PLACES_SOURCE, "provenance": provenance_block(["ctq-toponymes", "mamh-municipalites"], sources, lock), "places": places},
+            ensure_ascii=False, separators=(",", ":"),
+        ) + "\n",
+        encoding="utf-8",
     )
     print(f"{len(stations)} stations ({version}), {len(places)} places ({unmatched} without a region) -> {args.out}")
     for name, dates in EXPECTED["stations"].items():

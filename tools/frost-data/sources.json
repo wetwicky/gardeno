@@ -1,0 +1,42 @@
+{
+  "eccc-normals": {
+    "name": "Environnement et Changement climatique Canada, Normales climatiques canadiennes 1991-2020",
+    "url": "https://climate.weather.gc.ca/climate_normals/index_f.html",
+    "licence": "Licence du gouvernement ouvert – Canada",
+    "licenceUrl": "https://ouvert.canada.ca/fr/licence-du-gouvernement-ouvert-canada",
+    "consulted": "2026-12-13",
+    "updated": null,
+    "inputs": [
+      "1991-2020_Canadian_Climate_Normals_NB_Data.csv",
+      "1991-2020_Canadian_Climate_Normals_NL_Data.csv",
+      "1991-2020_Canadian_Climate_Normals_ON_Data.csv",
+      "1991-2020_Canadian_Climate_Normals_QC_Data.csv",
+      "1991_2020_Canadian_Climate_Normals_NB_station_inventory.csv",
+      "1991_2020_Canadian_Climate_Normals_NL_station_inventory.csv",
+      "1991_2020_Canadian_Climate_Normals_ON_station_inventory.csv",
+      "1991_2020_Canadian_Climate_Normals_QC_station_inventory.csv"
+    ]
+  },
+  "ctq-toponymes": {
+    "name": "Commission de toponymie, Toponymes officiels (Données Québec)",
+    "url": "https://www.donneesquebec.ca/recherche/dataset/toponymes-officiels",
+    "licence": "CC BY 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "consulted": "2026-12-13",
+    "updated": "2026-10-01",
+    "inputs": [
+      "toponymes_officiels.csv"
+    ]
+  },
+  "mamh-municipalites": {
+    "name": "Ministère des Affaires municipales et de l'Habitation, Répertoire des municipalités du Québec (Données Québec)",
+    "url": "https://www.donneesquebec.ca/recherche/dataset/repertoire-des-municipalites-du-quebec",
+    "licence": "CC BY 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "consulted": "2026-12-13",
+    "updated": "2026-12-11",
+    "inputs": [
+      "MUN.csv"
+    ]
+  }
+}
