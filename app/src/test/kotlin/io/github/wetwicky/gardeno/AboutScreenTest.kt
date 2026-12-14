@@ -1,13 +1,16 @@
 package io.github.wetwicky.gardeno
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -31,41 +34,73 @@ class AboutScreenTest {
         compose.onNodeWithTag("screen:a-propos").performScrollToNode(hasTestTag(tag))
     }
 
+    // The expected texts are Fouine's accepted attribution (licences report, section 5.1), verbatim, with the fixture dates.
     @Test
     fun theEcccFrostNormalsAreCreditedUnderTheOpenGovernmentLicence() {
-        credit("credit:eccc-normals")
-            .assertTextContains("Environnement et Changement climatique Canada, Normales climatiques canadiennes 1991-2020", substring = true)
-            .assertTextContains("https://climate.weather.gc.ca/climate_normals/index_f.html (consulté le 15 janvier 2026)", substring = true)
-            .assertTextContains("Contient de l'information visée par la Licence du gouvernement ouvert – Canada", substring = true)
-            .assertTextContains("https://ouvert.canada.ca/fr/licence-du-gouvernement-ouvert-canada", substring = true)
-            .assertTextContains("pas seulement 1991-2020", substring = true)
+        credit("credit:eccc-normals").assertTextEquals(
+            "Environnement et Changement climatique Canada, Normales climatiques canadiennes 1991-2020, " +
+                "https://climate.weather.gc.ca/climate_normals/index_f.html (consulté le 15 janvier 2026). " +
+                "Créé à partir de données d'Environnement et Changement climatique Canada. " +
+                "Contient de l'information visée par la Licence du gouvernement ouvert – Canada " +
+                "(https://ouvert.canada.ca/fr/licence-du-gouvernement-ouvert-canada). " +
+                "Données modifiées par gardeno (extraction, conversion). " +
+                "Les dates médianes et à 10 % couvrent toute la période d'observation de chaque station, pas seulement 1991-2020.",
+        )
     }
 
     @Test
     fun theCommissionDeToponymieIsCreditedWithItsUpdateAndConsultationDates() {
-        credit("credit:ctq-toponymes")
-            .assertTextContains("COMMISSION DE TOPONYMIE. Toponymes officiels", substring = true)
-            .assertTextContains("mis à jour le 1er octobre 2025", substring = true)
-            .assertTextContains("https://www.donneesquebec.ca/recherche/dataset/toponymes-officiels", substring = true)
-            .assertTextContains("(consulté le 15 janvier 2026)", substring = true)
-            .assertTextContains("CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)", substring = true)
+        credit("credit:ctq-toponymes").assertTextEquals(
+            "COMMISSION DE TOPONYMIE. Toponymes officiels, [Jeu de données], dans Données Québec, 2016, mis à jour le 1er octobre 2025. " +
+                "[https://www.donneesquebec.ca/recherche/dataset/toponymes-officiels], (consulté le 15 janvier 2026). " +
+                "Contenu soumis à la licence CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).",
+        )
     }
 
     @Test
     fun theMamhIsCreditedWithItsUpdateAndConsultationDates() {
-        credit("credit:mamh-municipalites")
-            .assertTextContains("MINISTÈRE DES AFFAIRES MUNICIPALES ET DE L'HABITATION. Répertoire des municipalités du Québec", substring = true)
-            .assertTextContains("mis à jour le 10 janvier 2026", substring = true)
-            .assertTextContains("https://www.donneesquebec.ca/recherche/dataset/repertoire-des-municipalites-du-quebec", substring = true)
-            .assertTextContains("(consulté le 15 janvier 2026)", substring = true)
-            .assertTextContains("CC BY 4.0", substring = true)
+        credit("credit:mamh-municipalites").assertTextEquals(
+            "MINISTÈRE DES AFFAIRES MUNICIPALES ET DE L'HABITATION. Répertoire des municipalités du Québec, [Jeu de données], " +
+                "dans Données Québec, 2016, mis à jour le 10 janvier 2026. " +
+                "[https://www.donneesquebec.ca/recherche/dataset/repertoire-des-municipalites-du-quebec], (consulté le 15 janvier 2026). " +
+                "Contenu soumis à la licence CC BY 4.0.",
+        )
     }
 
     @Test
     fun theScreenSaysTheDataIsModifiedAndNotEndorsed() {
-        credit("about:disclaimer")
-            .assertTextContains("Données filtrées, jointes et converties par gardeno; elles ne sont pas officielles.", substring = true)
-            .assertTextContains("n'approuvent ni ne parrainent gardeno", substring = true)
+        credit("about:disclaimer").assertTextEquals(
+            "Données filtrées, jointes et converties par gardeno; elles ne sont pas officielles. " +
+                "Données fournies « telles quelles », sans garantie. " +
+                "Les organismes cités n'approuvent ni ne parrainent gardeno.",
+        )
+    }
+
+    private fun linksIn(tag: String): List<String> =
+        credit(tag).fetchSemanticsNode().config[SemanticsProperties.Text]
+            .flatMap { it.getLinkAnnotations(0, it.length) }
+            .map { (it.item as LinkAnnotation.Url).url }
+
+    @Test
+    fun theLicenceAndDatasetLinksOfEachCreditCanBeOpened() {
+        assertEquals(
+            listOf(
+                "https://climate.weather.gc.ca/climate_normals/index_f.html",
+                "https://ouvert.canada.ca/fr/licence-du-gouvernement-ouvert-canada",
+            ),
+            linksIn("credit:eccc-normals"),
+        )
+        assertEquals(
+            listOf(
+                "https://www.donneesquebec.ca/recherche/dataset/toponymes-officiels",
+                "https://creativecommons.org/licenses/by/4.0/",
+            ),
+            linksIn("credit:ctq-toponymes"),
+        )
+        assertEquals(
+            listOf("https://www.donneesquebec.ca/recherche/dataset/repertoire-des-municipalites-du-quebec"),
+            linksIn("credit:mamh-municipalites"),
+        )
     }
 
     @Test

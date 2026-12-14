@@ -59,12 +59,32 @@ def test_the_checksum_manifest_covers_both_assets():
     ]
 
 
+NOTICE_BULLETS = {
+    "Frost statistics": "eccc-normals",
+    "Place names": "ctq-toponymes",
+    "Municipalities": "mamh-municipalites",
+}
+
+
+def _notice_bullets(notice: str) -> dict[str, str]:
+    bullets = {}
+    for chunk in notice.split("\n- **")[1:]:
+        title, _, body = chunk.partition(":**")
+        if title in NOTICE_BULLETS:
+            bullets[NOTICE_BULLETS[title]] = body
+    return bullets
+
+
 def test_the_notice_credits_each_source_with_its_dates(sources):
     notice = (ROOT / "NOTICE.md").read_text(encoding="utf-8")
     assert "Contains information licensed under the Open Government Licence – Canada" in notice
     assert "https://open.canada.ca/en/open-government-licence-canada" in notice
     assert "CC BY 4.0" in notice
+    bullets = _notice_bullets(notice)
+    assert set(bullets) == set(sources)
     for source_id, source in sources.items():
-        assert source["consulted"] in notice, source_id
+        bullet = bullets[source_id]
+        consulted = [f"accessed {source['consulted']}", f"consulté le {source['consulted']}"]
+        assert any(phrase in bullet for phrase in consulted), source_id
         if source["updated"]:
-            assert source["updated"] in notice, source_id
+            assert f"mis à jour le {source['updated']}" in bullet, source_id

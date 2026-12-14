@@ -14,5 +14,5 @@ Their provenance (sources, dates, SHA-256 of each download) is in the `provenanc
   Licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Modified: filtered and converted.
 - **Municipalities:** MINISTÈRE DES AFFAIRES MUNICIPALES ET DE L'HABITATION. Répertoire des municipalités du Québec, [Jeu de données], dans Données Québec, 2016, mis à jour le 2026-12-11.
   [https://www.donneesquebec.ca/recherche/dataset/repertoire-des-municipalites-du-quebec], (consulté le 2026-12-13).
-  Licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Modified: only the municipal code, name and region columns kept.
+  Licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Modified: only the municipal code and administrative region columns are used, to add a region to each place.
 - No endorsement by any of the above bodies is stated or implied. Data is provided "as is" without warranty.
