@@ -7,7 +7,10 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -70,6 +73,33 @@ class AboutScreenTest {
             "Données filtrées, jointes et converties par gardeno; elles ne sont pas officielles. " +
                 "Données fournies « telles quelles », sans garantie. " +
                 "Les organismes cités n'approuvent ni ne parrainent gardeno.",
+        )
+    }
+
+    private fun linksIn(tag: String): List<String> =
+        credit(tag).fetchSemanticsNode().config[SemanticsProperties.Text]
+            .flatMap { it.getLinkAnnotations(0, it.length) }
+            .map { (it.item as LinkAnnotation.Url).url }
+
+    @Test
+    fun theLicenceAndDatasetLinksOfEachCreditCanBeOpened() {
+        assertEquals(
+            listOf(
+                "https://climate.weather.gc.ca/climate_normals/index_f.html",
+                "https://ouvert.canada.ca/fr/licence-du-gouvernement-ouvert-canada",
+            ),
+            linksIn("credit:eccc-normals"),
+        )
+        assertEquals(
+            listOf(
+                "https://www.donneesquebec.ca/recherche/dataset/toponymes-officiels",
+                "https://creativecommons.org/licenses/by/4.0/",
+            ),
+            linksIn("credit:ctq-toponymes"),
+        )
+        assertEquals(
+            listOf("https://www.donneesquebec.ca/recherche/dataset/repertoire-des-municipalites-du-quebec"),
+            linksIn("credit:mamh-municipalites"),
         )
     }
 
