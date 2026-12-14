@@ -15,7 +15,7 @@ open class FixtureGardenApp : GardenApp() {
     }
 }
 
-/** A build without generated frost data, as in CI (ADR 0002 option 1). */
+/** A build without frost data: the assets are missing. */
 class NoFrostDataGardenApp : GardenApp() {
     override val container: AppContainer by lazy { AppContainer(stations = null, places = null, locationProvider = nearDorval) }
 }

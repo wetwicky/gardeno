@@ -11,7 +11,7 @@ data class GardenState(
 
 /**
  * Single entry point for the ViewModels and the BDD steps (architecture §4). [frostSource] and [places] are absent
- * when the build carries no frost data (ADR 0002, option 1); typed dates still work. Without a [repository] the
+ * when the build carries no frost data; typed dates still work. Without a [repository] the
  * garden lives in memory only; with one, it starts from the saved garden and saves every change (US-APP-05).
  */
 class GardenService(

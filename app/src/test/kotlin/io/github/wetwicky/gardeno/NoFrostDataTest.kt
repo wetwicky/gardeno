@@ -14,7 +14,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-/** A build without the locally generated frost data (CI, a fresh clone): typed dates still work (ADR 0002 option 1). */
+/** A build whose frost-data assets are missing: typed dates still work. */
 @RunWith(AndroidJUnit4::class)
 @Config(application = NoFrostDataGardenApp::class)
 class NoFrostDataTest {

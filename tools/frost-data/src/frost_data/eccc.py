@@ -1,6 +1,6 @@
 """ECCC Canadian Climate Normals 1991–2020: frost figures, station inventory and period of record (ADR 0002).
 
-Everything this module produces is ECCC-derived. Under option 1 it is written only to a git-ignored folder.
+Everything this module produces is ECCC-derived (Open Government Licence – Canada, credited in NOTICE.md and in the app).
 """
 
 import csv

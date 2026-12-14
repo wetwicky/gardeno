@@ -19,8 +19,8 @@ import java.io.FileNotFoundException
 fun Context.gardenFile(): File = File(filesDir, "datastore/garden.json")
 
 /**
- * Manual dependency injection (ADR 0001). [stations] and [places] are null in a build without the locally generated
- * frost data (ADR 0002 option 1); the gardener can still type dates. Without a [repository] the garden is not saved.
+ * Manual dependency injection (ADR 0001). [stations] and [places] are null when their asset is missing; the gardener
+ * can still type dates. Without a [repository] the garden is not saved.
  */
 class AppContainer(
     stations: FrostStationCatalog?,

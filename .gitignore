@@ -60,5 +60,5 @@ __pycache__/
 .pytest_cache/
 *.egg-info/
 
-# Frost data generated locally (ADR 0002, option 1): ECCC-derived, never committed or uploaded until US-APP-11
+# tools/frost-data raw downloads (ADR 0002, revision 2026-12-13): never committed. The generated JSON is, in app/src/main/assets/.
 tools/frost-data/local/
