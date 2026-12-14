@@ -1,6 +1,10 @@
 {
   "_comment": "TEST FIXTURE. A handful of place names from the CTQ Toponymes officiels (CC BY 4.0) with rounded coordinates, plus invented places (Lac-Fictif, Lieu Fictif).",
   "source": "Fixture",
+  "provenance": { "sources": [
+    { "id": "ctq-toponymes", "consulted": "2026-01-15", "updated": "2025-10-01" },
+    { "id": "mamh-municipalites", "consulted": "2026-01-15", "updated": "2026-01-10" }
+  ] },
   "places": [
     { "id": "F1", "name": "Québec", "type": "Ville", "municipality": "Québec", "region": "Capitale-Nationale", "lat": 46.81, "lon": -71.21 },
     { "id": "F2", "name": "Vieux-Québec", "type": "Quartier", "municipality": "Québec", "region": "Capitale-Nationale", "lat": 46.81, "lon": -71.21 },
