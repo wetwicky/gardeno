@@ -10,6 +10,7 @@ import io.github.wetwicky.gardeno.core.GardenService
 import io.github.wetwicky.gardeno.core.LocationProvider
 import io.github.wetwicky.gardeno.core.NearestStationFrostSource
 import io.github.wetwicky.gardeno.core.PlaceDirectory
+import io.github.wetwicky.gardeno.core.SourceDates
 import io.github.wetwicky.gardeno.core.SystemClock
 import java.io.File
 import java.io.FileNotFoundException
@@ -28,6 +29,9 @@ class AppContainer(
     val clock: Clock = SystemClock(),
     repository: GardenRepository? = null,
 ) {
+    /** The consultation and update dates of the bundled files, for the credits (US-APP-27). */
+    val sourceDates: List<SourceDates> = stations?.sources.orEmpty() + places?.sources.orEmpty()
+
     val gardenService = GardenService(
         frostSource = stations?.let { NearestStationFrostSource(it) },
         places = places ?: PlaceDirectory(emptyList()),

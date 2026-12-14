@@ -8,18 +8,23 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -65,7 +70,17 @@ class MainActivity : ComponentActivity() {
                     bottomBar = { BottomBar(current = backStack.last(), onSelect = { TopLevel.select(backStack, it) }) },
                 ) { padding ->
                     Column(modifier = Modifier.padding(padding)) {
-                        Text(text = stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(text = stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
+                            TextButton(
+                                onClick = { if (backStack.last() != APropos) backStack.add(APropos) },
+                                modifier = Modifier.testTag("action:a-propos"),
+                            ) { Text(stringResource(R.string.about_open)) }
+                        }
                         if (state.gardenWasReset) {
                             Text(text = stringResource(R.string.garden_reset), modifier = Modifier.testTag("message:garden-reset"))
                         }
@@ -80,6 +95,7 @@ class MainActivity : ComponentActivity() {
                                         onCropToggled = viewModel::onCropToggled,
                                     )
                                 }
+                                entry<APropos> { AboutScreen(sources = (application as GardenApp).container.sourceDates) }
                                 entry<DatesDeGel> { FrostDatesRoute(state, viewModel) }
                                 entry<Calendrier> {
                                     LaunchedEffect(Unit) { viewModel.refreshSeason() }
