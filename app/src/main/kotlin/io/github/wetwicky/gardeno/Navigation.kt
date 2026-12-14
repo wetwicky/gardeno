@@ -14,6 +14,10 @@ data object DatesDeGel : NavKey
 @Serializable
 data object Calendrier : NavKey
 
+/** ADR 0010: pushed from the top bar, not a tab. */
+@Serializable
+data object APropos : NavKey
+
 /** ADR 0010: choosing a tab replaces the stack; back from another tab returns to the start destination. */
 object TopLevel {
     val tabs: List<NavKey> = listOf(Catalogue, DatesDeGel, Calendrier)

@@ -2,6 +2,7 @@
   "_comment": "TEST FIXTURE, NOT ECCC DATA (ADR 0002, revision 2026-12-09, option 1). The two airport stations carry only the US-APP-03 story examples from the backlog; coordinates are rounded; every other station is invented. The real dataset is generated locally by tools/frost-data into a git-ignored folder.",
   "source": "Fixture: US-APP-03 story examples and invented stations",
   "datasetVersion": "fixture-1",
+  "provenance": { "sources": [ { "id": "eccc-normals", "consulted": "2026-01-15" } ] },
   "stations": [
     {
       "id": "FIXTURE-TRUDEAU",

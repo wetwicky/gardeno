@@ -29,6 +29,13 @@
     <string name="frost_typed_use">Utiliser mes dates</string>
     <string name="frost_typed_error">Entrez deux dates réelles au format jj/mm, par exemple 29/04.</string>
 
+    <string name="about_open">À propos</string>
+    <string name="about_title">Sources des données</string>
+    <string name="about_eccc">Environnement et Changement climatique Canada, Normales climatiques canadiennes 1991-2020, https://climate.weather.gc.ca/climate_normals/index_f.html (consulté le %1$s). Créé à partir de données d\'Environnement et Changement climatique Canada. Contient de l\'information visée par la Licence du gouvernement ouvert – Canada (https://ouvert.canada.ca/fr/licence-du-gouvernement-ouvert-canada). Données modifiées par gardeno (extraction, conversion). Les dates médianes et à 10 %% couvrent toute la période d\'observation de chaque station, pas seulement 1991-2020.</string>
+    <string name="about_ctq">COMMISSION DE TOPONYMIE. Toponymes officiels, [Jeu de données], dans Données Québec, 2016, mis à jour le %1$s. [https://www.donneesquebec.ca/recherche/dataset/toponymes-officiels], (consulté le %2$s). Contenu soumis à la licence CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).</string>
+    <string name="about_mamh">MINISTÈRE DES AFFAIRES MUNICIPALES ET DE L\'HABITATION. Répertoire des municipalités du Québec, [Jeu de données], dans Données Québec, 2016, mis à jour le %1$s. [https://www.donneesquebec.ca/recherche/dataset/repertoire-des-municipalites-du-quebec], (consulté le %2$s). Contenu soumis à la licence CC BY 4.0.</string>
+    <string name="about_disclaimer">Données filtrées, jointes et converties par gardeno; elles ne sont pas officielles. Données fournies « telles quelles », sans garantie. Les organismes cités n\'approuvent ni ne parrainent gardeno.</string>
+
     <string name="calendar_season">Saison %1$d</string>
     <string name="calendar_no_crop">Choisissez au moins une culture dans le Catalogue.</string>
     <string name="calendar_no_frost_dates">Choisissez vos dates de gel pour voir vos dates.</string>

@@ -20,8 +20,8 @@ data class Place(
         get() = "$name — ${type.lowercase()}, $municipality" + (region?.let { " ($it)" } ?: "")
 }
 
-/** Offline search over the bundled places (ADR 0003). Nothing leaves the device. */
-class PlaceDirectory(private val places: List<Place>) {
+/** Offline search over the bundled places (ADR 0003). Nothing leaves the device. [sources] credits the CTQ and the MAMH (US-APP-27). */
+class PlaceDirectory(private val places: List<Place>, val sources: List<SourceDates> = emptyList()) {
     private val index = places.map { it to tokens(it.name) }
 
     fun search(query: String, limit: Int = 20): List<Place> {
@@ -43,7 +43,10 @@ class PlaceDirectory(private val places: List<Place>) {
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
 
-        fun fromJson(text: String) = PlaceDirectory(json.decodeFromString<PlacesFile>(text).places)
+        fun fromJson(text: String): PlaceDirectory {
+            val file = json.decodeFromString<PlacesFile>(text)
+            return PlaceDirectory(file.places, file.provenance.toSourceDates())
+        }
 
         /** [Fouine-GAZ §4]: the municipal types, ranked before localities. */
         val MUNICIPAL_TYPES = setOf(
@@ -72,4 +75,4 @@ class PlaceDirectory(private val places: List<Place>) {
 }
 
 @Serializable
-private class PlacesFile(val places: List<Place>)
+private class PlacesFile(val provenance: ProvenanceJson, val places: List<Place>)

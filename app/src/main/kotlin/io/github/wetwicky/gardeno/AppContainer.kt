@@ -10,6 +10,7 @@ import io.github.wetwicky.gardeno.core.GardenService
 import io.github.wetwicky.gardeno.core.LocationProvider
 import io.github.wetwicky.gardeno.core.NearestStationFrostSource
 import io.github.wetwicky.gardeno.core.PlaceDirectory
+import io.github.wetwicky.gardeno.core.SourceDates
 import io.github.wetwicky.gardeno.core.SystemClock
 import java.io.File
 import java.io.FileNotFoundException
@@ -18,8 +19,8 @@ import java.io.FileNotFoundException
 fun Context.gardenFile(): File = File(filesDir, "datastore/garden.json")
 
 /**
- * Manual dependency injection (ADR 0001). [stations] and [places] are null in a build without the locally generated
- * frost data (ADR 0002 option 1); the gardener can still type dates. Without a [repository] the garden is not saved.
+ * Manual dependency injection (ADR 0001). [stations] and [places] are null when their asset is missing; the gardener
+ * can still type dates. Without a [repository] the garden is not saved.
  */
 class AppContainer(
     stations: FrostStationCatalog?,
@@ -28,6 +29,9 @@ class AppContainer(
     val clock: Clock = SystemClock(),
     repository: GardenRepository? = null,
 ) {
+    /** The consultation and update dates of the bundled files, for the credits (US-APP-27). */
+    val sourceDates: List<SourceDates> = stations?.sources.orEmpty() + places?.sources.orEmpty()
+
     val gardenService = GardenService(
         frostSource = stations?.let { NearestStationFrostSource(it) },
         places = places ?: PlaceDirectory(emptyList()),

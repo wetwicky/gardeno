@@ -1,0 +1,1753 @@
+{
+ "source": "ECCC, Normales climatiques canadiennes 1991–2020 (fichier en bloc et pages des stations)",
+ "datasetVersion": "eccc-1991-2020-2373599c",
+ "provenance": {
+  "sources": [
+   {
+    "id": "eccc-normals",
+    "name": "Environnement et Changement climatique Canada, Normales climatiques canadiennes 1991-2020",
+    "url": "https://climate.weather.gc.ca/climate_normals/index_f.html",
+    "licence": "Licence du gouvernement ouvert – Canada",
+    "licenceUrl": "https://ouvert.canada.ca/fr/licence-du-gouvernement-ouvert-canada",
+    "consulted": "2026-12-13",
+    "updated": null,
+    "inputs": {
+     "1991-2020_Canadian_Climate_Normals_NB_Data.csv": "1ab2752ce8b4a4ab989c8b42d419292da5abf902ffb0a5188024834b1a307a48",
+     "1991-2020_Canadian_Climate_Normals_NL_Data.csv": "89cad5fcca78c4866d624b67a27df36a383af8450d9dcc79598dd94335c1b7b1",
+     "1991-2020_Canadian_Climate_Normals_ON_Data.csv": "c4c63162d0ab5f272c1142894653ca93e0e478186849fb2fe4ab4a23919a31d3",
+     "1991-2020_Canadian_Climate_Normals_QC_Data.csv": "db3090597df627c5cb1703912167294a5bc2419426647a598c3f4b34528c7390",
+     "1991_2020_Canadian_Climate_Normals_NB_station_inventory.csv": "42040783e78209a0f8b9fd1312474ea58436a7bdba73b798f0ca569bb1e60869",
+     "1991_2020_Canadian_Climate_Normals_NL_station_inventory.csv": "02c2206ff402248ecb462351a978a06904f18227c2bcddc7848d981fd0c3d739",
+     "1991_2020_Canadian_Climate_Normals_ON_station_inventory.csv": "2ade6013474d581f18ca08e189f71b37cbfd3fdea92808ec0fa3191baaa15d0f",
+     "1991_2020_Canadian_Climate_Normals_QC_station_inventory.csv": "89476404cc3f7f71fffb6f44d3a1149a2d463b6d6ce21ab38b15819460b7d657"
+    }
+   }
+  ]
+ },
+ "stations": [
+  {
+   "id": "7030170",
+   "name": "ANGERS",
+   "lat": 45.55,
+   "lon": -75.55,
+   "lastFrost": {
+    "median": {
+     "date": "05-21",
+     "firstYear": 1966,
+     "lastYear": 2020
+    },
+    "mean": {
+     "date": "05-26",
+     "qualityCode": "C"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-21",
+     "firstYear": 1966,
+     "lastYear": 2020
+    },
+    "mean": {
+     "date": "09-22",
+     "qualityCode": "C"
+    }
+   }
+  },
+  {
+   "id": "7020305",
+   "name": "ARTHABASKA",
+   "lat": 46.02,
+   "lon": -71.95,
+   "lastFrost": {
+    "median": {
+     "date": "05-20",
+     "firstYear": 1970,
+     "lastYear": 2020
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-20",
+     "firstYear": 1970,
+     "lastYear": 2020
+    }
+   }
+  },
+  {
+   "id": "7060400",
+   "name": "BAGOTVILLE",
+   "lat": 48.33,
+   "lon": -71.0,
+   "lastFrost": {
+    "median": {
+     "date": "05-23",
+     "firstYear": 1943,
+     "lastYear": 2020
+    },
+    "mean": {
+     "date": "05-20",
+     "qualityCode": "A"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-20",
+     "firstYear": 1943,
+     "lastYear": 2020
+    },
+    "mean": {
+     "date": "09-27",
+     "qualityCode": "A"
+    }
+   }
+  },
+  {
+   "id": "7040440",
+   "name": "BAIE-COMEAU",
+   "lat": 49.13,
+   "lon": -68.2,
+   "lastFrost": {
+    "median": {
+     "date": "05-27",
+     "firstYear": 1967,
+     "lastYear": 2016
+    },
+    "mean": {
+     "date": "05-29",
+     "qualityCode": "D"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-17",
+     "firstYear": 1967,
+     "lastYear": 2016
+    },
+    "mean": {
+     "date": "09-21",
+     "qualityCode": "D"
+    }
+   }
+  },
+  {
+   "id": "7080468",
+   "name": "BARRAGE TEMISCAMINGUE",
+   "lat": 46.71,
+   "lon": -79.1,
+   "lastFrost": {
+    "median": {
+     "date": "05-22",
+     "firstYear": 1912,
+     "lastYear": 2015
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "10-08",
+     "firstYear": 1912,
+     "lastYear": 2015
+    }
+   }
+  },
+  {
+   "id": "7020567",
+   "name": "BEAUSEJOUR",
+   "lat": 46.67,
+   "lon": -71.17,
+   "lastFrost": {
+    "median": {
+     "date": "05-23",
+     "firstYear": 1977,
+     "lastYear": 2018
+    },
+    "mean": {
+     "date": "05-22",
+     "qualityCode": "D"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-23",
+     "firstYear": 1977,
+     "lastYear": 2018
+    },
+    "mean": {
+     "date": "09-25",
+     "qualityCode": "D"
+    }
+   }
+  },
+  {
+   "id": "7051160",
+   "name": "CAP-MADELEINE",
+   "lat": 49.25,
+   "lon": -65.32,
+   "lastFrost": {
+    "median": {
+     "date": "05-14",
+     "firstYear": 1940,
+     "lastYear": 2017
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "10-10",
+     "firstYear": 1940,
+     "lastYear": 2017
+    }
+   }
+  },
+  {
+   "id": "7041JG6",
+   "name": "CAP-TOURMENTE",
+   "lat": 47.08,
+   "lon": -70.78,
+   "lastFrost": {
+    "median": {
+     "date": "05-06",
+     "firstYear": 1997,
+     "lastYear": 2016
+    },
+    "mean": {
+     "date": "05-08",
+     "qualityCode": "D"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "10-07",
+     "firstYear": 1997,
+     "lastYear": 2016
+    },
+    "mean": {
+     "date": "10-07",
+     "qualityCode": "D"
+    }
+   }
+  },
+  {
+   "id": "7051200",
+   "name": "CAUSAPSCAL",
+   "lat": 48.37,
+   "lon": -67.23,
+   "lastFrost": {
+    "median": {
+     "date": "06-11",
+     "firstYear": 1915,
+     "lastYear": 2020
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "08-31",
+     "firstYear": 1915,
+     "lastYear": 2020
+    }
+   }
+  },
+  {
+   "id": "7091299",
+   "name": "CHAPAIS",
+   "lat": 49.78,
+   "lon": -74.85,
+   "lastFrost": {
+    "median": {
+     "date": "06-08",
+     "firstYear": 1965,
+     "lastYear": 2016
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-13",
+     "firstYear": 1965,
+     "lastYear": 2016
+    }
+   }
+  },
+  {
+   "id": "7031315",
+   "name": "CHARTERIS",
+   "lat": 45.68,
+   "lon": -76.43,
+   "lastFrost": {
+    "median": {
+     "date": "05-22",
+     "firstYear": 1989,
+     "lastYear": 2020
+    },
+    "mean": {
+     "date": "05-23",
+     "qualityCode": "D"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-17",
+     "firstYear": 1989,
+     "lastYear": 2020
+    },
+    "mean": {
+     "date": "09-19",
+     "qualityCode": "D"
+    }
+   }
+  },
+  {
+   "id": "7021840",
+   "name": "COATICOOK",
+   "lat": 45.15,
+   "lon": -71.8,
+   "lastFrost": {
+    "median": {
+     "date": "05-19",
+     "firstYear": 1981,
+     "lastYear": 2020
+    },
+    "mean": {
+     "date": "05-19",
+     "qualityCode": "D"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-29",
+     "firstYear": 1981,
+     "lastYear": 2020
+    },
+    "mean": {
+     "date": "09-30",
+     "qualityCode": "D"
+    }
+   }
+  },
+  {
+   "id": "7022160",
+   "name": "DRUMMONDVILLE",
+   "lat": 45.88,
+   "lon": -72.48,
+   "lastFrost": {
+    "median": {
+     "date": "05-08",
+     "firstYear": 1915,
+     "lastYear": 2017
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "10-02",
+     "firstYear": 1915,
+     "lastYear": 2017
+    }
+   }
+  },
+  {
+   "id": "7022375",
+   "name": "FLEURY",
+   "lat": 45.8,
+   "lon": -73.0,
+   "lastFrost": {
+    "median": {
+     "date": "05-12",
+     "firstYear": 1967,
+     "lastYear": 2020
+    },
+    "mean": {
+     "date": "05-12",
+     "qualityCode": "C"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-25",
+     "firstYear": 1967,
+     "lastYear": 2020
+    },
+    "mean": {
+     "date": "09-27",
+     "qualityCode": "C"
+    }
+   }
+  },
+  {
+   "id": "7042388",
+   "name": "FORET MONTMORENCY",
+   "lat": 47.32,
+   "lon": -71.15,
+   "lastFrost": {
+    "median": {
+     "date": "06-28",
+     "firstYear": 1966,
+     "lastYear": 2012
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "08-14",
+     "firstYear": 1966,
+     "lastYear": 2012
+    }
+   }
+  },
+  {
+   "id": "7022494",
+   "name": "FORTIERVILLE",
+   "lat": 46.48,
+   "lon": -72.05,
+   "lastFrost": {
+    "median": {
+     "date": "05-22",
+     "firstYear": 1973,
+     "lastYear": 2020
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-18",
+     "firstYear": 1973,
+     "lastYear": 2020
+    }
+   }
+  },
+  {
+   "id": "7022579",
+   "name": "FRELIGHSBURG",
+   "lat": 45.03,
+   "lon": -72.85,
+   "lastFrost": {
+    "median": {
+     "date": "05-07",
+     "firstYear": 1997,
+     "lastYear": 2017
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "10-15",
+     "firstYear": 1997,
+     "lastYear": 2017
+    }
+   }
+  },
+  {
+   "id": "7052601",
+   "name": "GASPE",
+   "lat": 48.78,
+   "lon": -64.48,
+   "lastFrost": {
+    "median": {
+     "date": "06-08",
+     "firstYear": 1970,
+     "lastYear": 2012
+    },
+    "mean": {
+     "date": "06-04",
+     "qualityCode": "D"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-19",
+     "firstYear": 1970,
+     "lastYear": 2012
+    },
+    "mean": {
+     "date": "09-17",
+     "qualityCode": "D"
+    }
+   }
+  },
+  {
+   "id": "7022800",
+   "name": "GRANBY",
+   "lat": 45.38,
+   "lon": -72.72,
+   "lastFrost": {
+    "median": {
+     "date": "05-08",
+     "firstYear": 1949,
+     "lastYear": 2020
+    },
+    "mean": {
+     "date": "05-06",
+     "qualityCode": "C"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "10-07",
+     "firstYear": 1949,
+     "lastYear": 2020
+    },
+    "mean": {
+     "date": "10-08",
+     "qualityCode": "C"
+    }
+   }
+  },
+  {
+   "id": "7042840",
+   "name": "GRANDES-BERGERONNES",
+   "lat": 48.26,
+   "lon": -69.52,
+   "lastFrost": {
+    "median": {
+     "date": "05-15",
+     "firstYear": 1967,
+     "lastYear": 2008
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-29",
+     "firstYear": 1967,
+     "lastYear": 2008
+    }
+   }
+  },
+  {
+   "id": "7053KGR",
+   "name": "ILES DE LA MADELEINE",
+   "lat": 47.42,
+   "lon": -61.78,
+   "lastFrost": {
+    "median": {
+     "date": "05-03",
+     "firstYear": 1988,
+     "lastYear": 2016
+    },
+    "mean": {
+     "date": "05-05",
+     "qualityCode": "D"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "11-05",
+     "firstYear": 1988,
+     "lastYear": 2016
+    },
+    "mean": {
+     "date": "11-05",
+     "qualityCode": "D"
+    }
+   }
+  },
+  {
+   "id": "710S005",
+   "name": "INUKJUAK",
+   "lat": 58.47,
+   "lon": -78.08,
+   "lastFrost": {
+    "median": {
+     "date": "06-25",
+     "firstYear": 1938,
+     "lastYear": 2009
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-17",
+     "firstYear": 1938,
+     "lastYear": 2009
+    }
+   }
+  },
+  {
+   "id": "7113534",
+   "name": "KUUJJUAQ",
+   "lat": 58.09,
+   "lon": -68.42,
+   "lastFrost": {
+    "median": {
+     "date": "06-24",
+     "firstYear": 1949,
+     "lastYear": 2019
+    },
+    "mean": {
+     "date": "06-15",
+     "qualityCode": "C"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-07",
+     "firstYear": 1949,
+     "lastYear": 2019
+    },
+    "mean": {
+     "date": "09-12",
+     "qualityCode": "C"
+    }
+   }
+  },
+  {
+   "id": "7103539",
+   "name": "KUUJJUARAPIK",
+   "lat": 55.28,
+   "lon": -77.77,
+   "lastFrost": {
+    "median": {
+     "date": "06-25",
+     "firstYear": 1930,
+     "lastYear": 2013
+    },
+    "mean": {
+     "date": "06-18",
+     "qualityCode": "D"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-21",
+     "firstYear": 1930,
+     "lastYear": 2013
+    },
+    "mean": {
+     "date": "09-30",
+     "qualityCode": "D"
+    }
+   }
+  },
+  {
+   "id": "702LED4",
+   "name": "L'ACADIE",
+   "lat": 45.29,
+   "lon": -73.35,
+   "lastFrost": {
+    "median": {
+     "date": "05-02",
+     "firstYear": 1997,
+     "lastYear": 2014
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "10-07",
+     "firstYear": 1997,
+     "lastYear": 2014
+    }
+   }
+  },
+  {
+   "id": "7014160",
+   "name": "L'ASSOMPTION",
+   "lat": 45.81,
+   "lon": -73.43,
+   "lastFrost": {
+    "median": {
+     "date": "05-14",
+     "firstYear": 1930,
+     "lastYear": 2014
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-27",
+     "firstYear": 1930,
+     "lastYear": 2014
+    }
+   }
+  },
+  {
+   "id": "7093715",
+   "name": "LA GRANDE RIVIERE",
+   "lat": 53.63,
+   "lon": -77.7,
+   "lastFrost": {
+    "median": {
+     "date": "06-19",
+     "firstYear": 1977,
+     "lastYear": 2011
+    },
+    "mean": {
+     "date": "06-16",
+     "qualityCode": "D"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-18",
+     "firstYear": 1977,
+     "lastYear": 2011
+    },
+    "mean": {
+     "date": "09-21",
+     "qualityCode": "D"
+    }
+   }
+  },
+  {
+   "id": "7054096",
+   "name": "LA POCATIERE",
+   "lat": 47.35,
+   "lon": -70.03,
+   "lastFrost": {
+    "median": {
+     "date": "05-17",
+     "firstYear": 1900,
+     "lastYear": 2017
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-30",
+     "firstYear": 1900,
+     "lastYear": 2017
+    }
+   }
+  },
+  {
+   "id": "7074240",
+   "name": "LA TUQUE",
+   "lat": 47.41,
+   "lon": -72.79,
+   "lastFrost": {
+    "median": {
+     "date": "05-29",
+     "firstYear": 1915,
+     "lastYear": 2016
+    },
+    "mean": {
+     "date": "05-30",
+     "qualityCode": "D"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-22",
+     "firstYear": 1915,
+     "lastYear": 2016
+    },
+    "mean": {
+     "date": "09-22",
+     "qualityCode": "D"
+    }
+   }
+  },
+  {
+   "id": "7033650",
+   "name": "LACHUTE",
+   "lat": 45.65,
+   "lon": -74.33,
+   "lastFrost": {
+    "median": {
+     "date": "05-10",
+     "firstYear": 1964,
+     "lastYear": 2020
+    },
+    "mean": {
+     "date": "05-12",
+     "qualityCode": "C"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-28",
+     "firstYear": 1964,
+     "lastYear": 2020
+    },
+    "mean": {
+     "date": "10-03",
+     "qualityCode": "C"
+    }
+   }
+  },
+  {
+   "id": "7024254",
+   "name": "LAUZON",
+   "lat": 46.82,
+   "lon": -71.1,
+   "lastFrost": {
+    "median": {
+     "date": "05-14",
+     "firstYear": 1980,
+     "lastYear": 2020
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "10-02",
+     "firstYear": 1980,
+     "lastYear": 2020
+    }
+   }
+  },
+  {
+   "id": "7024280",
+   "name": "LENNOXVILLE",
+   "lat": 45.37,
+   "lon": -71.82,
+   "lastFrost": {
+    "median": {
+     "date": "05-28",
+     "firstYear": 1915,
+     "lastYear": 2015
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-17",
+     "firstYear": 1915,
+     "lastYear": 2015
+    }
+   }
+  },
+  {
+   "id": "7034365",
+   "name": "LUSKVILLE",
+   "lat": 45.53,
+   "lon": -76.05,
+   "lastFrost": {
+    "median": {
+     "date": "05-18",
+     "firstYear": 1983,
+     "lastYear": 2020
+    },
+    "mean": {
+     "date": "05-20",
+     "qualityCode": "C"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-20",
+     "firstYear": 1983,
+     "lastYear": 2020
+    },
+    "mean": {
+     "date": "09-22",
+     "qualityCode": "C"
+    }
+   }
+  },
+  {
+   "id": "7034482",
+   "name": "MANIWAKI",
+   "lat": 46.14,
+   "lon": -76.08,
+   "lastFrost": {
+    "median": {
+     "date": "05-22",
+     "firstYear": 1954,
+     "lastYear": 2016
+    },
+    "mean": {
+     "date": "05-16",
+     "qualityCode": "D"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-22",
+     "firstYear": 1954,
+     "lastYear": 2016
+    },
+    "mean": {
+     "date": "09-26",
+     "qualityCode": "D"
+    }
+   }
+  },
+  {
+   "id": "7094637",
+   "name": "MATAGAMI",
+   "lat": 49.76,
+   "lon": -77.8,
+   "lastFrost": {
+    "median": {
+     "date": "06-09",
+     "firstYear": 1996,
+     "lastYear": 2015
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-14",
+     "firstYear": 1996,
+     "lastYear": 2015
+    }
+   }
+  },
+  {
+   "id": "7055121",
+   "name": "MONT-JOLI",
+   "lat": 48.6,
+   "lon": -68.22,
+   "lastFrost": {
+    "median": {
+     "date": "05-18",
+     "firstYear": 1944,
+     "lastYear": 2012
+    },
+    "mean": {
+     "date": "05-16",
+     "qualityCode": "D"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "10-07",
+     "firstYear": 1944,
+     "lastYear": 2012
+    },
+    "mean": {
+     "date": "10-14",
+     "qualityCode": "D"
+    }
+   }
+  },
+  {
+   "id": "7025251",
+   "name": "MONTREAL TRUDEAU (AIRPORT)",
+   "lat": 45.47,
+   "lon": -73.75,
+   "lastFrost": {
+    "median": {
+     "date": "04-29",
+     "firstYear": 1947,
+     "lastYear": 2012
+    },
+    "mean": {
+     "date": "04-29",
+     "qualityCode": "C"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "10-09",
+     "firstYear": 1947,
+     "lastYear": 2012
+    },
+    "mean": {
+     "date": "10-14",
+     "qualityCode": "C"
+    }
+   }
+  },
+  {
+   "id": "7045398",
+   "name": "NATASHQUAN",
+   "lat": 50.19,
+   "lon": -61.81,
+   "lastFrost": {
+    "median": {
+     "date": "05-27",
+     "firstYear": 1915,
+     "lastYear": 2015
+    },
+    "mean": {
+     "date": "05-28",
+     "qualityCode": "D"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-18",
+     "firstYear": 1915,
+     "lastYear": 2015
+    },
+    "mean": {
+     "date": "09-20",
+     "qualityCode": "D"
+    }
+   }
+  },
+  {
+   "id": "7055420",
+   "name": "NEW CARLISLE",
+   "lat": 48.01,
+   "lon": -65.33,
+   "lastFrost": {
+    "median": {
+     "date": "05-14",
+     "firstYear": 1979,
+     "lastYear": 2016
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "10-10",
+     "firstYear": 1979,
+     "lastYear": 2016
+    }
+   }
+  },
+  {
+   "id": "7025440",
+   "name": "NICOLET",
+   "lat": 46.23,
+   "lon": -72.66,
+   "lastFrost": {
+    "median": {
+     "date": "05-09",
+     "firstYear": 1915,
+     "lastYear": 2018
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "10-01",
+     "firstYear": 1915,
+     "lastYear": 2018
+    }
+   }
+  },
+  {
+   "id": "7065639",
+   "name": "NORMANDIN",
+   "lat": 48.85,
+   "lon": -72.53,
+   "lastFrost": {
+    "median": {
+     "date": "06-06",
+     "firstYear": 1937,
+     "lastYear": 2017
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-10",
+     "firstYear": 1937,
+     "lastYear": 2017
+    }
+   }
+  },
+  {
+   "id": "701S001",
+   "name": "QUEBEC JEAN LESAGE (AIRPORT)",
+   "lat": 46.8,
+   "lon": -71.38,
+   "lastFrost": {
+    "median": {
+     "date": "05-11",
+     "firstYear": 1945,
+     "lastYear": 2017
+    },
+    "mean": {
+     "date": "05-10",
+     "qualityCode": "D"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "10-01",
+     "firstYear": 1945,
+     "lastYear": 2017
+    },
+    "mean": {
+     "date": "10-05",
+     "qualityCode": "D"
+    }
+   }
+  },
+  {
+   "id": "7026465",
+   "name": "RICHMOND",
+   "lat": 45.63,
+   "lon": -72.13,
+   "lastFrost": {
+    "median": {
+     "date": "05-21",
+     "firstYear": 1883,
+     "lastYear": 2018
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-24",
+     "firstYear": 1883,
+     "lastYear": 2018
+    }
+   }
+  },
+  {
+   "id": "7056616",
+   "name": "RIVIERE-DU-LOUP/ST-ANTONIN",
+   "lat": 47.8,
+   "lon": -69.45,
+   "lastFrost": {
+    "median": {
+     "date": "05-11",
+     "firstYear": 2002,
+     "lastYear": 2019
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "10-05",
+     "firstYear": 2002,
+     "lastYear": 2019
+    }
+   }
+  },
+  {
+   "id": "7066685",
+   "name": "ROBERVAL",
+   "lat": 48.52,
+   "lon": -72.27,
+   "lastFrost": {
+    "median": {
+     "date": "05-18",
+     "firstYear": 1958,
+     "lastYear": 2012
+    },
+    "mean": {
+     "date": "05-17",
+     "qualityCode": "D"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-26",
+     "firstYear": 1958,
+     "lastYear": 2012
+    },
+    "mean": {
+     "date": "10-02",
+     "qualityCode": "D"
+    }
+   }
+  },
+  {
+   "id": "7086716",
+   "name": "ROUYN",
+   "lat": 48.25,
+   "lon": -79.03,
+   "lastFrost": {
+    "median": {
+     "date": "05-26",
+     "firstYear": 1997,
+     "lastYear": 2015
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-23",
+     "firstYear": 1997,
+     "lastYear": 2015
+    }
+   }
+  },
+  {
+   "id": "7057567",
+   "name": "SAINT MICHEL",
+   "lat": 46.87,
+   "lon": -70.88,
+   "lastFrost": {
+    "median": {
+     "date": "05-18",
+     "firstYear": 1982,
+     "lastYear": 2018
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-27",
+     "firstYear": 1982,
+     "lastYear": 2018
+    }
+   }
+  },
+  {
+   "id": "7117827",
+   "name": "SCHEFFERVILLE",
+   "lat": 54.8,
+   "lon": -66.8,
+   "lastFrost": {
+    "median": {
+     "date": "06-15",
+     "firstYear": 1953,
+     "lastYear": 2011
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-10",
+     "firstYear": 1953,
+     "lastYear": 2011
+    }
+   }
+  },
+  {
+   "id": "7027840",
+   "name": "SCOTT",
+   "lat": 46.5,
+   "lon": -71.08,
+   "lastFrost": {
+    "median": {
+     "date": "05-20",
+     "firstYear": 1956,
+     "lastYear": 2020
+    },
+    "mean": {
+     "date": "05-18",
+     "qualityCode": "D"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-23",
+     "firstYear": 1956,
+     "lastYear": 2020
+    },
+    "mean": {
+     "date": "09-27",
+     "qualityCode": "D"
+    }
+   }
+  },
+  {
+   "id": "7047914",
+   "name": "SEPT-ILES",
+   "lat": 50.22,
+   "lon": -66.24,
+   "lastFrost": {
+    "median": {
+     "date": "05-31",
+     "firstYear": 1946,
+     "lastYear": 2011
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-19",
+     "firstYear": 1946,
+     "lastYear": 2011
+    }
+   }
+  },
+  {
+   "id": "7028123",
+   "name": "SHERBROOKE",
+   "lat": 45.43,
+   "lon": -71.68,
+   "lastFrost": {
+    "median": {
+     "date": "05-29",
+     "firstYear": 1963,
+     "lastYear": 2008
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-14",
+     "firstYear": 1963,
+     "lastYear": 2008
+    }
+   }
+  },
+  {
+   "id": "7056930",
+   "name": "ST CAMILLE",
+   "lat": 46.48,
+   "lon": -70.22,
+   "lastFrost": {
+    "median": {
+     "date": "06-04",
+     "firstYear": 1964,
+     "lastYear": 2018
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-08",
+     "firstYear": 1964,
+     "lastYear": 2018
+    }
+   }
+  },
+  {
+   "id": "7027283",
+   "name": "ST GEORGES",
+   "lat": 46.15,
+   "lon": -70.7,
+   "lastFrost": {
+    "median": {
+     "date": "06-01",
+     "firstYear": 1970,
+     "lastYear": 2020
+    },
+    "mean": {
+     "date": "05-28",
+     "qualityCode": "D"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-18",
+     "firstYear": 1970,
+     "lastYear": 2020
+    },
+    "mean": {
+     "date": "09-19",
+     "qualityCode": "D"
+    }
+   }
+  },
+  {
+   "id": "7027516",
+   "name": "ST LUDGER",
+   "lat": 45.75,
+   "lon": -70.68,
+   "lastFrost": {
+    "median": {
+     "date": "05-31",
+     "firstYear": 1966,
+     "lastYear": 2020
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-12",
+     "firstYear": 1966,
+     "lastYear": 2020
+    }
+   }
+  },
+  {
+   "id": "7026836",
+   "name": "ST-ANICET",
+   "lat": 45.12,
+   "lon": -74.29,
+   "lastFrost": {
+    "median": {
+     "date": "04-29",
+     "firstYear": 1961,
+     "lastYear": 2020
+    },
+    "mean": {
+     "date": "04-28",
+     "qualityCode": "C"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "10-08",
+     "firstYear": 1961,
+     "lastYear": 2020
+    },
+    "mean": {
+     "date": "10-07",
+     "qualityCode": "C"
+    }
+   }
+  },
+  {
+   "id": "703GDKB",
+   "name": "ST-JOVITE",
+   "lat": 46.08,
+   "lon": -74.56,
+   "lastFrost": {
+    "median": {
+     "date": "06-01",
+     "firstYear": 1998,
+     "lastYear": 2015
+    },
+    "mean": {
+     "date": "05-28",
+     "qualityCode": "D"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-17",
+     "firstYear": 1998,
+     "lastYear": 2015
+    },
+    "mean": {
+     "date": "09-15",
+     "qualityCode": "D"
+    }
+   }
+  },
+  {
+   "id": "7057515",
+   "name": "STE LUCIE",
+   "lat": 46.73,
+   "lon": -70.02,
+   "lastFrost": {
+    "median": {
+     "date": "06-12",
+     "firstYear": 1966,
+     "lastYear": 2020
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "08-28",
+     "firstYear": 1966,
+     "lastYear": 2020
+    }
+   }
+  },
+  {
+   "id": "7017BFN",
+   "name": "STE-FOY (U. LAVAL)",
+   "lat": 46.78,
+   "lon": -71.29,
+   "lastFrost": {
+    "median": {
+     "date": "05-02",
+     "firstYear": 1984,
+     "lastYear": 2016
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "10-01",
+     "firstYear": 1984,
+     "lastYear": 2016
+    }
+   }
+  },
+  {
+   "id": "7028292",
+   "name": "SUTTON",
+   "lat": 45.07,
+   "lon": -72.68,
+   "lastFrost": {
+    "median": {
+     "date": "05-13",
+     "firstYear": 1979,
+     "lastYear": 2020
+    },
+    "mean": {
+     "date": "05-15",
+     "qualityCode": "C"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-30",
+     "firstYear": 1979,
+     "lastYear": 2020
+    },
+    "mean": {
+     "date": "10-02",
+     "qualityCode": "C"
+    }
+   }
+  },
+  {
+   "id": "7028441",
+   "name": "THETFORD MINES",
+   "lat": 46.05,
+   "lon": -71.27,
+   "lastFrost": {
+    "median": {
+     "date": "05-18",
+     "firstYear": 1970,
+     "lastYear": 2017
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "10-01",
+     "firstYear": 1970,
+     "lastYear": 2017
+    }
+   }
+  },
+  {
+   "id": "7098603",
+   "name": "VAL-D'OR",
+   "lat": 48.06,
+   "lon": -77.79,
+   "lastFrost": {
+    "median": {
+     "date": "06-05",
+     "firstYear": 1955,
+     "lastYear": 2017
+    },
+    "mean": {
+     "date": "05-31",
+     "qualityCode": "D"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-12",
+     "firstYear": 1955,
+     "lastYear": 2017
+    },
+    "mean": {
+     "date": "09-16",
+     "qualityCode": "D"
+    }
+   }
+  },
+  {
+   "id": "6101874",
+   "name": "CORNWALL",
+   "lat": 45.02,
+   "lon": -74.75,
+   "lastFrost": {
+    "median": {
+     "date": "04-29",
+     "firstYear": 1951,
+     "lastYear": 2009
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "10-08",
+     "firstYear": 1951,
+     "lastYear": 2009
+    }
+   }
+  },
+  {
+   "id": "6106001",
+   "name": "OTTAWA (AIRPORT)",
+   "lat": 45.32,
+   "lon": -75.67,
+   "lastFrost": {
+    "median": {
+     "date": "05-07",
+     "firstYear": 1939,
+     "lastYear": 2011
+    },
+    "mean": {
+     "date": "04-29",
+     "qualityCode": "C"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "10-02",
+     "firstYear": 1939,
+     "lastYear": 2011
+    },
+    "mean": {
+     "date": "10-07",
+     "qualityCode": "C"
+    }
+   }
+  },
+  {
+   "id": "6105976",
+   "name": "OTTAWA (CITY)",
+   "lat": 45.38,
+   "lon": -75.72,
+   "lastFrost": {
+    "median": {
+     "date": "05-07",
+     "firstYear": 1891,
+     "lastYear": 2010
+    },
+    "mean": {
+     "date": "04-30",
+     "qualityCode": "D"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "10-01",
+     "firstYear": 1891,
+     "lastYear": 2010
+    },
+    "mean": {
+     "date": "10-06",
+     "qualityCode": "D"
+    }
+   }
+  },
+  {
+   "id": "6085680",
+   "name": "NORTH BAY",
+   "lat": 46.36,
+   "lon": -79.42,
+   "lastFrost": {
+    "median": {
+     "date": "05-17",
+     "firstYear": 1940,
+     "lastYear": 2018
+    },
+    "mean": {
+     "date": "05-15",
+     "qualityCode": "C"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-27",
+     "firstYear": 1940,
+     "lastYear": 2018
+    },
+    "mean": {
+     "date": "09-29",
+     "qualityCode": "C"
+    }
+   }
+  },
+  {
+   "id": "6074209",
+   "name": "KIRKLAND LAKE",
+   "lat": 48.15,
+   "lon": -80.0,
+   "lastFrost": {
+    "median": {
+     "date": "05-31",
+     "firstYear": 1955,
+     "lastYear": 2020
+    },
+    "mean": {
+     "date": "05-25",
+     "qualityCode": "D"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-16",
+     "firstYear": 1955,
+     "lastYear": 2020
+    },
+    "mean": {
+     "date": "09-25",
+     "qualityCode": "D"
+    }
+   }
+  },
+  {
+   "id": "6072223",
+   "name": "EARLTON",
+   "lat": 47.7,
+   "lon": -79.85,
+   "lastFrost": {
+    "median": {
+     "date": "05-31",
+     "firstYear": 1939,
+     "lastYear": 2010
+    },
+    "mean": {
+     "date": "05-27",
+     "qualityCode": "D"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-16",
+     "firstYear": 1939,
+     "lastYear": 2010
+    },
+    "mean": {
+     "date": "09-20",
+     "qualityCode": "D"
+    }
+   }
+  },
+  {
+   "id": "8100880",
+   "name": "CHARLO",
+   "lat": 47.99,
+   "lon": -66.33,
+   "lastFrost": {
+    "median": {
+     "date": "05-25",
+     "firstYear": 1967,
+     "lastYear": 2017
+    },
+    "mean": {
+     "date": "05-18",
+     "qualityCode": "C"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-27",
+     "firstYear": 1967,
+     "lastYear": 2017
+    },
+    "mean": {
+     "date": "10-01",
+     "qualityCode": "C"
+    }
+   }
+  },
+  {
+   "id": "8100503",
+   "name": "BATHURST",
+   "lat": 47.63,
+   "lon": -65.74,
+   "lastFrost": {
+    "median": {
+     "date": "05-17",
+     "firstYear": 1993,
+     "lastYear": 2012
+    },
+    "mean": {
+     "date": "05-20",
+     "qualityCode": "D"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-26",
+     "firstYear": 1993,
+     "lastYear": 2012
+    },
+    "mean": {
+     "date": "09-26",
+     "qualityCode": "D"
+    }
+   }
+  },
+  {
+   "id": "8100467",
+   "name": "BAS CARAQUET",
+   "lat": 47.8,
+   "lon": -64.87,
+   "lastFrost": {
+    "median": {
+     "date": "05-16",
+     "firstYear": 1983,
+     "lastYear": 2016
+    },
+    "mean": {
+     "date": "05-17",
+     "qualityCode": "C"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "10-10",
+     "firstYear": 1983,
+     "lastYear": 2016
+    },
+    "mean": {
+     "date": "10-13",
+     "qualityCode": "C"
+    }
+   }
+  },
+  {
+   "id": "8504176",
+   "name": "WABUSH",
+   "lat": 52.93,
+   "lon": -66.87,
+   "lastFrost": {
+    "median": {
+     "date": "06-09",
+     "firstYear": 1961,
+     "lastYear": 2011
+    },
+    "mean": {
+     "date": "06-07",
+     "qualityCode": "D"
+    }
+   },
+   "firstFrost": {
+    "median": {
+     "date": "09-12",
+     "firstYear": 1961,
+     "lastYear": 2011
+    },
+    "mean": {
+     "date": "09-13",
+     "qualityCode": "D"
+    }
+   }
+  }
+ ]
+}

@@ -11,6 +11,6 @@
 - [ ] Unit tests came first: the test commit precedes the implementation commit, or the red run is shown.
 - [ ] `./gradlew check` passes locally (includes the `:core` coverage gate).
 - [ ] No `@wip` scenario.
-- [ ] No ECCC-derived data committed before the licence is confirmed (US-APP-11).
+- [ ] A change to `app/src/main/assets/*.json` comes from `tools/frost-data`, with its provenance block, `checksums.sha256` and `NOTICE.md` updated.
 
 ## Verification

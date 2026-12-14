@@ -47,10 +47,6 @@ android {
             }
         }
     }
-
-    // ADR 0002 option 1: frost-stations.json and places-qc.json are generated locally by tools/frost-data into this
-    // git-ignored folder. CI and a fresh clone have no such folder, so their APK carries no ECCC-derived file.
-    sourceSets.getByName("main").assets.directories.add("../tools/frost-data/local/assets")
 }
 
 kotlin {
