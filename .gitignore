@@ -9,6 +9,8 @@
 *.jks
 *.keystore
 *.p8
+*.p12
+*.pfx
 key.properties
 local.properties
 google-services.json
