@@ -23,6 +23,7 @@ dependencies {
     testImplementation(libs.junit.platform.suite)
     testImplementation(libs.cucumber.java)
     testImplementation(libs.cucumber.junit.platform.engine)
+    testImplementation(libs.jackson.databind)
     testImplementation(libs.kotest.assertions)
     testImplementation(libs.junit.jupiter)
     testImplementation(gradleTestKit())
