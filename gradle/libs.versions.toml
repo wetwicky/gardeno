@@ -5,6 +5,7 @@ kover = "0.9.11"
 junit5 = "6.1.3"
 kotest = "6.2.7"
 cucumber = "7.34.9"
+jackson = "3.3.1"
 composeBom = "2026.12.00"
 activityCompose = "1.13.0"
 junit4 = "4.13.2"
@@ -26,6 +27,7 @@ kotest-assertions = { module = "io.kotest:kotest-assertions-core", version.ref =
 cucumber-bom = { module = "io.cucumber:cucumber-bom", version.ref = "cucumber" }
 cucumber-java = { module = "io.cucumber:cucumber-java" }
 cucumber-junit-platform-engine = { module = "io.cucumber:cucumber-junit-platform-engine" }
+jackson-databind = { module = "tools.jackson.core:jackson-databind", version.ref = "jackson" }
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 compose-material3 = { module = "androidx.compose.material3:material3" }
 compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
