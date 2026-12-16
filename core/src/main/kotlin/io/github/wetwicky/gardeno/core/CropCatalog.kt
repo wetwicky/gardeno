@@ -48,6 +48,7 @@ data class Crop(
     val fouineRow: String,
     val windows: List<WindowRule> = emptyList(),
     val tip: String? = null,
+    val successionAdvice: String? = null,
 ) {
     /** The planting methods as the catalog shows them: one line, joined by « ou » (backlog US-APP-01). */
     val methodsLabel: String get() = methods.joinToString(" ou ") { it.label }
@@ -102,7 +103,10 @@ object CropCatalog {
         Crop(CropId("cucumbers"), "Concombres", listOf(INDOOR_AFTER_FROST, DIRECT_AFTER_FROST), "Cucumbers", cucurbit),
         Crop(CropId("winter-squash"), "Courges", listOf(INDOOR_AFTER_FROST, DIRECT_AFTER_FROST), "Winter squash", cucurbit),
         Crop(CropId("zucchini"), "Courgettes", listOf(INDOOR_AFTER_FROST, DIRECT_AFTER_FROST), "Zucchini", cucurbit),
-        Crop(CropId("spinach"), "Épinards", listOf(DIRECT), "Spinach", listOf(sow(DIRECT, -3, 1))),
+        Crop(
+            CropId("spinach"), "Épinards", listOf(DIRECT), "Spinach", listOf(sow(DIRECT, -3, 1)),
+            successionAdvice = "Semer toutes les 2 à 3 semaines jusqu'à la mi-juin, puis de nouveau à la mi-août.",
+        ),
         Crop(CropId("fava-beans"), "Fèves", listOf(DIRECT), "Fava beans (fèves/gourganes)", listOf(sow(DIRECT, -2, 0))),
         Crop(
             CropId("strawberries"), "Fraises", listOf(PlantingMethod.PERENNIAL_PLANTS), "Strawberries",
@@ -122,6 +126,7 @@ object CropCatalog {
                 WindowRule(INDOOR, Step.TRANSPLANT, Anchor.LAST_FROST, weeks(3), weeks(3)),
                 sow(DIRECT, 0, 1),
             ),
+            successionAdvice = "Semer toutes les 2 semaines.",
         ),
         Crop(CropId("corn"), "Maïs", listOf(DIRECT_AFTER_FROST), "Corn", listOf(sow(DIRECT_AFTER_FROST, 1, 4))),
         Crop(CropId("turnips"), "Navets", listOf(DIRECT), "Turnips", listOf(sow(DIRECT, -2, 1))),
@@ -133,7 +138,10 @@ object CropCatalog {
             CropId("potatoes"), "Pommes de terre", listOf(PlantingMethod.SEED_TUBERS), "Potatoes",
             listOf(plant(PlantingMethod.SEED_TUBERS, -2, 2)),
         ),
-        Crop(CropId("radish"), "Radis", listOf(DIRECT), "Radish", listOf(sow(DIRECT, 0, 1))),
+        Crop(
+            CropId("radish"), "Radis", listOf(DIRECT), "Radish", listOf(sow(DIRECT, 0, 1)),
+            successionAdvice = "Semer toutes les 2 semaines jusqu'à la mi-juin, puis de nouveau de la fin août au début septembre.",
+        ),
         Crop(
             CropId("rhubarb"), "Rhubarbe", listOf(PlantingMethod.PERENNIAL_CROWNS), "Rhubarb",
             listOf(plant(PlantingMethod.PERENNIAL_CROWNS, -4, -2)),

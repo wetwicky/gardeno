@@ -98,6 +98,23 @@ class CalendarScreenTest {
     }
 
     @Test
+    fun successionGuidanceAppearsForRadishesSpinachAndLettuceButNotTomatoes() {
+        toggle("radish", "spinach", "lettuce", "tomatoes")
+        typeFrostDates("29/04", "14/10")
+        openCalendar()
+
+        node("succession:radish").assertTextEquals(
+            "Semer toutes les 2 semaines jusqu'à la mi-juin, puis de nouveau de la fin août au début septembre.",
+        )
+        node("succession:spinach").assertTextEquals(
+            "Semer toutes les 2 à 3 semaines jusqu'à la mi-juin, puis de nouveau à la mi-août.",
+        )
+        node("succession:lettuce").assertTextEquals("Semer toutes les 2 semaines.")
+        node("row:tomatoes")
+        compose.onNodeWithTag("succession:tomatoes").assertDoesNotExist()
+    }
+
+    @Test
     fun newFrostDatesAndANewCropSelectionShowWithoutAnyRefresh() {
         toggle("tomatoes", "garlic")
         typeFrostDates("29/04", "14/10")
