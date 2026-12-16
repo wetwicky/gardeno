@@ -68,6 +68,8 @@ managed device, never on the phone that carries the pilot:
 ./gradlew connectedDebugAndroidTest     # on an emulator or a spare device only (adb devices)
 ```
 
+Contributors setting up an emulator for these tests can follow [Local verification setup](docs/verification-setup.md). The [Gardeno verification skill](.agents/skills/verify-gardeno/SKILL.md) contains the user-journey and evidence recipes.
+
 The Python data tooling is in [tools/frost-data](tools/frost-data/README.md). CI runs both on every pull request.
 
 Frost-date suggestions (« Utiliser ma position », place search) use the ECCC frost stations and the Québec places,
