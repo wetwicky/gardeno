@@ -14,6 +14,7 @@ import io.github.wetwicky.gardeno.core.GardenService
 import io.github.wetwicky.gardeno.core.NearestStationFrostSource
 import io.github.wetwicky.gardeno.core.PlantingMethod
 import io.github.wetwicky.gardeno.core.SeasonCalendar
+import io.github.wetwicky.gardeno.core.SeasonPreview
 import io.github.wetwicky.gardeno.core.currentSeason
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
@@ -37,6 +38,8 @@ class CalendarSteps {
     )
     private var calendar: List<CropDates> = emptyList()
     private var clock = Clock { LocalDate.of(SEASON, 3, 15) }
+    private var preview = SeasonPreview(clock)
+    private var gardenBeforePreview = service.state
     private var seasonCalendar: SeasonCalendar = SeasonCalendar.NoCrop(SEASON)
 
     private fun names(list: String) = list.split(",", " and ").map { it.trim() }.filter { it.isNotEmpty() }
@@ -79,13 +82,33 @@ class CalendarSteps {
     fun todayIs(date: String) {
         val today = day(date)
         clock = Clock { today }
+        preview = SeasonPreview(clock)
     }
 
     @Given("they have opened the calendar in the app")
     @When("they open the calendar in the app")
     @When("they return to the calendar")
     fun openTimeline() {
-        seasonCalendar = service.seasonCalendar(currentSeason(clock))
+        preview.refresh()
+        seasonCalendar = service.seasonCalendar(preview.season)
+    }
+
+    @When("they preview the next season")
+    fun previewNextSeason() {
+        gardenBeforePreview = service.state
+        preview.next()
+        seasonCalendar = service.seasonCalendar(preview.season)
+    }
+
+    @When("they return to the current season")
+    fun returnToCurrentSeason() {
+        preview.current()
+        seasonCalendar = service.seasonCalendar(preview.season)
+    }
+
+    @Then("the saved garden is unchanged")
+    fun savedGardenIsUnchanged() {
+        service.state shouldBe gardenBeforePreview
     }
 
     @When("the gardener removes {word} and selects {word}")

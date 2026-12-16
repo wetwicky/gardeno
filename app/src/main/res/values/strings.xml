@@ -39,6 +39,8 @@
     <string name="about_disclaimer">Données filtrées, jointes et converties par gardeno; elles ne sont pas officielles. Données fournies « telles quelles », sans garantie. Les organismes cités n\'approuvent ni ne parrainent gardeno.</string>
 
     <string name="calendar_season">Saison %1$d</string>
+    <string name="calendar_current_season">Saison actuelle</string>
+    <string name="calendar_next_season">Saison suivante</string>
     <string name="calendar_no_crop">Choisissez au moins une culture dans le Catalogue.</string>
     <string name="calendar_no_frost_dates">Choisissez vos dates de gel pour voir vos dates.</string>
     <string name="calendar_no_rules">Dates pas encore disponibles pour cette culture.</string>

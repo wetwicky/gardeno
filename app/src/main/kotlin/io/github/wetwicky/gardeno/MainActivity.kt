@@ -99,7 +99,12 @@ class MainActivity : ComponentActivity() {
                                 entry<DatesDeGel> { FrostDatesRoute(state, viewModel) }
                                 entry<Calendrier> {
                                     LaunchedEffect(Unit) { viewModel.refreshSeason() }
-                                    CalendarScreen(calendar = state.calendar)
+                                    CalendarScreen(
+                                        calendar = state.calendar,
+                                        previewingNextSeason = state.previewingNextSeason,
+                                        onNextSeason = viewModel::onNextSeason,
+                                        onCurrentSeason = viewModel::onCurrentSeason,
+                                    )
                                 }
                             },
                         )
