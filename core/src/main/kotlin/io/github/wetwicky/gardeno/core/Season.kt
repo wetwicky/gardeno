@@ -15,3 +15,24 @@ class SystemClock(private val clock: java.time.Clock = java.time.Clock.systemUTC
 }
 
 fun currentSeason(clock: Clock): Int = clock.today().year
+
+/** A transient choice between the current season and the next one; never part of the saved garden. */
+class SeasonPreview(private val clock: Clock) {
+    private var currentYear = currentSeason(clock)
+    var isNext: Boolean = false
+        private set
+
+    val season: Int get() = currentYear + if (isNext) 1 else 0
+
+    fun next() { isNext = true }
+
+    fun current() { isNext = false }
+
+    fun refresh() {
+        val year = currentSeason(clock)
+        if (year != currentYear) {
+            currentYear = year
+            current()
+        }
+    }
+}

@@ -11,7 +11,7 @@ import io.github.wetwicky.gardeno.core.GardenState
 import io.github.wetwicky.gardeno.core.LocationProvider
 import io.github.wetwicky.gardeno.core.Place
 import io.github.wetwicky.gardeno.core.SeasonCalendar
-import io.github.wetwicky.gardeno.core.currentSeason
+import io.github.wetwicky.gardeno.core.SeasonPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -19,12 +19,13 @@ import java.time.MonthDay
 
 /**
  * What the screens show (ADR 0010). [suggestion] and [places] are the Dates de gel screen's pending choices.
- * [calendar] is the Calendrier for the season of today (US-APP-09).
+ * [calendar] is the Calendrier for the selected preview season.
  */
 data class GardenUiState(
     val crops: List<Crop>,
     val calendar: SeasonCalendar,
     val selectedCropIds: Set<CropId>,
+    val previewingNextSeason: Boolean = false,
     val lastFrost: FrostDate? = null,
     val firstFrost: FrostDate? = null,
     val hasFrostData: Boolean = false,
@@ -40,10 +41,11 @@ class GardenViewModel(
     private val location: LocationProvider,
     private val clock: Clock,
 ) : ViewModel() {
+    private val season = SeasonPreview(clock)
     private val _state = MutableStateFlow(
         GardenUiState(
             service.catalog(),
-            service.seasonCalendar(currentSeason(clock)),
+            service.seasonCalendar(season.season),
             emptySet(),
             hasFrostData = service.hasFrostData,
             gardenWasReset = service.gardenWasReset,
@@ -62,8 +64,21 @@ class GardenViewModel(
         refresh()
     }
 
-    /** ADR 0007: the season is the one of today each time the Calendrier opens or the app comes back, so it rolls over on 1 January. */
-    fun refreshSeason() = refresh()
+    /** Reset the preview when the current season changes on 1 January. */
+    fun refreshSeason() {
+        season.refresh()
+        refresh()
+    }
+
+    fun onNextSeason() {
+        season.next()
+        refresh()
+    }
+
+    fun onCurrentSeason() {
+        season.current()
+        refresh()
+    }
 
     /** Writes the garden to garden.json now; the Activity calls it when it stops, as the process may be killed after that. */
     fun flush() = service.flush()
@@ -95,7 +110,8 @@ class GardenViewModel(
             selectedCropIds = service.state.selectedCropIds,
             lastFrost = service.state.lastFrost,
             firstFrost = service.state.firstFrost,
-            calendar = service.seasonCalendar(currentSeason(clock)),
+            calendar = service.seasonCalendar(season.season),
+            previewingNextSeason = season.isNext,
         )
     }
 }

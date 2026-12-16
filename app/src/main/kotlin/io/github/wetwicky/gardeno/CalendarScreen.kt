@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -15,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -37,7 +39,13 @@ internal val DayWidth = 6.dp
  * words, then one bar from its first to its last day on the shared, horizontally scrolled day axis.
  */
 @Composable
-fun CalendarScreen(calendar: SeasonCalendar, modifier: Modifier = Modifier) {
+fun CalendarScreen(
+    calendar: SeasonCalendar,
+    modifier: Modifier = Modifier,
+    previewingNextSeason: Boolean = false,
+    onNextSeason: (() -> Unit)? = null,
+    onCurrentSeason: (() -> Unit)? = null,
+) {
     val axis = rememberScrollState()
     LazyColumn(modifier = modifier.testTag("screen:calendrier")) {
         item {
@@ -46,6 +54,21 @@ fun CalendarScreen(calendar: SeasonCalendar, modifier: Modifier = Modifier) {
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(horizontal = 16.dp).testTag("calendar:season"),
             )
+        }
+        if (onNextSeason != null && onCurrentSeason != null) {
+            item {
+                Row(modifier = Modifier.padding(horizontal = 8.dp)) {
+                    if (previewingNextSeason) {
+                        TextButton(onClick = onCurrentSeason, modifier = Modifier.testTag("action:current-season")) {
+                            Text(stringResource(R.string.calendar_current_season))
+                        }
+                    } else {
+                        TextButton(onClick = onNextSeason, modifier = Modifier.testTag("action:next-season")) {
+                            Text(stringResource(R.string.calendar_next_season))
+                        }
+                    }
+                }
+            }
         }
         when (calendar) {
             is SeasonCalendar.NoCrop -> item { Hint(stringResource(R.string.calendar_no_crop), "calendar:no-crop") }

@@ -17,6 +17,7 @@ import java.time.LocalDate
 import java.time.MonthDay
 import org.junit.Rule
 import org.junit.Test
+import org.junit.Assert.assertEquals
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
@@ -41,6 +42,25 @@ class CalendarSeasonTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     private fun openCalendar() = compose.onNodeWithTag("tab:calendrier").performClick()
+
+    @Test
+    fun nextSeasonShowsTheSameGardenAndReturningDoesNotChangeIt() {
+        val service = ApplicationProvider.getApplicationContext<NewYearsEveGardenApp>().container.gardenService
+        val savedGarden = service.state
+        openCalendar()
+
+        compose.onNodeWithTag("action:next-season").performClick()
+        compose.onNodeWithTag("calendar:season").assertTextEquals("Saison 2027")
+        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag("bar:garlic:plant"))
+        compose.onNodeWithTag("bar:garlic:plant")
+            .assertContentDescriptionEquals("Ail — Plantation d'automne des caïeux — Plantation : du 14 octobre au 4 novembre")
+        assertEquals(savedGarden, service.state)
+
+        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag("action:current-season"))
+        compose.onNodeWithTag("action:current-season").performClick()
+        compose.onNodeWithTag("calendar:season").assertTextEquals("Saison 2026")
+        assertEquals(savedGarden, service.state)
+    }
 
     @Test
     fun comingBackToTheAppOn1January2027ShowsSaison2027WithoutLeavingTheCalendrier() {
