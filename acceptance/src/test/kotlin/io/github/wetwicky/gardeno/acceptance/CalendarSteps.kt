@@ -18,6 +18,7 @@ import io.github.wetwicky.gardeno.core.currentSeason
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldNotContain
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -130,6 +131,16 @@ class CalendarSteps {
     fun barRuns(id: String, start: String, end: String) {
         bar(id).event.start shouldBe day(start)
         bar(id).event.endInclusive shouldBe day(end)
+    }
+
+    @Then("the calendar shows succession advice for {word}:")
+    fun successionAdvice(crop: String, advice: String) {
+        timeline().rows.single { it.crop.name == crop }.crop.successionAdvice shouldBe advice
+    }
+
+    @Then("the calendar shows no succession advice for {word}")
+    fun noSuccessionAdvice(crop: String) {
+        timeline().rows.single { it.crop.name == crop }.crop.successionAdvice.shouldBeNull()
     }
 
     @Then("{word} \\({}) reads {string}")

@@ -12,6 +12,34 @@ import java.time.MonthDay
 class PlantingCalendarTest {
     private val storyCrops = listOf("Pois", "Radis", "Haricots verts", "Fraises", "Tomates", "Ail")
 
+    @Test
+    fun `radishes show succession advice alongside their first frost-relative window`() {
+        val radishes = service(MonthDay.of(4, 29), MonthDay.of(10, 14), listOf("Radis"))
+            .calendar(2026).shouldNotBeNull().single()
+
+        radishes.events.map(CalendarText::line) shouldBe listOf("Semis : du 29 avril au 6 mai")
+        radishes.crop.successionAdvice shouldBe
+            "Semer toutes les 2 semaines jusqu'à la mi-juin, puis de nouveau de la fin août au début septembre."
+    }
+
+    @Test
+    fun `spinach shows its first window and the recommended succession rhythm`() {
+        val spinach = service(MonthDay.of(4, 29), MonthDay.of(10, 14), listOf("Épinards"))
+            .calendar(2026).shouldNotBeNull().single()
+
+        spinach.events.map(CalendarText::line) shouldBe listOf("Semis : du 8 avril au 6 mai")
+        spinach.crop.successionAdvice shouldBe
+            "Semer toutes les 2 à 3 semaines jusqu'à la mi-juin, puis de nouveau à la mi-août."
+    }
+
+    @Test
+    fun `lettuce recommends sowing every two weeks`() {
+        val lettuce = service(MonthDay.of(4, 29), MonthDay.of(10, 14), listOf("Laitue"))
+            .calendar(2026).shouldNotBeNull().single()
+
+        lettuce.crop.successionAdvice shouldBe "Semer toutes les 2 semaines."
+    }
+
     private fun service(lastFrost: MonthDay, firstFrost: MonthDay, crops: List<String> = storyCrops) = GardenService().apply {
         crops.forEach { name -> select(catalog().single { it.name == name }.id) }
         setManualFrost(lastFrost, firstFrost)

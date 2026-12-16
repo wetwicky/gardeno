@@ -95,6 +95,7 @@ private fun CropRow(row: CalendarRow, days: Int, axis: ScrollState) {
         if (row.bars.isEmpty()) {
             Text(stringResource(R.string.calendar_no_rules), modifier = Modifier.testTag("row:$id:none"))
         }
+        row.crop.successionAdvice?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("succession:$id")) }
         row.crop.tip?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("tip:$id")) }
     }
 }
