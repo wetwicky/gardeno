@@ -42,6 +42,8 @@ ehthumbs.db
 Desktop.ini
 
 # Editors and IDEs
+/acceptance/bin/
+/core/bin/
 *~
 *.swp
 *.swo
