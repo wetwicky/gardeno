@@ -25,6 +25,7 @@ import io.github.wetwicky.gardeno.core.FrostDate
 import io.github.wetwicky.gardeno.core.Place
 import io.github.wetwicky.gardeno.core.ProvenanceLabel
 import java.time.MonthDay
+import java.util.Locale
 
 /**
  * US-APP-03: the frost dates in use, a suggestion from my location or a place (station, statistic and period per
@@ -92,6 +93,14 @@ fun FrostDatesScreen(
                         Text(
                             stringResource(R.string.frost_suggestion_station, suggestion.lastFrost.provenance.stationName),
                             modifier = Modifier.padding(16.dp, 16.dp, 16.dp, 4.dp).testTag("frost:suggestion-station"),
+                        )
+                        Text(
+                            stringResource(R.string.frost_suggestion_distance, String.format(Locale.FRANCE, "%.1f", suggestion.distanceKm)),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("frost:suggestion-distance"),
+                        )
+                        Text(
+                            stringResource(R.string.frost_uncertainty_unavailable),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("frost:uncertainty-unavailable"),
                         )
                         Text(
                             stringResource(R.string.frost_last, withLabel(suggestion.lastFrost)),

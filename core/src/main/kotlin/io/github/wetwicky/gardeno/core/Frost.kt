@@ -32,7 +32,7 @@ sealed interface FrostDate {
 }
 
 /** What the gardener is offered for a location or a place, before accepting it. */
-data class FrostSuggestion(val lastFrost: FrostDate.FromStation, val firstFrost: FrostDate.FromStation)
+data class FrostSuggestion(val lastFrost: FrostDate.FromStation, val firstFrost: FrostDate.FromStation, val distanceKm: Double)
 
 /** ADR 0009: the nearest station now; another source (for example the AAFC grid) could replace it later. */
 interface FrostDateSource {
@@ -46,10 +46,12 @@ interface FrostDateSource {
  */
 class NearestStationFrostSource(private val catalog: FrostStationCatalog) : FrostDateSource {
     override fun suggestAt(lat: Double, lon: Double): FrostSuggestion? {
-        val station = catalog.nearest(lat, lon)?.station ?: return null
+        val nearest = catalog.nearest(lat, lon) ?: return null
+        val station = nearest.station
         return FrostSuggestion(
             lastFrost = dateOf(station, station.lastFrost.median ?: station.lastFrost.mean!!),
             firstFrost = dateOf(station, station.firstFrost.mean ?: station.firstFrost.median!!),
+            distanceKm = nearest.distanceKm,
         )
     }
 

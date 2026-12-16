@@ -34,6 +34,16 @@ class FrostResolutionTest {
     }
 
     @Test
+    fun `suggestion reports the distance to the chosen complete station`() {
+        val atStation = source.suggestAt(45.5, -73.7).shouldNotBeNull()
+        atStation.distanceKm shouldBe 0.0
+
+        val nearDorval = source.suggestAt(Fixtures.NEAR_DORVAL_LAT, Fixtures.NEAR_DORVAL_LON).shouldNotBeNull()
+        nearDorval.lastFrost.provenance.stationName shouldBe "MONTREAL TRUDEAU (AIRPORT)"
+        (nearDorval.distanceKm in 6.7..6.9) shouldBe true
+    }
+
+    @Test
     fun `a place resolves through its own coordinates to the Jean Lesage example`() {
         // L'Ancienne-Lorette: with the real dataset too, its nearest station is Jean Lesage (1.3 km). Québec (Ville) is not.
         val ancienneLorette = Fixtures.places().search("Ancienne-Lorette").first()
