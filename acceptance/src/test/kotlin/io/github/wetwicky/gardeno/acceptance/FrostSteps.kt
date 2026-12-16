@@ -96,6 +96,11 @@ class FrostSteps {
         suggestion!!.firstFrost.provenance.stationName shouldBe name
     }
 
+    @Then("the station is between {double} and {double} km away")
+    fun stationDistance(min: Double, max: Double) {
+        (suggestion.shouldNotBeNull().distanceKm in min..max) shouldBe true
+    }
+
     @Then("last frost reads {string}")
     fun lastFrostReads(text: String) {
         val lastFrost = suggestion!!.lastFrost

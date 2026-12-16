@@ -21,6 +21,8 @@
     <string name="frost_place_search">Chercher un lieu</string>
     <string name="frost_no_data">Cette version de l\'application ne contient pas les données de gel d\'ECCC. Entrez vos dates ci-dessous.</string>
     <string name="frost_suggestion_station">Station météo : %1$s</string>
+    <string name="frost_suggestion_distance">Distance à vol d’oiseau : environ %1$s km</string>
+    <string name="frost_uncertainty_unavailable">Marge d’erreur non disponible : la distance seule ne détermine pas la fiabilité des dates.</string>
     <string name="frost_accept">Utiliser ces dates</string>
 
     <string name="frost_typed_title">Entrer mes dates</string>

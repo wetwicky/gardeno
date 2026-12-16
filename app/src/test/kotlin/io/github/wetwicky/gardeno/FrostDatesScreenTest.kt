@@ -43,6 +43,8 @@ class FrostDatesScreenTest {
         node("action:use-location").performClick()
 
         node("frost:suggestion-station").assertTextContains("MONTREAL TRUDEAU (AIRPORT)", substring = true)
+        node("frost:suggestion-distance").assertTextContains("Distance à vol d’oiseau : environ 6,8 km")
+        node("frost:uncertainty-unavailable").assertTextContains("Marge d’erreur non disponible", substring = true)
         node("frost:suggestion-last").assertTextContains("Dernier gel : 29 avril — médiane 1947–2012")
         node("frost:suggestion-first").assertTextContains("Premier gel : 14 octobre — moyenne, normale 1991–2020")
 
@@ -63,9 +65,22 @@ class FrostDatesScreenTest {
     }
 
     @Test
+    fun distantPlaceShowsDistanceAndUnavailableMargin() {
+        node("field:place-search").performTextInput("Lieu Fictif")
+        node("place:F8").performClick()
+
+        node("frost:suggestion-station").assertTextContains("STATION FICTIVE SANS MOYENNE", substring = true)
+        node("frost:suggestion-distance").assertTextContains("Distance à vol d’oiseau : environ 222,4 km")
+        node("frost:uncertainty-unavailable").assertTextContains(
+            "Marge d’erreur non disponible : la distance seule ne détermine pas la fiabilité des dates.",
+        )
+        node("frost:suggestion-last").assertTextContains("20 mai — médiane 1960–2000", substring = true)
+        node("frost:suggestion-first").assertTextContains("20 septembre — médiane 1960–2000", substring = true)
+    }
+
+    @Test
     fun typedDatesWinOverTheSuggestion() {
         node("action:use-location").performClick()
-        node("action:accept-suggestion").performClick()
 
         node("field:last-frost").performTextInput("02/05")
         node("field:first-frost").performTextInput("01/10")

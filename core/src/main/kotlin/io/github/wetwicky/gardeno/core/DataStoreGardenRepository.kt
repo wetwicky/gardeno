@@ -99,7 +99,7 @@ class DataStoreGardenRepository(file: File) : GardenRepository, Closeable {
  * The stored shape of garden.json. Field names are a persisted contract, like the crop ids (ADR 0004).
  * [gardenId] is made on the first save and kept by every later one. It is used only for ICS UIDs, never for telemetry
  * (architecture §8).
- * [marginDays] and [marginPolicyVersion] are null until US-APP-10 computes a margin; nothing here computes one.
+ * [marginDays] and [marginPolicyVersion] are null because no supported margin is computed.
  */
 @Serializable
 private data class GardenFile(
