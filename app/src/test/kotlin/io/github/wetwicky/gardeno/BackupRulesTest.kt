@@ -13,7 +13,7 @@ import org.xmlpull.v1.XmlPullParser
 @RunWith(AndroidJUnit4::class)
 class BackupRulesTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
-    private val gardenJson = listOf("file" to context.gardenFile().relativeTo(context.filesDir).path)
+    private val gardenJson = listOf("file" to context.gardenFile().relativeTo(context.filesDir).invariantSeparatorsPath)
 
     /** Each `<include>` and `<exclude>` as (section, element, domain, path); the section is the parent element. */
     private fun rules(name: String): List<List<String>> {
