@@ -2,6 +2,7 @@
 Feature: US-APP-09 See my garden plan in a built-in calendar
   The Calendrier is a season timeline: one bar per planting window on a day axis (ADR 0008).
   A bar is named <cropId>:<step>, as the screen tags it bar:<cropId>:<step>; a later window with the same step gets :2, :3.
+  The empty-calendar hint also has an app-level Cucumber scenario.
 
   Scenario: The story garden shows its windows as bars
     Given the gardener has selected Tomates and Ail

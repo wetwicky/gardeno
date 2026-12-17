@@ -84,6 +84,9 @@ dependencies {
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.compose.ui.test.junit4)
     testImplementation(testFixtures(project(":core")))
+    testImplementation(platform(libs.cucumber.bom))
+    testImplementation(libs.cucumber.core)
+    testImplementation(libs.cucumber.java)
     debugImplementation(libs.compose.ui.test.manifest)
 
     androidTestImplementation(platform(libs.compose.bom))
