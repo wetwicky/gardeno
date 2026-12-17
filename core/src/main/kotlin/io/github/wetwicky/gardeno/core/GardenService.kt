@@ -1,6 +1,7 @@
 package io.github.wetwicky.gardeno.core
 
 import java.time.MonthDay
+import java.util.UUID
 
 /** What the gardener chose. Architecture §8: [selectedCropIds] holds the frozen crop ids (ADR 0004). */
 data class GardenState(
@@ -21,6 +22,7 @@ class GardenService(
     private val repository: GardenRepository? = null,
 ) {
     private val stored = repository?.load()
+    val gardenId: UUID = repository?.gardenId ?: UUID.randomUUID()
 
     /** True when the saved garden could not be read and was replaced by an empty one (ADR 0004). */
     val gardenWasReset: Boolean = stored == StoredGarden.Reset

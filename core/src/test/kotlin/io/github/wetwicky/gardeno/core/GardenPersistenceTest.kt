@@ -51,6 +51,19 @@ class GardenPersistenceTest {
             lines("Tomates") shouldContainExactly listOf("Semis à l'intérieur : le 22 avril", "Repiquage : le 3 juin")
             gardenWasReset shouldBe false
         }
+
+        @Test
+        fun `export identifiers use the saved garden identity across restarts`() {
+            val first = launch {
+                select(id("Tomates"))
+                setManualFrost(MonthDay.of(4, 29), MonthDay.of(10, 14))
+                IcsExport.generate(seasonCalendar(2026), gardenId)!!
+            }
+            val second = launch { IcsExport.generate(seasonCalendar(2027), gardenId)!! }
+            fun ids(text: String) = text.lineSequence().filter { it.startsWith("UID:") }.toList()
+            ids(first) shouldBe ids(second)
+            ids(first) shouldNotBe emptyList<String>()
+        }
     }
 
     @Test

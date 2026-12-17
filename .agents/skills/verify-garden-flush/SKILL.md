@@ -2,7 +2,7 @@
 name: verify-garden-flush
 description: Verify garden persistence when changing save, background writes, flush, or the Android on-stop path.
 metadata:
-  sync_commit: 410cdd36e43466c4526d760445d888600e03fdc3
+  sync_commit: ce4b490278f0a88370190d4d9a129a103a797106
 ---
 
 # Verify the garden flush

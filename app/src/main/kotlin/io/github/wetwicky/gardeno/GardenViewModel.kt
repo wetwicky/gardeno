@@ -8,6 +8,7 @@ import io.github.wetwicky.gardeno.core.FrostDate
 import io.github.wetwicky.gardeno.core.FrostSuggestion
 import io.github.wetwicky.gardeno.core.GardenService
 import io.github.wetwicky.gardeno.core.GardenState
+import io.github.wetwicky.gardeno.core.IcsExport
 import io.github.wetwicky.gardeno.core.LocationProvider
 import io.github.wetwicky.gardeno.core.Place
 import io.github.wetwicky.gardeno.core.SeasonCalendar
@@ -54,6 +55,8 @@ class GardenViewModel(
     val state: StateFlow<GardenUiState> = _state
 
     val gardenState: GardenState get() = service.state
+
+    fun exportCalendar(): String? = IcsExport.generate(state.value.calendar, service.gardenId)
 
     init {
         refresh()
