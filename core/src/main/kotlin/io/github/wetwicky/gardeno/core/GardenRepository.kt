@@ -1,7 +1,10 @@
 package io.github.wetwicky.gardeno.core
 
+import java.util.UUID
+
 /** ADR 0004: where the garden's inputs are kept between launches. */
 interface GardenRepository {
+    val gardenId: UUID
     fun load(): StoredGarden
     fun save(state: GardenState)
 

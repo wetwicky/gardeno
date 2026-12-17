@@ -44,4 +44,7 @@
     <string name="calendar_no_crop">Choisissez au moins une culture dans le Catalogue.</string>
     <string name="calendar_no_frost_dates">Choisissez vos dates de gel pour voir vos dates.</string>
     <string name="calendar_no_rules">Dates pas encore disponibles pour cette culture.</string>
+    <string name="calendar_export">Exporter le calendrier (.ics)</string>
+    <string name="calendar_export_help">Google Agenda importe les fichiers .ics dans sa version Web, pas dans son application Android.</string>
+    <string name="calendar_export_error">Impossible d\'enregistrer le calendrier. Veuillez réessayer.</string>
 </resources>

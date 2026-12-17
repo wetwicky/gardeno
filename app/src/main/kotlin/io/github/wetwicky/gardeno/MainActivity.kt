@@ -24,6 +24,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -99,12 +102,7 @@ class MainActivity : ComponentActivity() {
                                 entry<DatesDeGel> { FrostDatesRoute(state, viewModel) }
                                 entry<Calendrier> {
                                     LaunchedEffect(Unit) { viewModel.refreshSeason() }
-                                    CalendarScreen(
-                                        calendar = state.calendar,
-                                        previewingNextSeason = state.previewingNextSeason,
-                                        onNextSeason = viewModel::onNextSeason,
-                                        onCurrentSeason = viewModel::onCurrentSeason,
-                                    )
+                                    CalendarRoute(state, viewModel)
                                 }
                             },
                         )
@@ -113,6 +111,37 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+}
+
+@Composable
+private fun CalendarRoute(state: GardenUiState, viewModel: GardenViewModel) {
+    val context = LocalContext.current
+    var pendingExport by rememberSaveable { mutableStateOf<String?>(null) }
+    var exportFailed by rememberSaveable { mutableStateOf(false) }
+    val saveCalendar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/calendar")) { uri ->
+        val content = pendingExport
+        pendingExport = null
+        if (uri != null && content != null) {
+            exportFailed = runCatching {
+                checkNotNull(context.contentResolver.openOutputStream(uri)).use { it.write(content.toByteArray(Charsets.UTF_8)) }
+            }.isFailure
+        }
+    }
+    CalendarScreen(
+        calendar = state.calendar,
+        previewingNextSeason = state.previewingNextSeason,
+        onNextSeason = viewModel::onNextSeason,
+        onCurrentSeason = viewModel::onCurrentSeason,
+        onExport = {
+            val content = viewModel.exportCalendar()
+            if (content != null) {
+                pendingExport = content
+                exportFailed = false
+                saveCalendar.launch("gardeno-${state.calendar.season}.ics")
+            }
+        },
+        exportFailed = exportFailed,
+    )
 }
 
 @Composable

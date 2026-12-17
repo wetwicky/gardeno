@@ -43,6 +43,8 @@ import java.util.concurrent.atomic.AtomicReference
 class DataStoreGardenRepository(file: File) : GardenRepository, Closeable {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     @Volatile private var reset = false
+    override var gardenId: UUID = UUID.randomUUID()
+        private set
     private val store = DataStoreFactory.create(
         serializer = GardenFileSerializer,
         corruptionHandler = ReplaceFileCorruptionHandler {
@@ -55,6 +57,7 @@ class DataStoreGardenRepository(file: File) : GardenRepository, Closeable {
 
     override fun load(): StoredGarden = runBlocking {
         val stored = store.data.first()
+        stored.gardenId?.let { gardenId = it }
         if (reset) StoredGarden.Reset else StoredGarden.Found(stored.toState())
     }
 
@@ -69,7 +72,7 @@ class DataStoreGardenRepository(file: File) : GardenRepository, Closeable {
     private suspend fun writePending() = writing.withLock {
         val state = latest.getAndSet(null) ?: return@withLock
         try {
-            store.updateData { saved -> GardenFile.of(state, saved.gardenId ?: UUID.randomUUID()) }
+            store.updateData { saved -> GardenFile.of(state, saved.gardenId ?: gardenId) }
         } catch (_: IOException) {
         }
     }

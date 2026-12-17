@@ -1,8 +1,12 @@
 package io.github.wetwicky.gardeno
 
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.hasTestTag
@@ -15,7 +19,11 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import java.io.File
 
 /** US-APP-09 (and US-APP-04's dates) on the Calendrier: a season timeline with one tagged bar per window (ADR 0008). */
 @RunWith(AndroidJUnit4::class)
@@ -173,5 +181,40 @@ class CalendarScreenTest {
         node("calendar:season").assertIsDisplayed()
         node("calendar:no-crop").assertTextEquals("Choisissez au moins une culture dans le Catalogue.")
         compose.onAllNodes(hasTestTag("bar:garlic:plant")).assertCountEquals(0)
+    }
+
+    @Test
+    fun exportExplainsGoogleCalendarImportAndIsDisabledWithoutCrops() {
+        openCalendar()
+        node("calendar:export-help").assertTextEquals(
+            "Google Agenda importe les fichiers .ics dans sa version Web, pas dans son application Android.",
+        )
+        node("action:export-calendar").assertIsNotEnabled()
+    }
+
+    @Test
+    fun savingCalendarWritesTheSelectedSeasonToTheChosenDocument() {
+        toggle("tomatoes", "garlic")
+        typeFrostDates("29/04", "14/10")
+        openCalendar()
+        node("action:export-calendar").performClick()
+
+        val shadow = shadowOf(compose.activity)
+        val intent = shadow.nextStartedActivityForResult.intent
+        assertEquals(Intent.ACTION_CREATE_DOCUMENT, intent.action)
+        assertEquals("text/calendar", intent.type)
+        val file = File.createTempFile("gardeno-export-", ".ics", compose.activity.cacheDir)
+        try {
+            compose.runOnUiThread {
+                shadow.receiveResult(intent, Activity.RESULT_OK, Intent().setData(Uri.fromFile(file)))
+            }
+            compose.waitForIdle()
+            val text = file.readText(Charsets.UTF_8)
+            assertTrue(text.contains("SUMMARY:Tomates"))
+            assertTrue(text.contains("SUMMARY:Ail"))
+            assertTrue(!text.contains("SUMMARY:Pois"))
+        } finally {
+            file.delete()
+        }
     }
 }

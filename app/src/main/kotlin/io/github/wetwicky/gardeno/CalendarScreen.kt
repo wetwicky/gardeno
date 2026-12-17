@@ -45,6 +45,8 @@ fun CalendarScreen(
     previewingNextSeason: Boolean = false,
     onNextSeason: (() -> Unit)? = null,
     onCurrentSeason: (() -> Unit)? = null,
+    onExport: (() -> Unit)? = null,
+    exportFailed: Boolean = false,
 ) {
     val axis = rememberScrollState()
     LazyColumn(modifier = modifier.testTag("screen:calendrier")) {
@@ -76,6 +78,19 @@ fun CalendarScreen(
             is SeasonCalendar.Timeline -> {
                 item { MonthAxis(calendar, axis) }
                 items(calendar.rows, key = { it.crop.id.value }) { CropRow(it, calendar.days, axis) }
+            }
+        }
+        if (onExport != null) {
+            item {
+                Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    Text(stringResource(R.string.calendar_export_help), modifier = Modifier.testTag("calendar:export-help"))
+                    TextButton(
+                        onClick = onExport,
+                        enabled = calendar is SeasonCalendar.Timeline && calendar.rows.any { it.bars.isNotEmpty() },
+                        modifier = Modifier.testTag("action:export-calendar"),
+                    ) { Text(stringResource(R.string.calendar_export)) }
+                    if (exportFailed) Text(stringResource(R.string.calendar_export_error), modifier = Modifier.testTag("calendar:export-error"))
+                }
             }
         }
     }
