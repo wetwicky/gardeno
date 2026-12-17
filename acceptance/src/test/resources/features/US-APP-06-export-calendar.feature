@@ -1,5 +1,6 @@
 @US-APP-06
 Feature: Export the selected garden as a calendar
+  Google Calendar import help and the disabled empty export are covered by an app-level Cucumber scenario.
   Scenario: Export one season with the same planting dates and stable identifiers
     Given the export garden has Tomates and Ail with last frost 29 April and first frost 14 October
     When the gardener exports the 2026 season
