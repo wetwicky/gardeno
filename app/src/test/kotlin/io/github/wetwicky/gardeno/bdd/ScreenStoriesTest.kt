@@ -200,7 +200,7 @@ class DateExplanationSteps {
         compose.onNodeWithTag("explain:dates").assertTextEquals("Repiquage : le 3 juin")
         compose.onNodeWithTag("explain:rule").assertTextEquals("Dernier gel 29 avril + 5 semaines")
         compose.onNodeWithTag("explain:source").assertTextEquals(
-            "Rapport de recherche de Fouine, 22 novembre 2026, section 3, ligne « Tomatoes ». »",
+            "Rapport de recherche de Fouine, 22 novembre 2026, section 3, ligne « Tomatoes ».",
         )
         compose.onNodeWithTag("explain:source-note").assertTextEquals(
             "Repères généraux pour le Québec (confiance moyenne) : ajustez selon votre microclimat.",

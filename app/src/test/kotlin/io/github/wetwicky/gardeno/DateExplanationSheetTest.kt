@@ -78,7 +78,7 @@ class DateExplanationSheetTest {
         compose.onNodeWithTag("explain:rule").assertTextEquals("Dernier gel 29 avril + 5 semaines")
         compose.onNodeWithTag("explain:frost").assertTextEquals("Dernier gel : 29 avril — date entrée")
         compose.onNodeWithTag("explain:source").assertTextEquals(
-            "Rapport de recherche de Fouine, 22 novembre 2026, section 3, ligne « Tomatoes ». »",
+            "Rapport de recherche de Fouine, 22 novembre 2026, section 3, ligne « Tomatoes ».",
         )
         compose.onNodeWithTag("explain:source-note").assertTextEquals(
             "Repères généraux pour le Québec (confiance moyenne) : ajustez selon votre microclimat.",
@@ -148,7 +148,7 @@ class DateExplanationSheetTest {
         compose.onNodeWithTag("explain:rule").assertTextEquals("Du premier gel, 14 octobre, à 3 semaines après")
         compose.onNodeWithTag("explain:frost").assertTextEquals("Premier gel : 14 octobre — date entrée")
         compose.onNodeWithTag("explain:source").assertTextEquals(
-            "Rapport de recherche de Fouine, 22 novembre 2026, section 3, ligne « Garlic ». »",
+            "Rapport de recherche de Fouine, 22 novembre 2026, section 3, ligne « Garlic ».",
         )
     }
 

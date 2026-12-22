@@ -35,7 +35,7 @@ class DateExplanationTest {
         ExplanationText.rule(explanation.rule) shouldContainExactly listOf("Dernier gel 29 avril + 5 semaines")
         explanation.fouineRow shouldBe "Tomatoes"
         ExplanationText.source(explanation.fouineRow) shouldBe
-            "Rapport de recherche de Fouine, 22 novembre 2026, section 3, ligne « Tomatoes ». »"
+            "Rapport de recherche de Fouine, 22 novembre 2026, section 3, ligne « Tomatoes »."
     }
 
     @Test
