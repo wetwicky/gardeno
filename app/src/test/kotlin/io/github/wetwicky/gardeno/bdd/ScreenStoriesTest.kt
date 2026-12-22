@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -37,6 +38,9 @@ class ScreenStoriesTest {
 
     @Test
     fun emptyCalendarScenario() = runScenario("US-APP-09-empty-calendar.feature")
+
+    @Test
+    fun dateExplanationScenario() = runScenario("US-APP-28-date-explanation.feature")
 
     @Test
     fun exportHelpScenario() = runScenario("US-APP-06-export-help.feature")
@@ -130,7 +134,7 @@ class EmptyCalendarSteps {
         compose.onNodeWithTag("calendar:season").assertIsDisplayed()
         compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag("calendar:no-crop"))
         compose.onNodeWithTag("calendar:no-crop").assertTextEquals("Choisissez au moins une culture dans le Catalogue.")
-        compose.onNodeWithTag("bar:garlic:plant").assertDoesNotExist()
+        compose.onNodeWithTag("bar:garlic:plant", useUnmergedTree = true).assertDoesNotExist()
         ScreenScenario.completed = true
     }
 }
@@ -155,6 +159,66 @@ class ExportHelpSteps {
     fun emptyExportIsDisabled() {
         compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag("action:export-calendar"))
         compose.onNodeWithTag("action:export-calendar").assertIsNotEnabled()
+        ScreenScenario.completed = true
+    }
+}
+
+class DateExplanationSteps {
+    private val compose get() = requireNotNull(ScreenScenario.compose)
+    private var lineOnCalendar = ""
+
+    private fun line(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).also {
+        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag(tag.replace("bar:", "line:")))
+    }
+
+    @Given("the gardener has selected Tomates, with last frost = 29 April")
+    fun selectedTomatoes() {
+        compose.onNodeWithTag("tab:catalogue").performClick()
+        compose.onNodeWithTag("screen:catalogue").performScrollToNode(hasTestTag("crop:tomatoes"))
+        compose.onNodeWithTag("crop:tomatoes").performClick()
+        compose.onNodeWithTag("tab:dates-de-gel").performClick()
+        listOf("field:last-frost" to "29/04", "field:first-frost" to "14/10").forEach { (tag, text) ->
+            compose.onNodeWithTag("screen:dates-de-gel").performScrollToNode(hasTestTag(tag))
+            compose.onNodeWithTag(tag).performTextClearance()
+            compose.onNodeWithTag(tag).performTextInput(text)
+        }
+        compose.onNodeWithTag("screen:dates-de-gel").performScrollToNode(hasTestTag("action:use-typed-dates"))
+        compose.onNodeWithTag("action:use-typed-dates").performClick()
+        compose.onNodeWithTag("tab:calendrier").performClick()
+    }
+
+    @When("they tap the tomato transplant line in the calendar")
+    fun tapsTransplantLine() {
+        line("line:tomatoes:transplant")
+        lineOnCalendar = compose.onNodeWithTag("line:tomatoes:transplant").fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].single().substringAfterLast(" — ")
+        line("line:tomatoes:transplant").performClick()
+    }
+
+    @Then("they see the dates in words, the rule that produced them and the source of that rule")
+    fun seesExplanation() {
+        compose.onNodeWithTag("explain:dates").assertTextEquals("Repiquage : le 3 juin")
+        compose.onNodeWithTag("explain:rule").assertTextEquals("Dernier gel 29 avril + 5 semaines")
+        compose.onNodeWithTag("explain:source").assertTextEquals(
+            "Rapport de recherche de Fouine, 22 novembre 2026, section 3, ligne « Tomatoes ».",
+        )
+        compose.onNodeWithTag("explain:source-note").assertTextEquals(
+            "Repères généraux pour le Québec (confiance moyenne) : ajustez selon votre microclimat.",
+        )
+    }
+
+    @Then("the dates shown are the same as on the calendar line")
+    fun datesMatchTheLine() {
+        assertEquals("Repiquage : le 3 juin", lineOnCalendar)
+        compose.onNodeWithTag("explain:dates").assertTextEquals(lineOnCalendar)
+    }
+
+    @Then("they can close it and return to the calendar where they were")
+    fun closesAndReturns() {
+        compose.onNodeWithTag("action:close-explanation").performClick()
+        compose.onNodeWithTag("explain:dates").assertDoesNotExist()
+        compose.onNodeWithTag("screen:calendrier").assertIsDisplayed()
+        line("line:tomatoes:transplant").assertIsDisplayed()
         ScreenScenario.completed = true
     }
 }

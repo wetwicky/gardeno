@@ -7,8 +7,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.wetwicky.gardeno.core.CropId
 import io.github.wetwicky.gardeno.core.GardenService
@@ -32,10 +34,10 @@ class CalendarGeometryTest {
             setManualFrost(MonthDay.of(4, 29), MonthDay.of(10, 14))
         }
         compose.setContent { CalendarScreen(calendar = service.seasonCalendar(2026)) }
-        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag("bar:garlic:plant"))
+        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag("line:garlic:plant"))
     }
 
-    private fun left(tag: String): Dp = compose.onNodeWithTag(tag).getUnclippedBoundsInRoot().left
+    private fun left(tag: String): Dp = compose.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot().left
     private fun month(label: String): Dp = compose.onNodeWithText(label).getUnclippedBoundsInRoot().left
 
     private fun assertDp(expected: Dp, actual: Dp) = assertEquals(expected.value, actual.value, 0.5f)
@@ -55,7 +57,10 @@ class CalendarGeometryTest {
         showTomatoesAndGarlic()
         val before = left("bar:garlic:plant")
 
-        compose.onNodeWithTag("bar:garlic:plant").performTouchInput { swipeLeft() }
+        compose.onNodeWithTag("line:garlic:plant").performTouchInput {
+            val y = bottom - 6.dp.toPx()
+            swipe(start = Offset(right - 1f, y), end = Offset(left + 1f, y))
+        }
         compose.waitForIdle()
 
         assertNotEquals(before.value, left("bar:garlic:plant").value, 0.5f)

@@ -19,8 +19,7 @@ data class CropDates(val crop: Crop, val events: List<PlantingEvent>)
 object CalendarCalculator {
     fun events(crop: Crop, lastFrost: MonthDay, firstFrost: MonthDay, season: Int): List<PlantingEvent> {
         val frostAnchors = mapOf(Anchor.LAST_FROST to lastFrost.atYear(season), Anchor.FIRST_FROST to firstFrost.atYear(season))
-        val transplant = crop.windows
-            .firstOrNull { it.step == Step.TRANSPLANT && it.anchor != Anchor.TRANSPLANT }
+        val transplant = crop.transplantRule()
             ?.let { frostAnchors.getValue(it.anchor).plusDays(it.fromDays.toLong()) }
         return crop.windows.map { rule ->
             val anchor = if (rule.anchor == Anchor.TRANSPLANT) checkNotNull(transplant) else frostAnchors.getValue(rule.anchor)

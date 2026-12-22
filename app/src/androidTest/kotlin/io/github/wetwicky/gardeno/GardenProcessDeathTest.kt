@@ -64,7 +64,7 @@ class GardenProcessDeathTest {
             compose.onNodeWithTag("screen:dates-de-gel").performScrollToNode(hasTestTag("action:use-typed-dates"))
             compose.onNodeWithTag("action:use-typed-dates").performClick()
             compose.onNodeWithTag("tab:calendrier").performClick()
-            compose.onNodeWithTag("bar:tomatoes:transplant").assertContentDescriptionEquals(transplant)
+            compose.onNodeWithTag("bar:tomatoes:transplant", useUnmergedTree = true).assertContentDescriptionEquals(transplant)
             compose.waitUntil(5_000) { context.gardenFile().readTextOrNull()?.contains("\"10-14\"") == true }
             test2Ran.writeText("done")
         }
@@ -76,7 +76,7 @@ class GardenProcessDeathTest {
         assertTrue("garden.json does not hold test2's dates", context.gardenFile().readTextOrNull()?.contains("\"10-14\"") == true)
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.onNodeWithTag("screen:calendrier").assertIsDisplayed()
-            compose.onNodeWithTag("bar:tomatoes:transplant").assertContentDescriptionEquals(transplant)
+            compose.onNodeWithTag("bar:tomatoes:transplant", useUnmergedTree = true).assertContentDescriptionEquals(transplant)
             compose.onNodeWithTag("tab:catalogue").performClick()
             cropRow("tomatoes").assertIsOn()
             cropRow("garlic").assertIsOn()

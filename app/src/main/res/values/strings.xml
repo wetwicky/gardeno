@@ -47,4 +47,10 @@
     <string name="calendar_export">Exporter le calendrier (.ics)</string>
     <string name="calendar_export_help">Google Agenda importe les fichiers .ics dans sa version Web, pas dans son application Android.</string>
     <string name="calendar_export_error">Impossible d\'enregistrer le calendrier. Veuillez réessayer.</string>
+
+    <string name="explanation_dates">Dates</string>
+    <string name="explanation_rule">Règle</string>
+    <string name="explanation_source">Source</string>
+    <string name="explanation_close">Fermer</string>
+    <string name="explanation_open">Voir pourquoi cette date a été choisie</string>
 </resources>
