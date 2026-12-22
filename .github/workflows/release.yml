@@ -27,14 +27,36 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
+    # release-please creates releases first and sets release_created, tag_name and sha, then opens the release PR.
+    # The GraphQL failure on d8b3439 happens in that second phase, so a failed upstream step may already have
+    # created the release: release_created is 'true' if either step says so, and tag_name/sha come from the
+    # upstream step when it set them, else from the fallback. Skipped steps have empty outputs.
     outputs:
-      release_created: ${{ steps.rp.outputs.release_created }}
-      tag_name: ${{ steps.rp.outputs.tag_name }}
-      sha: ${{ steps.rp.outputs.sha }}
+      release_created: ${{ (steps.rp_upstream.outputs.release_created == 'true' || steps.rp_fallback.outputs.release_created == 'true') && 'true' || 'false' }}
+      tag_name: ${{ steps.rp_upstream.outputs.tag_name || steps.rp_fallback.outputs.tag_name }}
+      sha: ${{ steps.rp_upstream.outputs.sha || steps.rp_fallback.outputs.sha }}
     steps:
-      - id: rp
+      # Official action, pinned by SHA, so Dependabot keeps proposing updates.
+      - id: rp_upstream
         if: inputs.rebuild_tag == ''
+        continue-on-error: true
         uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+      # Fallback only when the official action failed: the vendored copy of the same SHA from PR #57, with
+      # "user { login }" removed from the commit author block of the merge-commit GraphQL query (fails on commit
+      # d8b3439, whose author account is unavailable). A local action needs the repository checked out.
+      # No continue-on-error: if the fallback fails too, the job fails.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.rp_upstream.outcome == 'failure' && inputs.rebuild_tag == ''
+        with:
+          persist-credentials: false
+      - id: rp_fallback
+        if: steps.rp_upstream.outcome == 'failure' && inputs.rebuild_tag == ''
+        uses: ./.github/actions/release-please
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           config-file: release-please-config.json
