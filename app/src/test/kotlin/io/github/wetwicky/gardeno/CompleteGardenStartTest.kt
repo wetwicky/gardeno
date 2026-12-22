@@ -34,6 +34,6 @@ class CompleteGardenStartTest {
     fun aColdStartWithACompleteGardenOpensTheCalendrier() {
         compose.onNodeWithTag("screen:calendrier").assertIsDisplayed()
         compose.onNodeWithTag("tab:calendrier").assertIsSelected()
-        compose.onNodeWithTag("bar:tomatoes:transplant").assertExists()
+        compose.onNodeWithTag("bar:tomatoes:transplant", useUnmergedTree = true).assertExists()
     }
 }

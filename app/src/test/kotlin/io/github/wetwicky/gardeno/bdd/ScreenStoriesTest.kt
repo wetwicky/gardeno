@@ -134,7 +134,7 @@ class EmptyCalendarSteps {
         compose.onNodeWithTag("calendar:season").assertIsDisplayed()
         compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag("calendar:no-crop"))
         compose.onNodeWithTag("calendar:no-crop").assertTextEquals("Choisissez au moins une culture dans le Catalogue.")
-        compose.onNodeWithTag("bar:garlic:plant").assertDoesNotExist()
+        compose.onNodeWithTag("bar:garlic:plant", useUnmergedTree = true).assertDoesNotExist()
         ScreenScenario.completed = true
     }
 }
@@ -167,8 +167,8 @@ class DateExplanationSteps {
     private val compose get() = requireNotNull(ScreenScenario.compose)
     private var lineOnCalendar = ""
 
-    private fun line(tag: String) = compose.onNodeWithTag(tag).also {
-        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag(tag))
+    private fun line(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).also {
+        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag(tag.replace("bar:", "line:")))
     }
 
     @Given("the gardener has selected Tomates, with last frost = 29 April")
@@ -218,7 +218,7 @@ class DateExplanationSteps {
         compose.onNodeWithTag("action:close-explanation").performClick()
         compose.onNodeWithTag("explain:dates").assertDoesNotExist()
         compose.onNodeWithTag("screen:calendrier").assertIsDisplayed()
-        line("bar:tomatoes:transplant").assertIsDisplayed()
+        line("line:tomatoes:transplant").assertIsDisplayed()
         ScreenScenario.completed = true
     }
 }

@@ -3,8 +3,8 @@ package io.github.wetwicky.gardeno
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,13 +30,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.wetwicky.gardeno.core.Bar
@@ -199,18 +197,14 @@ private fun CropRow(row: CalendarRow, days: Int, axis: ScrollState, onLineClick:
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
-                    .testTag("line:${bar.id}")
-                    .semantics {
-                        role = Role.Button
-                        contentDescription = description
-                        onClick(label = clickLabel) {
-                            onLineClick(bar)
-                            true
-                        }
-                    }
-                    .pointerInput(bar.id) { detectTapGestures { onLineClick(bar) } },
+                    .clickable(onClickLabel = clickLabel, role = Role.Button) { onLineClick(bar) }
+                    .testTag("line:${bar.id}"),
             ) {
-                Text(text = CalendarText.line(bar.event), style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    text = CalendarText.line(bar.event),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.semantics { hideFromAccessibility() },
+                )
                 Box(modifier = Modifier.horizontalScroll(axis).width(DayWidth * days).height(12.dp)) {
                     Box(
                         modifier = Modifier

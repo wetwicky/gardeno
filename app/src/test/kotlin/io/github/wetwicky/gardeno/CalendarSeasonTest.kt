@@ -51,8 +51,8 @@ class CalendarSeasonTest {
 
         compose.onNodeWithTag("action:next-season").performClick()
         compose.onNodeWithTag("calendar:season").assertTextEquals("Saison 2027")
-        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag("bar:garlic:plant"))
-        compose.onNodeWithTag("bar:garlic:plant")
+        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag("line:garlic:plant"))
+        compose.onNodeWithTag("bar:garlic:plant", useUnmergedTree = true)
             .assertContentDescriptionEquals("Ail — Plantation d'automne des caïeux — Plantation : du 14 octobre au 4 novembre")
         assertEquals(savedGarden, service.state)
 
@@ -84,8 +84,8 @@ class CalendarSeasonTest {
         openCalendar()
 
         compose.onNodeWithTag("calendar:season").assertTextEquals("Saison 2027")
-        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag("bar:garlic:plant"))
-        compose.onNodeWithTag("bar:garlic:plant")
+        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag("line:garlic:plant"))
+        compose.onNodeWithTag("bar:garlic:plant", useUnmergedTree = true)
             .assertContentDescriptionEquals("Ail — Plantation d'automne des caïeux — Plantation : du 14 octobre au 4 novembre")
     }
 }

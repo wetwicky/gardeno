@@ -54,13 +54,13 @@ class CalendarScreenTest {
 
     private fun openCalendar() = compose.onNodeWithTag("tab:calendrier").performClick()
 
-    private fun node(tag: String) = compose.onNodeWithTag(tag).also {
-        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag(tag))
+    private fun node(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).also {
+        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag(tag.replace("bar:", "line:")))
     }
 
     private fun bar(tag: String, description: String) = node(tag).assertContentDescriptionEquals(description)
 
-    private fun assertOneNode(tag: String) = compose.onAllNodes(hasTestTag(tag)).assertCountEquals(1)
+    private fun assertOneNode(tag: String) = compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).assertCountEquals(1)
 
     @Test
     fun theStoryGardenShowsGarlicAsOneBarFrom14OctoberTo4NovemberAndTheTomatoDays() {
@@ -74,7 +74,7 @@ class CalendarScreenTest {
         bar("bar:tomatoes:indoor-start", "Tomates — Semis à l'intérieur, puis repiquage après le gel — Semis à l'intérieur : le 22 avril")
         bar("bar:tomatoes:transplant", "Tomates — Semis à l'intérieur, puis repiquage après le gel — Repiquage : le 3 juin")
         compose.onNodeWithTag("row:peas").assertDoesNotExist()
-        compose.onNodeWithTag("bar:peas:sow").assertDoesNotExist()
+        compose.onNodeWithTag("bar:peas:sow", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -135,7 +135,7 @@ class CalendarScreenTest {
         bar("bar:tomatoes:indoor-start", "Tomates — Semis à l'intérieur, puis repiquage après le gel — Semis à l'intérieur : le 4 mai")
         bar("bar:tomatoes:transplant", "Tomates — Semis à l'intérieur, puis repiquage après le gel — Repiquage : le 15 juin")
         bar("bar:peas:sow", "Pois — Semis direct — Semis : du 13 avril au 11 mai")
-        compose.onNodeWithTag("bar:garlic:plant").assertDoesNotExist()
+        compose.onNodeWithTag("bar:garlic:plant", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -180,7 +180,7 @@ class CalendarScreenTest {
         openCalendar()
         node("calendar:season").assertIsDisplayed()
         node("calendar:no-crop").assertTextEquals("Choisissez au moins une culture dans le Catalogue.")
-        compose.onAllNodes(hasTestTag("bar:garlic:plant")).assertCountEquals(0)
+        compose.onAllNodes(hasTestTag("bar:garlic:plant"), useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test

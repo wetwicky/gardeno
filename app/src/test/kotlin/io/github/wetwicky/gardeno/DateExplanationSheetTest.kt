@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.input.key.Key
@@ -62,8 +63,8 @@ class DateExplanationSheetTest {
 
     private fun openCalendar() = compose.onNodeWithTag("tab:calendrier").performClick()
 
-    private fun line(tag: String) = compose.onNodeWithTag(tag).also {
-        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag(tag))
+    private fun line(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).also {
+        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag(tag.replace("bar:", "line:")))
     }
 
     private fun storyGarden(vararg crops: String = arrayOf("tomatoes")) {
@@ -115,7 +116,7 @@ class DateExplanationSheetTest {
 
         compose.onNodeWithTag("explain:dates").assertDoesNotExist()
         compose.onNodeWithTag("screen:calendrier").assertIsDisplayed()
-        line("bar:tomatoes:transplant").assertIsDisplayed()
+        line("line:tomatoes:transplant").assertIsDisplayed()
     }
 
     @Test
@@ -129,7 +130,7 @@ class DateExplanationSheetTest {
 
         compose.onNodeWithTag("explain:dates").assertDoesNotExist()
         compose.onNodeWithTag("screen:calendrier").assertIsDisplayed()
-        line("bar:tomatoes:transplant").assertIsDisplayed()
+        line("line:tomatoes:transplant").assertIsDisplayed()
     }
 
     @Test
@@ -211,7 +212,7 @@ class DateExplanationSheetTest {
     fun aLineIsOneButtonOfAtLeast48dpNamedLikeItsBar() {
         storyGarden()
 
-        line("line:tomatoes:transplant")
+        compose.onNodeWithTag("line:tomatoes:transplant")
             .assertHeightIsAtLeast(48.dp)
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
             .assertContentDescriptionEquals(
@@ -219,7 +220,7 @@ class DateExplanationSheetTest {
             )
         compose.onNodeWithText("Tomates").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Role))
 
-        val merged = line("line:tomatoes:transplant").fetchSemanticsNode()
+        val merged = compose.onNodeWithTag("line:tomatoes:transplant").fetchSemanticsNode()
         assertEquals("Voir pourquoi cette date a été choisie", merged.config[SemanticsActions.OnClick].label)
         assertEquals("the merged line is one accessibility node", emptyList<Any>(), merged.children)
 
@@ -231,9 +232,22 @@ class DateExplanationSheetTest {
     fun aLineTakesKeyboardFocusAndOpensWithTheKeyboard() {
         storyGarden()
 
-        line("line:tomatoes:transplant").performSemanticsAction(SemanticsActions.RequestFocus)
-        line("line:tomatoes:transplant").assertIsFocused()
-        line("line:tomatoes:transplant").performKeyInput { pressKey(Key.Enter) }
+        val mergedLine = compose.onNodeWithTag("line:tomatoes:transplant")
+        // Robolectric runs in touch mode, where clickable is not focusable (Focusability.SystemDefined).
+        // AndroidComposeView is internal, so reach its InputModeManager by reflection.
+        compose.activityRule.scenario.onActivity { a ->
+            fun find(v: android.view.View): android.view.View? {
+                if (v.javaClass.name == "androidx.compose.ui.platform.AndroidComposeView") return v
+                if (v is android.view.ViewGroup) for (i in 0 until v.childCount) find(v.getChildAt(i))?.let { return it }
+                return null
+            }
+            val owner = find(a.window.decorView)!!
+            val manager = owner.javaClass.getMethod("getInputModeManager").invoke(owner) as androidx.compose.ui.input.InputModeManager
+            manager.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard)
+        }
+        mergedLine.requestFocus()
+        mergedLine.assertIsFocused()
+        mergedLine.performKeyInput { pressKey(Key.Enter) }
 
         compose.onNodeWithTag("explain:dates").assertTextEquals("Repiquage : le 3 juin")
     }
