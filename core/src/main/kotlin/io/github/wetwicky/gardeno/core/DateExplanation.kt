@@ -116,7 +116,7 @@ object ExplanationText {
     }
 
     fun source(fouineRow: String): String =
-        if (fouineRow.isBlank()) "Source non indiquée." else "$FOUINE_REPORT, ligne « $fouineRow ». »"
+        if (fouineRow.isBlank()) "Source non indiquée." else "$FOUINE_REPORT, ligne « $fouineRow »."
 
     private fun fromFrost(rule: AppliedRule.FromFrost): String {
         val anchor = if (rule.anchor == Anchor.FIRST_FROST) "premier gel" else "dernier gel"
