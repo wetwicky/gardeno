@@ -1,31 +1,51 @@
 package io.github.wetwicky.gardeno
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.wetwicky.gardeno.core.Bar
 import io.github.wetwicky.gardeno.core.CalendarRow
 import io.github.wetwicky.gardeno.core.CalendarText
+import io.github.wetwicky.gardeno.core.DateExplanation
+import io.github.wetwicky.gardeno.core.DateExplanations
+import io.github.wetwicky.gardeno.core.ExplanationText
+import io.github.wetwicky.gardeno.core.FrostDate
 import io.github.wetwicky.gardeno.core.SeasonCalendar
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
@@ -37,7 +57,9 @@ internal val DayWidth = 6.dp
 /**
  * US-APP-09: the season timeline (ADR 0008). Each selected crop, in catalog order, has one line per window: its French
  * words, then one bar from its first to its last day on the shared, horizontally scrolled day axis.
+ * US-APP-28: tapping a line opens a bottom sheet that says why its dates were chosen.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalendarScreen(
     calendar: SeasonCalendar,
@@ -47,8 +69,25 @@ fun CalendarScreen(
     onCurrentSeason: (() -> Unit)? = null,
     onExport: (() -> Unit)? = null,
     exportFailed: Boolean = false,
+    lastFrost: FrostDate? = null,
+    firstFrost: FrostDate? = null,
 ) {
     val axis = rememberScrollState()
+    var openBarId by rememberSaveable { mutableStateOf<String?>(null) }
+    val explanation = openBarId?.let { id ->
+        if (calendar is SeasonCalendar.Timeline && lastFrost != null && firstFrost != null) {
+            calendar.rows.firstNotNullOfOrNull { row ->
+                row.bars.firstOrNull { it.id == id }?.let { DateExplanations.explain(row, it, calendar.season, lastFrost, firstFrost) }
+            }
+        } else {
+            null
+        }
+    }
+    // A saved open line that no longer exists (crop deselected, frost dates cleared) shows no sheet.
+    LaunchedEffect(openBarId, explanation == null) {
+        if (openBarId != null && explanation == null) openBarId = null
+    }
+
     LazyColumn(modifier = modifier.testTag("screen:calendrier")) {
         item {
             Text(
@@ -77,7 +116,7 @@ fun CalendarScreen(
             is SeasonCalendar.NoFrostDates -> item { Hint(stringResource(R.string.calendar_no_frost_dates), "calendar:no-frost-dates") }
             is SeasonCalendar.Timeline -> {
                 item { MonthAxis(calendar, axis) }
-                items(calendar.rows, key = { it.crop.id.value }) { CropRow(it, calendar.days, axis) }
+                items(calendar.rows, key = { it.crop.id.value }) { CropRow(it, calendar.days, axis) { bar -> openBarId = bar.id } }
             }
         }
         if (onExport != null) {
@@ -94,6 +133,44 @@ fun CalendarScreen(
             }
         }
     }
+
+    if (explanation != null) {
+        // The sheet lives in its own window; back sent to the activity must still close it, not leave the Calendrier.
+        BackHandler { openBarId = null }
+        ModalBottomSheet(onDismissRequest = { openBarId = null }) {
+            ExplanationSheet(explanation) { openBarId = null }
+        }
+    }
+}
+
+@Composable
+private fun ExplanationSheet(explanation: DateExplanation, onClose: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp),
+    ) {
+        Text(
+            explanation.cropName,
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.testTag("explain:crop"),
+        )
+        Text(explanation.methodLabel, style = MaterialTheme.typography.bodySmall)
+        SectionTitle(stringResource(R.string.explanation_dates))
+        Text(explanation.datesInWords, modifier = Modifier.testTag("explain:dates"))
+        SectionTitle(stringResource(R.string.explanation_rule))
+        Text(ExplanationText.rule(explanation.rule).joinToString("\n"), modifier = Modifier.testTag("explain:rule"))
+        Text(ExplanationText.frostOrigin(explanation.rule), modifier = Modifier.padding(top = 4.dp).testTag("explain:frost"))
+        SectionTitle(stringResource(R.string.explanation_source))
+        Text(ExplanationText.source(explanation.fouineRow), modifier = Modifier.testTag("explain:source"))
+        Text(ExplanationText.SOURCE_NOTE, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp).testTag("explain:source-note"))
+        TextButton(onClick = onClose, modifier = Modifier.padding(top = 8.dp).testTag("action:close-explanation")) {
+            Text(stringResource(R.string.explanation_close))
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(text, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
 }
 
 @Composable
@@ -110,24 +187,41 @@ private fun MonthAxis(timeline: SeasonCalendar.Timeline, axis: ScrollState) {
 }
 
 @Composable
-private fun CropRow(row: CalendarRow, days: Int, axis: ScrollState) {
+private fun CropRow(row: CalendarRow, days: Int, axis: ScrollState, onLineClick: (Bar) -> Unit) {
     val id = row.crop.id.value
+    val clickLabel = stringResource(R.string.explanation_open)
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("row:$id")) {
         Text(text = row.crop.name, style = MaterialTheme.typography.titleMedium)
         Text(text = row.crop.methodsLabel, style = MaterialTheme.typography.bodySmall)
         row.bars.forEach { bar ->
             val description = CalendarText.describe(row.crop, bar.event)
-            Text(text = CalendarText.line(bar.event), style = MaterialTheme.typography.bodyMedium)
-            Box(modifier = Modifier.horizontalScroll(axis).width(DayWidth * days).height(12.dp)) {
-                Box(
-                    modifier = Modifier
-                        .offset(x = DayWidth * bar.startIndex)
-                        .width(DayWidth * bar.lengthDays)
-                        .height(12.dp)
-                        .background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small)
-                        .testTag("bar:${bar.id}")
-                        .semantics { contentDescription = description },
-                )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("line:${bar.id}")
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = description
+                        onClick(label = clickLabel) {
+                            onLineClick(bar)
+                            true
+                        }
+                    }
+                    .pointerInput(bar.id) { detectTapGestures { onLineClick(bar) } },
+            ) {
+                Text(text = CalendarText.line(bar.event), style = MaterialTheme.typography.bodyMedium)
+                Box(modifier = Modifier.horizontalScroll(axis).width(DayWidth * days).height(12.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .offset(x = DayWidth * bar.startIndex)
+                            .width(DayWidth * bar.lengthDays)
+                            .height(12.dp)
+                            .background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small)
+                            .testTag("bar:${bar.id}")
+                            .semantics { contentDescription = description },
+                    )
+                }
             }
         }
         if (row.bars.isEmpty()) {

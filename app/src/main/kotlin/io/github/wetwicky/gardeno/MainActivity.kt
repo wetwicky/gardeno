@@ -141,6 +141,8 @@ private fun CalendarRoute(state: GardenUiState, viewModel: GardenViewModel) {
             }
         },
         exportFailed = exportFailed,
+        lastFrost = state.lastFrost,
+        firstFrost = state.firstFrost,
     )
 }
 
