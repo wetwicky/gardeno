@@ -16,7 +16,8 @@ Feature: US-APP-02 Select the crops I want to plant
     Then the garden contains exactly Ail and Tomates
     And Radis is not in the garden
 
-  # The ICS half of this criterion ("or in an ICS export") has no scenario yet: export is US-APP-06, a Could.
-  Scenario: A crop that was never selected does not appear in the garden
+  Scenario: A crop that was never selected does not appear in the garden or export
     When the gardener selects Tomates and Ail
     Then Pois is not in the garden
+    When the gardener exports the selected crops for last frost 29 April and first frost 14 October
+    Then the export contains Tomates and Ail but not Pois

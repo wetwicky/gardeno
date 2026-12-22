@@ -25,6 +25,7 @@ junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher
 junit-platform-suite = { module = "org.junit.platform:junit-platform-suite" }
 kotest-assertions = { module = "io.kotest:kotest-assertions-core", version.ref = "kotest" }
 cucumber-bom = { module = "io.cucumber:cucumber-bom", version.ref = "cucumber" }
+cucumber-core = { module = "io.cucumber:cucumber-core" }
 cucumber-java = { module = "io.cucumber:cucumber-java" }
 cucumber-junit-platform-engine = { module = "io.cucumber:cucumber-junit-platform-engine" }
 jackson-databind = { module = "tools.jackson.core:jackson-databind", version.ref = "jackson" }

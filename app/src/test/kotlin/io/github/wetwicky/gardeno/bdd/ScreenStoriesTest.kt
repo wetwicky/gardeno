@@ -1,0 +1,160 @@
+package io.github.wetwicky.gardeno.bdd
+
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.cucumber.java.en.Given
+import io.cucumber.java.en.Then
+import io.cucumber.java.en.When
+import io.github.wetwicky.gardeno.MainActivity
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+private object ScreenScenario {
+    var compose: ComposeTestRule? = null
+    var completed = false
+}
+
+@RunWith(AndroidJUnit4::class)
+class ScreenStoriesTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun stationReliabilityScenario() = runScenario("US-APP-10-station-reliability.feature")
+
+    @Test
+    fun emptyCalendarScenario() = runScenario("US-APP-09-empty-calendar.feature")
+
+    @Test
+    fun exportHelpScenario() = runScenario("US-APP-06-export-help.feature")
+
+    private fun runScenario(feature: String) {
+        ScreenScenario.compose = compose
+        ScreenScenario.completed = false
+        try {
+            val result = io.cucumber.core.cli.Main.run(
+                arrayOf("--glue", "io.github.wetwicky.gardeno.bdd", "--plugin", "summary", "classpath:features/$feature"),
+                requireNotNull(javaClass.classLoader),
+            )
+            assertEquals(0, result.toInt())
+            assertTrue("The scenario did not complete", ScreenScenario.completed)
+        } finally {
+            ScreenScenario.compose = null
+        }
+    }
+}
+
+class StationReliabilitySteps {
+    private val compose get() = requireNotNull(ScreenScenario.compose)
+
+    private fun node(tag: String) = compose.onNodeWithTag(tag).also {
+        compose.onNodeWithTag("screen:dates-de-gel").performScrollToNode(hasTestTag(tag))
+    }
+
+    @Given("the gardener opens the frost dates screen")
+    fun opensFrostDates() {
+        compose.onNodeWithTag("tab:dates-de-gel").performClick()
+    }
+
+    @When("the gardener chooses the place {string}")
+    fun choosesPlace(name: String) {
+        node("field:place-search").performTextInput(name)
+        node("place:F8").performClick()
+    }
+
+    @Then("the screen shows the station, distance, dates, statistics and period")
+    fun showsStationDetails() {
+        node("frost:suggestion-station").assertTextContains("STATION FICTIVE SANS MOYENNE", substring = true)
+        node("frost:suggestion-distance").assertTextContains("Distance à vol d’oiseau : environ 222,4 km")
+        node("frost:suggestion-last").assertTextContains("20 mai — médiane 1960–2000", substring = true)
+        node("frost:suggestion-first").assertTextContains("20 septembre — médiane 1960–2000", substring = true)
+    }
+
+    @Then("the screen explains that a numerical error margin is unavailable and distance alone does not determine reliability")
+    fun explainsUncertainty() {
+        node("frost:uncertainty-unavailable").assertTextContains(
+            "Marge d’erreur non disponible : la distance seule ne détermine pas la fiabilité des dates.",
+        )
+    }
+
+    @When("the gardener enters 29 April and 14 October instead")
+    fun entersDates() {
+        node("field:last-frost").performTextInput("29/04")
+        node("field:first-frost").performTextInput("14/10")
+        node("action:use-typed-dates").performClick()
+    }
+
+    @Then("the screen uses those typed dates")
+    fun showsTypedDates() {
+        node("frost:used-last").assertTextContains("Dernier gel : 29 avril — date entrée")
+        node("frost:used-first").assertTextContains("Premier gel : 14 octobre — date entrée")
+        ScreenScenario.completed = true
+    }
+}
+
+class EmptyCalendarSteps {
+    private val compose get() = requireNotNull(ScreenScenario.compose)
+
+    private fun node(tag: String) = compose.onNodeWithTag(tag).also {
+        compose.onNodeWithTag("screen:dates-de-gel").performScrollToNode(hasTestTag(tag))
+    }
+
+    @Given("no crop is selected and the gardener has entered frost dates")
+    fun noCropsWithFrostDates() {
+        compose.onNodeWithTag("tab:dates-de-gel").performClick()
+        node("field:last-frost").performTextInput("29/04")
+        node("field:first-frost").performTextInput("14/10")
+        node("action:use-typed-dates").performClick()
+    }
+
+    @When("the gardener opens the in-app calendar")
+    fun opensCalendar() {
+        compose.onNodeWithTag("tab:calendrier").performClick()
+    }
+
+    @Then("the calendar shows its season and asks the gardener to select a crop")
+    fun showsEmptyCalendarHint() {
+        compose.onNodeWithTag("calendar:season").assertIsDisplayed()
+        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag("calendar:no-crop"))
+        compose.onNodeWithTag("calendar:no-crop").assertTextEquals("Choisissez au moins une culture dans le Catalogue.")
+        compose.onNodeWithTag("bar:garlic:plant").assertDoesNotExist()
+        ScreenScenario.completed = true
+    }
+}
+
+class ExportHelpSteps {
+    private val compose get() = requireNotNull(ScreenScenario.compose)
+
+    @Given("the gardener opens the calendar without selecting crops")
+    fun opensEmptyCalendar() {
+        compose.onNodeWithTag("tab:calendrier").performClick()
+    }
+
+    @Then("the screen explains how Google Calendar imports ICS files")
+    fun showsGoogleCalendarHelp() {
+        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag("calendar:export-help"))
+        compose.onNodeWithTag("calendar:export-help").assertTextEquals(
+            "Google Agenda importe les fichiers .ics dans sa version Web, pas dans son application Android.",
+        )
+    }
+
+    @Then("exporting an empty garden is disabled")
+    fun emptyExportIsDisabled() {
+        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag("action:export-calendar"))
+        compose.onNodeWithTag("action:export-calendar").assertIsNotEnabled()
+        ScreenScenario.completed = true
+    }
+}
