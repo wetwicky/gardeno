@@ -39,6 +39,9 @@ class ScreenStoriesTest {
     fun emptyCalendarScenario() = runScenario("US-APP-09-empty-calendar.feature")
 
     @Test
+    fun dateExplanationScenario() = runScenario("US-APP-28-date-explanation.feature")
+
+    @Test
     fun exportHelpScenario() = runScenario("US-APP-06-export-help.feature")
 
     private fun runScenario(feature: String) {
