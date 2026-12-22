@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.4.0](https://github.com/wetwicky/gardeno/compare/v0.3.0...v0.4.0) (2026-12-22)
+
+
+### Features
+
+* **calendar:** export garden dates as ICS ([ce4b490](https://github.com/wetwicky/gardeno/commit/ce4b490278f0a88370190d4d9a129a103a797106))
+* **calendar:** preview the next season ([e23191e](https://github.com/wetwicky/gardeno/commit/e23191e07a8b606d62b582de2dd2854996df3a70))
+* **calendar:** show succession sowing guidance ([d8b3439](https://github.com/wetwicky/gardeno/commit/d8b34393018ae541a1ff280ca213b7fc1c5f3d2c))
+* **frost:** show station distance and uncertainty ([278f9a1](https://github.com/wetwicky/gardeno/commit/278f9a15019651b098acddc92d04ae51e9bc4637))
+
+
+### Bug Fixes
+
+* **ci:** drop author user login from release-please commit query ([38f37e5](https://github.com/wetwicky/gardeno/commit/38f37e52f9bcab0e88b20d25dd0ba8fbba834577))
+* **verification:** harden emulator evidence workflow ([3522ad2](https://github.com/wetwicky/gardeno/commit/3522ad2804d87efcdcc0506a656d427f5b7fddf4))
+
 ## [0.3.0](https://github.com/wetwicky/gardeno/compare/v0.2.0...v0.3.0) (2026-12-15)
 
 
