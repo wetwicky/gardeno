@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.5.0](https://github.com/wetwicky/gardeno/compare/v0.4.0...v0.5.0) (2026-12-22)
+
+
+### Features
+
+* **app:** explain a calendar line in a bottom sheet ([29bfb23](https://github.com/wetwicky/gardeno/commit/29bfb23e4d1828e7103fd0c35ebf87227d0b646c))
+* **core:** explain the rule behind a calendar line ([5d2f388](https://github.com/wetwicky/gardeno/commit/5d2f3887c2f535b4d98c579182e79f40a97182f0))
+
+
+### Bug Fixes
+
+* **app:** make each calendar line one merged, focusable button ([4f6181a](https://github.com/wetwicky/gardeno/commit/4f6181af3a5dc35f98bce662b1b9bc70ef76da3a))
+* **core:** drop the stray closing guillemet from the Fouine citation ([0e5f203](https://github.com/wetwicky/gardeno/commit/0e5f2038a20ee274f3f3f1c8105b6bbd6ca54496))
+
 ## [0.4.0](https://github.com/wetwicky/gardeno/compare/v0.3.0...v0.4.0) (2026-12-22)
 
 
