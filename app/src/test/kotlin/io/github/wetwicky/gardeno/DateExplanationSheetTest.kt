@@ -2,11 +2,13 @@ package io.github.wetwicky.gardeno
 
 import android.Manifest
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
@@ -15,6 +17,10 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
@@ -23,6 +29,7 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -211,6 +218,24 @@ class DateExplanationSheetTest {
                 "Tomates — Semis à l'intérieur, puis repiquage après le gel — Repiquage : le 3 juin",
             )
         compose.onNodeWithText("Tomates").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Role))
+
+        val merged = line("line:tomatoes:transplant").fetchSemanticsNode()
+        assertEquals("Voir pourquoi cette date a été choisie", merged.config[SemanticsActions.OnClick].label)
+        assertEquals("the merged line is one accessibility node", emptyList<Any>(), merged.children)
+
+        line("line:tomatoes:transplant").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithTag("explain:dates").assertTextEquals("Repiquage : le 3 juin")
+    }
+
+    @Test
+    fun aLineTakesKeyboardFocusAndOpensWithTheKeyboard() {
+        storyGarden()
+
+        line("line:tomatoes:transplant").performSemanticsAction(SemanticsActions.RequestFocus)
+        line("line:tomatoes:transplant").assertIsFocused()
+        line("line:tomatoes:transplant").performKeyInput { pressKey(Key.Enter) }
+
+        compose.onNodeWithTag("explain:dates").assertTextEquals("Repiquage : le 3 juin")
     }
 
     @Test
