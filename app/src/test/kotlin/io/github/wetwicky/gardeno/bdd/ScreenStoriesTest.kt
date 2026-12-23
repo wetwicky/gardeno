@@ -317,4 +317,45 @@ class CalendarScreenSteps {
         compose.onNodeWithTag("bar:garlic:plant", useUnmergedTree = true).assertDoesNotExist()
         ScreenScenario.completed = true
     }
+
+    @Then("the calendar shows February 2026 and cannot navigate to the previous month")
+    fun showsFirstCalendarMonth() {
+        compose.onNodeWithTag("calendar:month").assertTextEquals("février 2026")
+        compose.onNodeWithTag("action:previous-month")
+            .assertContentDescriptionEquals("Mois précédent")
+            .assertIsNotEnabled()
+        compose.onNodeWithTag("action:next-month").assertContentDescriptionEquals("Mois suivant")
+    }
+
+    @When("they navigate to the next calendar month")
+    fun navigatesToNextCalendarMonth() {
+        compose.onNodeWithTag("action:next-month").performClick()
+    }
+
+    @Then("the calendar shows March 2026")
+    fun showsNextCalendarMonth() {
+        compose.onNodeWithTag("calendar:month").assertTextEquals("mars 2026")
+    }
+
+    @When("they navigate to the previous calendar month")
+    fun navigatesToPreviousCalendarMonth() {
+        compose.onNodeWithTag("action:previous-month").performClick()
+    }
+
+    @Then("the calendar shows February 2026")
+    fun returnsToFirstCalendarMonth() {
+        compose.onNodeWithTag("calendar:month").assertTextEquals("février 2026")
+    }
+
+    @When("they navigate to the last calendar month")
+    fun navigatesToLastCalendarMonth() {
+        repeat(9) { compose.onNodeWithTag("action:next-month").performClick() }
+    }
+
+    @Then("the calendar shows November 2026 and cannot navigate further")
+    fun showsLastCalendarMonth() {
+        compose.onNodeWithTag("calendar:month").assertTextEquals("novembre 2026")
+        compose.onNodeWithTag("action:next-month").assertIsNotEnabled()
+        ScreenScenario.completed = true
+    }
 }
