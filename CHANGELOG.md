@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/wetwicky/gardeno/compare/v0.5.0...v0.6.0) (2026-12-23)
+
+
+### Features
+
+* **app:** add calendar month navigation ([d8847ee](https://github.com/wetwicky/gardeno/commit/d8847ee4bbc150141c8f7336ee6fed4b5692dfff)), refs [#6](https://github.com/wetwicky/gardeno/issues/6)
+
 ## [0.5.0](https://github.com/wetwicky/gardeno/compare/v0.4.0...v0.5.0) (2026-12-22)
 
 
