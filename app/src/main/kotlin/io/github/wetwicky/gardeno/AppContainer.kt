@@ -4,9 +4,12 @@ import android.app.Application
 import android.content.Context
 import io.github.wetwicky.gardeno.core.Clock
 import io.github.wetwicky.gardeno.core.DataStoreGardenRepository
+import io.github.wetwicky.gardeno.core.FrostGridCatalog
 import io.github.wetwicky.gardeno.core.FrostStationCatalog
 import io.github.wetwicky.gardeno.core.GardenRepository
 import io.github.wetwicky.gardeno.core.GardenService
+import io.github.wetwicky.gardeno.core.GriddedFrostDateSource
+import io.github.wetwicky.gardeno.core.GridFallbackFrostSource
 import io.github.wetwicky.gardeno.core.LocationProvider
 import io.github.wetwicky.gardeno.core.NearestStationFrostSource
 import io.github.wetwicky.gardeno.core.PlaceDirectory
@@ -19,8 +22,8 @@ import java.io.FileNotFoundException
 fun Context.gardenFile(): File = File(filesDir, "datastore/garden.json")
 
 /**
- * Manual dependency injection (ADR 0001). [stations] and [places] are null when their asset is missing; the gardener
- * can still type dates. Without a [repository] the garden is not saved.
+ * Manual dependency injection (ADR 0001). [stations], [grid] and [places] are null when their assets are missing; the
+ * gardener can still type dates. Without a [repository] the garden is not saved.
  */
 class AppContainer(
     stations: FrostStationCatalog?,
@@ -28,12 +31,20 @@ class AppContainer(
     val locationProvider: LocationProvider,
     val clock: Clock = SystemClock(),
     repository: GardenRepository? = null,
+    grid: FrostGridCatalog? = null,
 ) {
     /** The consultation and update dates of the bundled files, for the credits (US-APP-27). */
-    val sourceDates: List<SourceDates> = stations?.sources.orEmpty() + places?.sources.orEmpty()
+    val sourceDates: List<SourceDates> = stations?.sources.orEmpty() + grid?.sources.orEmpty() + places?.sources.orEmpty()
+
+    private val frostSource = when {
+        stations != null && grid != null -> GridFallbackFrostSource(NearestStationFrostSource(stations), GriddedFrostDateSource(grid))
+        stations != null -> NearestStationFrostSource(stations)
+        grid != null -> GriddedFrostDateSource(grid)
+        else -> null
+    }
 
     val gardenService = GardenService(
-        frostSource = stations?.let { NearestStationFrostSource(it) },
+        frostSource = frostSource,
         places = places ?: PlaceDirectory(emptyList()),
         repository = repository,
     )
@@ -44,6 +55,7 @@ class AppContainer(
             places = context.readAsset("places-qc.json")?.let(PlaceDirectory::fromJson),
             locationProvider = AndroidCoarseLocationProvider(context),
             repository = DataStoreGardenRepository(context.gardenFile()),
+            grid = context.readAsset("frost-grid-qc.json")?.let(FrostGridCatalog::fromJson),
         )
 
         private fun Context.readAsset(name: String): String? =

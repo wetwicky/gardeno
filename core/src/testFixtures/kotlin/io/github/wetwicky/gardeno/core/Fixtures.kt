@@ -6,9 +6,11 @@ object Fixtures {
         checkNotNull(Fixtures::class.java.getResource("/fixtures/$name")) { "missing fixture $name" }.readText()
 
     val stationsJson: String get() = read("frost-stations.fixture.json")
+    val gridJson: String get() = read("frost-grid.fixture.json")
     val placesJson: String get() = read("places.fixture.json")
 
     fun stations(): FrostStationCatalog = FrostStationCatalog.fromJson(stationsJson)
+    fun grid(): FrostGridCatalog = FrostGridCatalog.fromJson(gridJson)
     fun places(): PlaceDirectory = PlaceDirectory.fromJson(placesJson)
 
     /** A coordinate near Dorval: its nearest complete station is the Trudeau example. Not anyone's real location. */

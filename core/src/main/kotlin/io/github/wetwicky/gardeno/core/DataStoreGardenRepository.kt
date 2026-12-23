@@ -137,7 +137,11 @@ private data class GardenFile(
 private data class StoredFrostDate(val date: String, val provenance: StoredProvenance? = null) {
     fun toFrostDate(): FrostDate {
         val day = MonthDay.parse(date, MONTH_DAY)
-        return provenance?.let { FrostDate.FromStation(day, it.toProvenance()) } ?: FrostDate.Manual(day)
+        return when (val source = provenance?.toProvenance()) {
+            null -> FrostDate.Manual(day)
+            is FrostProvenance.Station -> FrostDate.FromStation(day, source)
+            is FrostProvenance.Grid -> FrostDate.FromGrid(day, source)
+        }
     }
 
     companion object {
@@ -145,7 +149,7 @@ private data class StoredFrostDate(val date: String, val provenance: StoredProve
 
         fun of(frost: FrostDate) = StoredFrostDate(
             date = frost.date.format(MONTH_DAY),
-            provenance = (frost as? FrostDate.FromStation)?.provenance?.let(StoredProvenance::of),
+            provenance = (frost as? FrostDate.Suggested)?.provenance?.let(StoredProvenance::of),
         )
     }
 }
@@ -153,24 +157,64 @@ private data class StoredFrostDate(val date: String, val provenance: StoredProve
 /** ADR 0004 (c): [lowRepresentativeness] and [reason] stay null, as no station data carries them yet. */
 @Serializable
 private data class StoredProvenance(
-    val stationId: String,
-    val stationName: String,
+    val kind: StoredFrostProvenanceKind = StoredFrostProvenanceKind.STATION,
+    val stationId: String? = null,
+    val stationName: String? = null,
     val statistic: FrostStatistic,
     val period: StoredPeriod,
     val source: String,
     val datasetVersion: String,
     val qualityCode: String?,
+    val gridResolutionKm: Double? = null,
     val lowRepresentativeness: Boolean? = null,
     val reason: String? = null,
 ) {
-    fun toProvenance() = FrostProvenance(stationId, stationName, statistic, period.toPeriod(), source, datasetVersion, qualityCode)
-
-    companion object {
-        fun of(p: FrostProvenance) = StoredProvenance(
-            p.stationId, p.stationName, p.statistic, StoredPeriod.of(p.period), p.source, p.datasetVersion, p.qualityCode,
+    fun toProvenance(): FrostProvenance = when (kind) {
+        StoredFrostProvenanceKind.STATION -> FrostProvenance.Station(
+            stationId = requireNotNull(stationId) { "station provenance has no station id" },
+            stationName = requireNotNull(stationName) { "station provenance has no station name" },
+            statistic = statistic,
+            period = period.toPeriod(),
+            source = source,
+            datasetVersion = datasetVersion,
+            qualityCode = qualityCode,
+        )
+        StoredFrostProvenanceKind.GRID -> FrostProvenance.Grid(
+            statistic = statistic,
+            period = period.toPeriod(),
+            source = source,
+            datasetVersion = datasetVersion,
+            resolutionKm = requireNotNull(gridResolutionKm) { "grid provenance has no resolution" },
         )
     }
+
+    companion object {
+        fun of(provenance: FrostProvenance) = when (provenance) {
+            is FrostProvenance.Station -> StoredProvenance(
+                kind = StoredFrostProvenanceKind.STATION,
+                stationId = provenance.stationId,
+                stationName = provenance.stationName,
+                statistic = provenance.statistic,
+                period = StoredPeriod.of(provenance.period),
+                source = provenance.source,
+                datasetVersion = provenance.datasetVersion,
+                qualityCode = provenance.qualityCode,
+            )
+            is FrostProvenance.Grid -> StoredProvenance(
+                kind = StoredFrostProvenanceKind.GRID,
+                statistic = provenance.statistic,
+                period = StoredPeriod.of(provenance.period),
+                source = provenance.source,
+                datasetVersion = provenance.datasetVersion,
+                qualityCode = null,
+                gridResolutionKm = provenance.resolutionKm,
+            )
+        }
+    }
 }
+
+@Serializable
+private enum class StoredFrostProvenanceKind { STATION, GRID }
 
 @Serializable
 private data class StoredPeriod(val firstYear: Int, val lastYear: Int, val isNormal19912020: Boolean) {

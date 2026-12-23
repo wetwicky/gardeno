@@ -9,9 +9,12 @@ import io.github.wetwicky.gardeno.core.FrostDate
 import io.github.wetwicky.gardeno.core.FrostStatistic
 import io.github.wetwicky.gardeno.core.FrostSuggestion
 import io.github.wetwicky.gardeno.core.Fixtures
+import io.github.wetwicky.gardeno.core.GriddedFrostDateSource
+import io.github.wetwicky.gardeno.core.GridFallbackFrostSource
 import io.github.wetwicky.gardeno.core.GardenService
 import io.github.wetwicky.gardeno.core.LocationProvider
 import io.github.wetwicky.gardeno.core.NearestStationFrostSource
+import io.github.wetwicky.gardeno.core.Period
 import io.github.wetwicky.gardeno.core.ProvenanceLabel
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -31,6 +34,8 @@ class FrostSteps {
     private fun monthDay(text: String): MonthDay =
         MonthDay.parse(text.trim(), DateTimeFormatter.ofPattern("d MMMM", Locale.ENGLISH))
 
+    private fun stationSuggestion() = suggestion.shouldNotBeNull().shouldBeInstanceOf<FrostSuggestion.Station>()
+
     private fun suggestForLocation() = service.suggestFromLocation(nearDorval) { suggestion = it }
 
     private fun suggestForPlace(name: String) {
@@ -42,16 +47,23 @@ class FrostSteps {
         service = GardenService(frostSource = NearestStationFrostSource(Fixtures.stations()), places = Fixtures.places())
     }
 
+    @Given("the frost data includes the AAFC grid and station catalog")
+    fun aafcGridAndStations() {
+        val stations = NearestStationFrostSource(Fixtures.stations())
+        val grid = GriddedFrostDateSource(Fixtures.grid())
+        service = GardenService(frostSource = GridFallbackFrostSource(stations, grid), places = Fixtures.places())
+    }
+
     @Given("the frost service resolves my current location to Montréal Trudeau")
     fun locationResolvesToTrudeau() {
         suggestForLocation()
-        suggestion.shouldNotBeNull().lastFrost.provenance.stationName shouldBe "MONTREAL TRUDEAU (AIRPORT)"
+        stationSuggestion().lastFrost.provenance.stationName shouldBe "MONTREAL TRUDEAU (AIRPORT)"
     }
 
     @Given("the gardener chooses the place {string}, which resolves to Québec Jean Lesage")
     fun placeResolvesToJeanLesage(name: String) {
         suggestForPlace(name)
-        suggestion.shouldNotBeNull().lastFrost.provenance.stationName shouldBe "QUEBEC JEAN LESAGE (AIRPORT)"
+        stationSuggestion().lastFrost.provenance.stationName shouldBe "QUEBEC JEAN LESAGE (AIRPORT)"
     }
 
     @Given("suggested dates are shown for the place {string}")
@@ -78,6 +90,30 @@ class FrostSteps {
         suggestion.shouldNotBeNull()
     }
 
+    @Then("the suggestion is a 10 km AAFC grid mean for 1991 through 2020")
+    fun gridMeanPeriodAndResolution() {
+        val grid = suggestion.shouldNotBeNull().shouldBeInstanceOf<FrostSuggestion.Grid>()
+        grid.lastFrost.provenance.statistic shouldBe FrostStatistic.MEAN
+        grid.lastFrost.provenance.period shouldBe Period.NORMAL_1991_2020
+        grid.lastFrost.provenance.resolutionKm shouldBe 10.0
+    }
+
+    @Then("the nearest station remains available as an alternative beyond 75 km")
+    fun stationAlternative() {
+        val grid = suggestion.shouldNotBeNull().shouldBeInstanceOf<FrostSuggestion.Grid>()
+        (grid.stationDistanceKm.shouldNotBeNull() > 75.0) shouldBe true
+        grid.stationAlternative.shouldNotBeNull()
+    }
+
+    @When("the gardener chooses the station alternative")
+    fun chooseStationAlternative() = service.acceptStationAlternative(suggestion.shouldNotBeNull())
+
+    @Then("both suggested frost dates retain station provenance")
+    fun acceptedDatesAreStationDates() {
+        service.state.lastFrost.shouldNotBeNull().shouldBeInstanceOf<FrostDate.FromStation>()
+        service.state.firstFrost.shouldNotBeNull().shouldBeInstanceOf<FrostDate.FromStation>()
+    }
+
     @Then("the garden uses last frost = {} and first frost = {}")
     fun gardenUses(lastFrost: String, firstFrost: String) {
         service.state.lastFrost.shouldNotBeNull().date shouldBe monthDay(lastFrost)
@@ -92,13 +128,13 @@ class FrostSteps {
 
     @Then("it shows the station {string}")
     fun showsStation(name: String) {
-        suggestion!!.lastFrost.provenance.stationName shouldBe name
-        suggestion!!.firstFrost.provenance.stationName shouldBe name
+        stationSuggestion().lastFrost.provenance.stationName shouldBe name
+        stationSuggestion().firstFrost.provenance.stationName shouldBe name
     }
 
     @Then("the station is between {double} and {double} km away")
     fun stationDistance(min: Double, max: Double) {
-        (suggestion.shouldNotBeNull().distanceKm in min..max) shouldBe true
+        (stationSuggestion().distanceKm in min..max) shouldBe true
     }
 
     @Then("last frost reads {string}")

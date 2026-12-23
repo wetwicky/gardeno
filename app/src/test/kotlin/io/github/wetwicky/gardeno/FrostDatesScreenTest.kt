@@ -65,17 +65,18 @@ class FrostDatesScreenTest {
     }
 
     @Test
-    fun distantPlaceShowsDistanceAndUnavailableMargin() {
+    fun distantPlaceShowsAafcGridAndOffersTheStationAsAnAlternative() {
         node("field:place-search").performTextInput("Lieu Fictif")
         node("place:F8").performClick()
 
-        node("frost:suggestion-station").assertTextContains("STATION FICTIVE SANS MOYENNE", substring = true)
+        node("frost:suggestion-grid").assertTextContains("Estimation AAFC : grille d’environ 10 km", substring = true)
         node("frost:suggestion-distance").assertTextContains("Distance à vol d’oiseau : environ 222,4 km")
-        node("frost:uncertainty-unavailable").assertTextContains(
-            "Marge d’erreur non disponible : la distance seule ne détermine pas la fiabilité des dates.",
-        )
-        node("frost:suggestion-last").assertTextContains("20 mai — médiane 1960–2000", substring = true)
-        node("frost:suggestion-first").assertTextContains("20 septembre — médiane 1960–2000", substring = true)
+        node("frost:uncertainty-unavailable").assertTextContains("AAFC ne publie pas de marge d’erreur", substring = true)
+        node("frost:suggestion-last").assertTextContains("17 mai — moyenne, normale 1991–2020", substring = true)
+        node("frost:suggestion-first").assertTextContains("2 octobre — moyenne, normale 1991–2020", substring = true)
+        node("action:accept-station-alternative").assertIsDisplayed().performClick()
+        node("frost:used-last").assertTextContains("20 mai", substring = true)
+        node("frost:used-first").assertTextContains("20 septembre", substring = true)
     }
 
     @Test

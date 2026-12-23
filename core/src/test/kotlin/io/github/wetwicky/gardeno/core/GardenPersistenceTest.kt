@@ -26,8 +26,11 @@ class GardenPersistenceTest {
     private val file get() = File(dir, "datastore/garden.json")
 
     /** One app launch: open the file, use the garden, close the file as process death would. */
-    private fun <T> launch(block: GardenService.() -> T): T = DataStoreGardenRepository(file).use { repository ->
-        GardenService(frostSource = NearestStationFrostSource(Fixtures.stations()), places = Fixtures.places(), repository = repository).block()
+    private fun <T> launch(
+        frostSource: FrostDateSource = NearestStationFrostSource(Fixtures.stations()),
+        block: GardenService.() -> T,
+    ): T = DataStoreGardenRepository(file).use { repository ->
+        GardenService(frostSource = frostSource, places = Fixtures.places(), repository = repository).block()
     }
 
     private fun GardenService.id(name: String) = catalog().single { it.name == name }.id
@@ -261,12 +264,35 @@ class GardenPersistenceTest {
         listOf("lastFrost", "firstFrost").forEach { name ->
             val provenance = root[name]!!.jsonObject["provenance"]!!.jsonObject
             provenance.keys shouldBe setOf(
-                "stationId", "stationName", "statistic", "period", "source", "datasetVersion", "qualityCode",
-                "lowRepresentativeness", "reason",
+                "kind", "stationId", "stationName", "statistic", "period", "source", "datasetVersion", "qualityCode",
+                "gridResolutionKm", "lowRepresentativeness", "reason",
             )
+            provenance["kind"] shouldBe JsonPrimitive("STATION")
+            provenance["gridResolutionKm"] shouldBe JsonNull
             provenance["lowRepresentativeness"] shouldBe JsonNull
             provenance["reason"] shouldBe JsonNull
         }
+    }
+
+    @Test
+    fun `a grid estimate and its source survive a garden restart`() {
+        val source = GridFallbackFrostSource(
+            NearestStationFrostSource(Fixtures.stations()),
+            GriddedFrostDateSource(Fixtures.grid()),
+        )
+        val place = Fixtures.places().search("Lieu Fictif").first()
+        val accepted = launch(source) {
+            acceptSuggestion(suggestForPlace(place)!!)
+            state.lastFrost
+        }
+
+        launch(source) { state.lastFrost shouldBe accepted }
+
+        val stored = Json.parseToJsonElement(file.readText()).jsonObject["lastFrost"]!!.jsonObject
+        val provenance = stored["provenance"]!!.jsonObject
+        provenance["kind"] shouldBe JsonPrimitive("GRID")
+        provenance["gridResolutionKm"] shouldBe JsonPrimitive(10.0)
+        provenance["stationId"] shouldBe JsonNull
     }
 
     @Test

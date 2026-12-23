@@ -3,8 +3,10 @@ package io.github.wetwicky.gardeno
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.wetwicky.gardeno.core.DataSource
+import io.github.wetwicky.gardeno.core.FrostSuggestion
 import io.github.wetwicky.gardeno.core.FrostStationCatalog
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -25,13 +27,25 @@ class BundledAssetsTest {
     fun victoriavilleResolvesToTheArthabaskaStation() {
         val service = app.container.gardenService
         val place = service.searchPlaces("Victoriaville").first()
-        assertEquals("ARTHABASKA", service.suggestForPlace(place)!!.lastFrost.provenance.stationName)
+        val suggestion = service.suggestForPlace(place) as FrostSuggestion.Station
+        assertEquals("ARTHABASKA", suggestion.lastFrost.provenance.stationName)
     }
 
     @Test
-    fun theCreditsHaveTheDatesOfAllThreeSources() {
+    fun aDistantQuébecPlaceUsesTheAafcGridAndKeepsTheStationAlternative() {
+        val service = app.container.gardenService
+        val place = service.searchPlaces("Havre-Saint-Pierre").first { it.id == "28210" }
+
+        val suggestion = service.suggestForPlace(place) as FrostSuggestion.Grid
+        assertEquals("aafc-1991-2020", suggestion.lastFrost.provenance.datasetVersion)
+        assertEquals(10.0, suggestion.lastFrost.provenance.resolutionKm, 0.0)
+        assertTrue(requireNotNull(suggestion.stationAlternative).distanceKm > 75.0)
+    }
+
+    @Test
+    fun theCreditsHaveTheDatesOfAllFourSources() {
         assertEquals(
-            setOf(DataSource.ECCC_NORMALS, DataSource.CTQ_TOPONYMES, DataSource.MAMH_MUNICIPALITES),
+            setOf(DataSource.ECCC_NORMALS, DataSource.AAFC_FROST_GRID, DataSource.CTQ_TOPONYMES, DataSource.MAMH_MUNICIPALITES),
             app.container.sourceDates.map { it.source }.toSet(),
         )
     }

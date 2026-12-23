@@ -103,6 +103,12 @@ class GardenViewModel(
         refresh()
     }
 
+    fun onAcceptStationAlternative() {
+        _state.value.suggestion?.let(service::acceptStationAlternative)
+        _state.update { it.copy(suggestion = null) }
+        refresh()
+    }
+
     fun onTypedDates(lastFrost: MonthDay, firstFrost: MonthDay) {
         service.setManualFrost(lastFrost, firstFrost)
         refresh()

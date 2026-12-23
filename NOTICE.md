@@ -1,7 +1,8 @@
 # Notice: data sources and licences
 
 The data files keep their own licences. The licence of the gardeno source code (see [LICENSE](LICENSE)) does not apply to them.
-The bundled files are `app/src/main/assets/frost-stations.json` and `app/src/main/assets/places-qc.json`.
+The bundled files are `app/src/main/assets/frost-stations.json`, `app/src/main/assets/frost-grid-qc.json` and
+`app/src/main/assets/places-qc.json`.
 Their provenance (sources, dates, SHA-256 of each download) is in the `provenance` block of each file.
 
 - **Frost statistics:** Environment and Climate Change Canada, Canadian Climate Normals 1991–2020, https://climate.weather.gc.ca/climate_normals/index_e.html (accessed 2026-12-13).
@@ -9,6 +10,11 @@ Their provenance (sources, dates, SHA-256 of each download) is in the `provenanc
   Contains information licensed under the Open Government Licence – Canada (https://open.canada.ca/en/open-government-licence-canada).
   Modified: extracted and converted by gardeno.
   The median and 10 % frost dates cover each station's period of record, not only 1991–2020.
+- **AAFC frost grid:** Agriculture and Agri-Food Canada, average last spring frost and first fall frost, 1991–2020 normals,
+  https://open.canada.ca/data/en/dataset/d316cd06-04ae-4275-917d-788ae75c1b2b and
+  https://open.canada.ca/data/en/dataset/4075eb76-af48-40fa-aedb-977fc863078d (accessed 2026-12-23).
+  Contains information licensed under the Open Government Licence – Canada (https://open.canada.ca/en/open-government-licence-canada).
+  Modified: clipped to Québec place coverage and converted by gardeno.
 - **Place names:** COMMISSION DE TOPONYMIE. Toponymes officiels, [Jeu de données], dans Données Québec, 2016, mis à jour le 2026-10-01.
   [https://www.donneesquebec.ca/recherche/dataset/toponymes-officiels], (consulté le 2026-12-13).
   Licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Modified: filtered and converted.

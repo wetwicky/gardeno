@@ -19,7 +19,7 @@ def verify(manifest: Path, root: Path) -> list[str]:
         path = root / name
         if not path.is_file():
             problems.append(f"{name}: file not found")
-        elif hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+        elif hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest() != expected:
             problems.append(f"{name}: checksum mismatch")
     return problems
 

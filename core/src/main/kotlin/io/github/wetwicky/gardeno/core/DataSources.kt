@@ -10,6 +10,9 @@ enum class DataSource(val publishesUpdateDate: Boolean) {
     @SerialName("eccc-normals")
     ECCC_NORMALS(false),
 
+    @SerialName("aafc-frost-grid")
+    AAFC_FROST_GRID(false),
+
     @SerialName("ctq-toponymes")
     CTQ_TOPONYMES(true),
 

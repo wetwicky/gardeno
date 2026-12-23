@@ -148,7 +148,9 @@ class DateExplanationTest {
         ExplanationText.frostOrigin(explain("tomatoes:transplant").rule) shouldBe "Dernier gel : 29 avril — date entrée"
         ExplanationText.frostOrigin(explain("garlic:plant").rule) shouldBe "Premier gel : 14 octobre — date entrée"
 
-        val station = FrostProvenance("S1", "MONTREAL TRUDEAU (AIRPORT)", FrostStatistic.MEDIAN, Period(1947, 2012, false), "eccc", "v1", null)
+        val station = FrostProvenance.Station(
+            "S1", "MONTREAL TRUDEAU (AIRPORT)", FrostStatistic.MEDIAN, Period(1947, 2012, false), "eccc", "v1", null,
+        )
         val fromStation = explain("tomatoes:indoor-start", last = FrostDate.FromStation(MonthDay.of(4, 29), station))
         ExplanationText.frostOrigin(fromStation.rule) shouldBe
             "Dernier gel : 29 avril — médiane 1947–2012, station MONTREAL TRUDEAU (AIRPORT)"

@@ -17,6 +17,18 @@
       "1991_2020_Canadian_Climate_Normals_QC_station_inventory.csv"
     ]
   },
+  "aafc-frost-grid": {
+    "name": "Agriculture et Agroalimentaire Canada, dates moyennes du dernier gel printanier et du premier gel automnal, normales 1991-2020",
+    "url": "https://open.canada.ca/data/en/dataset/d316cd06-04ae-4275-917d-788ae75c1b2b; https://open.canada.ca/data/en/dataset/4075eb76-af48-40fa-aedb-977fc863078d",
+    "licence": "Licence du gouvernement ouvert – Canada",
+    "licenceUrl": "https://open.canada.ca/en/open-government-licence-canada",
+    "consulted": "2026-12-23",
+    "updated": null,
+    "inputs": [
+      "lt_lsf0_gs_1991_2020.tif",
+      "lt_fff0_gs_1991_2020.tif"
+    ]
+  },
   "ctq-toponymes": {
     "name": "Commission de toponymie, Toponymes officiels (Données Québec)",
     "url": "https://www.donneesquebec.ca/recherche/dataset/toponymes-officiels",
