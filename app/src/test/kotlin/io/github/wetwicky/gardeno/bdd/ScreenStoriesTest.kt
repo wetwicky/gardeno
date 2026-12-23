@@ -5,6 +5,9 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -16,6 +19,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.cucumber.java.en.Given
 import io.cucumber.java.en.Then
 import io.cucumber.java.en.When
+import io.github.wetwicky.gardeno.DayWidth
 import io.github.wetwicky.gardeno.MainActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -38,6 +42,9 @@ class ScreenStoriesTest {
 
     @Test
     fun emptyCalendarScenario() = runScenario("US-APP-09-empty-calendar.feature")
+
+    @Test
+    fun selectedCalendarScenario() = runScenario("US-APP-09-selected-calendar.feature")
 
     @Test
     fun dateExplanationScenario() = runScenario("US-APP-28-date-explanation.feature")
@@ -219,6 +226,95 @@ class DateExplanationSteps {
         compose.onNodeWithTag("explain:dates").assertDoesNotExist()
         compose.onNodeWithTag("screen:calendrier").assertIsDisplayed()
         line("line:tomatoes:transplant").assertIsDisplayed()
+        ScreenScenario.completed = true
+    }
+}
+
+class CalendarScreenSteps {
+    private val compose get() = requireNotNull(ScreenScenario.compose)
+
+    private fun selectCrop(id: String) {
+        compose.onNodeWithTag("screen:catalogue").performScrollToNode(hasTestTag("crop:$id"))
+        compose.onNodeWithTag("crop:$id").performClick()
+    }
+
+    private fun enterFrostDates(last: String, first: String) {
+        compose.onNodeWithTag("tab:dates-de-gel").performClick()
+        listOf("field:last-frost" to last, "field:first-frost" to first).forEach { (tag, date) ->
+            compose.onNodeWithTag("screen:dates-de-gel").performScrollToNode(hasTestTag(tag))
+            compose.onNodeWithTag(tag).performTextClearance()
+            compose.onNodeWithTag(tag).performTextInput(date)
+        }
+        compose.onNodeWithTag("screen:dates-de-gel").performScrollToNode(hasTestTag("action:use-typed-dates"))
+        compose.onNodeWithTag("action:use-typed-dates").performClick()
+    }
+
+    private fun bar(tag: String, description: String) {
+        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag(tag.replace("bar:", "line:")))
+        compose.onNodeWithTag(tag, useUnmergedTree = true).assertContentDescriptionEquals(description)
+    }
+
+    @Given("the gardener selects Tomates and Ail, and enters last frost = 29 April and first frost = 14 October")
+    fun selectsStoryCrops() {
+        compose.onNodeWithTag("tab:catalogue").performClick()
+        selectCrop("tomatoes")
+        selectCrop("garlic")
+        enterFrostDates("29/04", "14/10")
+    }
+
+    @When("they open the in-app calendar")
+    fun opensCalendar() {
+        compose.onNodeWithTag("tab:calendrier").performClick()
+    }
+
+    @Then("Tomates and Ail appear with the story dates, without Pois")
+    fun showsStoryCropBars() {
+        bar(
+            "bar:tomatoes:indoor-start",
+            "Tomates — Semis à l'intérieur, puis repiquage après le gel — Semis à l'intérieur : le 22 avril",
+        )
+        bar(
+            "bar:tomatoes:transplant",
+            "Tomates — Semis à l'intérieur, puis repiquage après le gel — Repiquage : le 3 juin",
+        )
+        bar("bar:garlic:plant", "Ail — Plantation d'automne des caïeux — Plantation : du 14 octobre au 4 novembre")
+        compose.onNodeWithTag("row:peas").assertDoesNotExist()
+    }
+
+    @When("they select Pois and return to the calendar")
+    fun selectsPeas() {
+        compose.onNodeWithTag("tab:catalogue").performClick()
+        selectCrop("peas")
+        compose.onNodeWithTag("tab:calendrier").performClick()
+    }
+
+    @Then("Pois appears as one bar from 1 April to 29 April")
+    fun showsPeaWindowAsOneBar() {
+        bar("bar:peas:sow", "Pois — Semis direct — Semis : du 1er avril au 29 avril")
+        compose.onAllNodes(hasTestTag("bar:peas:sow"), useUnmergedTree = true).assertCountEquals(1)
+        compose.onNodeWithTag("bar:peas:sow", useUnmergedTree = true).assertWidthIsEqualTo(DayWidth * 29)
+    }
+
+    @When("they change last frost to 11 May, first frost to 5 October and remove Ail")
+    fun changesDatesAndSelection() {
+        enterFrostDates("11/05", "05/10")
+        compose.onNodeWithTag("tab:catalogue").performClick()
+        selectCrop("garlic")
+        compose.onNodeWithTag("tab:calendrier").performClick()
+    }
+
+    @Then("the calendar updates the tomato dates and removes Ail without a refresh")
+    fun showsRecalculatedCalendar() {
+        bar(
+            "bar:tomatoes:indoor-start",
+            "Tomates — Semis à l'intérieur, puis repiquage après le gel — Semis à l'intérieur : le 4 mai",
+        )
+        bar(
+            "bar:tomatoes:transplant",
+            "Tomates — Semis à l'intérieur, puis repiquage après le gel — Repiquage : le 15 juin",
+        )
+        bar("bar:peas:sow", "Pois — Semis direct — Semis : du 13 avril au 11 mai")
+        compose.onNodeWithTag("bar:garlic:plant", useUnmergedTree = true).assertDoesNotExist()
         ScreenScenario.completed = true
     }
 }
