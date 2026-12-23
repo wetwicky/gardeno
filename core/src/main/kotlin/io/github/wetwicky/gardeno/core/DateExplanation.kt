@@ -111,6 +111,7 @@ object ExplanationText {
         val origin = when (val date = frost.anchorOrigin) {
             is FrostDate.Manual -> "date entrée"
             is FrostDate.FromStation -> "${ProvenanceLabel.of(date.provenance)}, station ${date.provenance.stationName}"
+            is FrostDate.FromGrid -> "${ProvenanceLabel.of(date.provenance)}, grille AAFC ${date.provenance.resolutionKm.toInt()} km"
         }
         return "$name : ${FrenchDate.format(frost.anchorOrigin.date)} — $origin"
     }

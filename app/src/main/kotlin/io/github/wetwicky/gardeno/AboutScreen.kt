@@ -35,6 +35,7 @@ fun AboutScreen(sources: List<SourceDates>, modifier: Modifier = Modifier) {
             val updated = dates.updated?.let(FrenchDate::format)
             val (tag, text) = when (dates.source) {
                 DataSource.ECCC_NORMALS -> "eccc-normals" to stringResource(R.string.about_eccc, consulted)
+                DataSource.AAFC_FROST_GRID -> "aafc-frost-grid" to stringResource(R.string.about_aafc, consulted)
                 DataSource.CTQ_TOPONYMES -> "ctq-toponymes" to stringResource(R.string.about_ctq, updated!!, consulted)
                 DataSource.MAMH_MUNICIPALITES -> "mamh-municipalites" to stringResource(R.string.about_mamh, updated!!, consulted)
             }

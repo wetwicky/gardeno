@@ -12,7 +12,7 @@ class StoryGateTest {
     @TempDir
     lateinit var project: File
 
-    private val targetStories = listOf("US-APP-01", "US-APP-02", "US-APP-03", "US-APP-04", "US-APP-05", "US-APP-06", "US-APP-08", "US-APP-09", "US-APP-10")
+    private val targetStories = listOf("US-APP-01", "US-APP-02", "US-APP-03", "US-APP-04", "US-APP-05", "US-APP-06", "US-APP-08", "US-APP-09", "US-APP-10", "US-APP-13")
 
     private fun feature(name: String, text: String) {
         File(project, "src/test/resources/features").apply { mkdirs() }.resolve("$name.feature").writeText(text)

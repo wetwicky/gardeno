@@ -182,6 +182,7 @@ private fun FrostDatesRoute(state: GardenUiState, viewModel: GardenViewModel) {
         onPlaceQuery = viewModel::onPlaceQuery,
         onPlaceChosen = viewModel::onPlaceChosen,
         onAcceptSuggestion = viewModel::onAcceptSuggestion,
+        onAcceptStationAlternative = viewModel::onAcceptStationAlternative,
         onTypedDates = viewModel::onTypedDates,
     )
 }

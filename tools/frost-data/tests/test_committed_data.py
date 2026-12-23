@@ -43,6 +43,18 @@ def test_a_place_holds_only_its_identifier_names_region_and_coordinates():
 def test_each_file_carries_the_provenance_of_its_sources(sources, lock):
     assert _asset("frost-stations.json")["provenance"] == provenance_block(["eccc-normals"], sources, lock)
     assert _asset("places-qc.json")["provenance"] == provenance_block(["ctq-toponymes", "mamh-municipalites"], sources, lock)
+    assert _asset("frost-grid-qc.json")["provenance"] == provenance_block(["aafc-frost-grid"], sources, lock)
+
+
+def test_the_aafc_grid_is_clipped_and_contains_paired_1991_2020_values():
+    grid = _asset("frost-grid-qc.json")
+    assert grid["source"] == "AAFC, moyenne du dernier gel printanier et du premier gel automnal, normales 1991–2020"
+    assert grid["datasetVersion"] == "aafc-1991-2020"
+    assert grid["period"] == {"firstYear": 1991, "lastYear": 2020, "isNormal19912020": True}
+    assert grid["rows"] * grid["columns"] == len(grid["lastFrostDayOfYear"])
+    assert grid["rows"] * grid["columns"] == len(grid["firstFrostDayOfYear"])
+    assert any(day is not None for day in grid["lastFrostDayOfYear"])
+    assert any(day is not None for day in grid["firstFrostDayOfYear"])
 
 
 def test_every_locked_download_is_credited_by_a_source(sources, lock):
@@ -54,6 +66,7 @@ def test_the_checksum_manifest_covers_both_assets():
     manifest = TOOL / "checksums.sha256"
     assert verify(manifest, ROOT) == []
     assert sorted(line.split()[1].lstrip("*") for line in manifest.read_text().splitlines() if line.strip()) == [
+        "app/src/main/assets/frost-grid-qc.json",
         "app/src/main/assets/frost-stations.json",
         "app/src/main/assets/places-qc.json",
     ]
@@ -61,6 +74,7 @@ def test_the_checksum_manifest_covers_both_assets():
 
 NOTICE_BULLETS = {
     "Frost statistics": "eccc-normals",
+    "AAFC frost grid": "aafc-frost-grid",
     "Place names": "ctq-toponymes",
     "Municipalities": "mamh-municipalites",
 }

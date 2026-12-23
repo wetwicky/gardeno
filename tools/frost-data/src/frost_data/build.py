@@ -22,6 +22,7 @@ import zipfile
 from pathlib import Path
 
 from frost_data.eccc import build_stations, check_expected, parse_analytics, read_frost_figures, read_inventory
+from frost_data.grid import build_aafc_grid_asset
 from frost_data.places import build_places, read_regions
 from frost_data.provenance import load_sources, provenance_block
 
@@ -37,6 +38,11 @@ MAMH = "https://donneesouvertes.affmunqc.net/repertoire/MUN.csv"
 
 ECCC_SOURCE = "ECCC, Normales climatiques canadiennes 1991–2020 (fichier en bloc et pages des stations)"
 PLACES_SOURCE = "Commission de toponymie, Toponymes officiels; MAMH, Répertoire des municipalités (Données Québec, CC BY 4.0)"
+AAFC_SOURCE = "AAFC, moyenne du dernier gel printanier et du premier gel automnal, normales 1991–2020"
+AAFC_RASTERS = {
+    "lt_lsf0_gs_1991_2020.tif": "https://agriculture.canada.ca/atlas/data_donnees/climateNormals/data_donnees/tif/annual/lt_lsf0/lt_lsf0_gs_1991_2020.tif",
+    "lt_fff0_gs_1991_2020.tif": "https://agriculture.canada.ca/atlas/data_donnees/climateNormals/data_donnees/tif/annual/lt_fff0/lt_fff0_gs_1991_2020.tif",
+}
 
 # The US-APP-03 story examples (backlog, Fouine §4) and the station count of ADR 0002 rev. (c): checked on every run.
 EXPECTED = {
@@ -85,6 +91,13 @@ def _eccc_downloads(cache: Path, offline: bool) -> dict[str, bytes]:
     return members
 
 
+def _aafc_downloads(cache: Path, offline: bool) -> dict[str, bytes]:
+    return {
+        name: _fetch(url, cache / name, offline)
+        for name, url in AAFC_RASTERS.items()
+    }
+
+
 def _analytics(names: list[str], inventory: dict, cache: Path, offline: bool) -> dict[str, dict]:
     analytics = {}
     for name in names:
@@ -108,6 +121,7 @@ def main(argv: list[str]) -> int:
     downloads = _eccc_downloads(args.cache, args.offline)
     downloads["toponymes_officiels.csv"] = _fetch(CTQ, args.cache / "toponymes_officiels.csv", args.offline)
     downloads["MUN.csv"] = _fetch(MAMH, args.cache / "MUN.csv", args.offline)
+    downloads |= _aafc_downloads(args.cache, args.offline)
 
     lock = {name: hashlib.sha256(data).hexdigest() for name, data in sorted(downloads.items())}
     if args.update_lock:
@@ -119,7 +133,7 @@ def main(argv: list[str]) -> int:
             print("\n".join(problems + ["upstream changed: review it, then rerun with --update-lock"]), file=sys.stderr)
             return 1
 
-    text = {name: data.decode("utf-8-sig") for name, data in downloads.items()}
+    text = {name: data.decode("utf-8-sig") for name, data in downloads.items() if name.endswith(".csv")}
     figures = {name.split("_")[-2]: read_frost_figures(t) for name, t in text.items() if name.endswith("_Data.csv")}
     inventory = {}
     for name, t in text.items():
@@ -141,12 +155,30 @@ def main(argv: list[str]) -> int:
 
     sources = load_sources(SOURCES)
     args.out.mkdir(parents=True, exist_ok=True)
+    grid_data = build_aafc_grid_asset(
+        downloads["lt_lsf0_gs_1991_2020.tif"],
+        downloads["lt_fff0_gs_1991_2020.tif"],
+        ((place["lat"], place["lon"]) for place in places),
+    )
+    grid = {
+        "source": AAFC_SOURCE,
+        "datasetVersion": "aafc-1991-2020",
+        "period": {"firstYear": 1991, "lastYear": 2020, "isNormal19912020": True},
+        "provenance": provenance_block(["aafc-frost-grid"], sources, lock),
+        **grid_data,
+    }
     (args.out / "frost-stations.json").write_text(
         json.dumps(
             {"source": ECCC_SOURCE, "datasetVersion": version, "provenance": provenance_block(["eccc-normals"], sources, lock), "stations": stations},
             ensure_ascii=False, indent=1,
         ) + "\n",
         encoding="utf-8",
+        newline="\n",
+    )
+    (args.out / "frost-grid-qc.json").write_text(
+        json.dumps(grid, ensure_ascii=False, indent=1) + "\n",
+        encoding="utf-8",
+        newline="\n",
     )
     (args.out / "places-qc.json").write_text(
         json.dumps(
@@ -154,8 +186,12 @@ def main(argv: list[str]) -> int:
             ensure_ascii=False, separators=(",", ":"),
         ) + "\n",
         encoding="utf-8",
+        newline="\n",
     )
-    print(f"{len(stations)} stations ({version}), {len(places)} places ({unmatched} without a region) -> {args.out}")
+    print(
+        f"{len(stations)} stations ({version}), {grid['rows']}×{grid['columns']} AAFC grid cells, "
+        f"{len(places)} places ({unmatched} without a region) -> {args.out}"
+    )
     for name, dates in EXPECTED["stations"].items():
         print(f"  {name}: LF {dates['lastFrost']}, FF {dates['firstFrost']} (checked)")
     return 0

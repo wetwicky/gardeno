@@ -1,0 +1,21 @@
+{
+  "source": "Agriculture and Agri-Food Canada, 30-Year Climate Normals",
+  "datasetVersion": "aafc-1991-2020-fixture",
+  "period": { "firstYear": 1991, "lastYear": 2020, "isNormal19912020": true },
+  "originLat": 50.09,
+  "originLon": -70.09,
+  "cellHeightDegrees": 0.0833333,
+  "cellWidthDegrees": 0.0833333,
+  "firstRow": 1,
+  "firstColumn": 1,
+  "rows": 2,
+  "columns": 2,
+  "resolutionKm": 10.0,
+  "lastFrostDayOfYear": [137.2, 120.0, null, 119.6],
+  "firstFrostDayOfYear": [274.7, 275.0, null, 283.0],
+  "provenance": {
+    "sources": [
+      { "id": "aafc-frost-grid", "consulted": "2026-12-23" }
+    ]
+  }
+}

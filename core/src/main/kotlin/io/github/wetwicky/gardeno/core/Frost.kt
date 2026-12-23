@@ -13,26 +13,66 @@ data class Period(val firstYear: Int, val lastYear: Int, val isNormal19912020: B
 }
 
 /** Where a suggested frost date comes from, carried per date (US-APP-03 honesty criterion). */
-data class FrostProvenance(
-    val stationId: String,
-    val stationName: String,
-    val statistic: FrostStatistic,
-    val period: Period,
-    val source: String,
-    val datasetVersion: String,
-    val qualityCode: String?,
-)
+sealed interface FrostProvenance {
+    val statistic: FrostStatistic
+    val period: Period
+    val source: String
+    val datasetVersion: String
+
+    data class Station(
+        val stationId: String,
+        val stationName: String,
+        override val statistic: FrostStatistic,
+        override val period: Period,
+        override val source: String,
+        override val datasetVersion: String,
+        val qualityCode: String?,
+    ) : FrostProvenance
+
+    data class Grid(
+        override val statistic: FrostStatistic,
+        override val period: Period,
+        override val source: String,
+        override val datasetVersion: String,
+        val resolutionKm: Double,
+    ) : FrostProvenance {
+        init {
+            require(resolutionKm.isFinite() && resolutionKm > 0.0) { "grid resolution must be positive and finite" }
+        }
+    }
+}
 
 /** A last or first frost date. Typed dates are [Manual] and have no statistic, period or station. No hardiness zone. */
 sealed interface FrostDate {
     val date: MonthDay
 
-    data class FromStation(override val date: MonthDay, val provenance: FrostProvenance) : FrostDate
+    sealed interface Suggested : FrostDate {
+        val provenance: FrostProvenance
+    }
+
+    data class FromStation(override val date: MonthDay, override val provenance: FrostProvenance.Station) : Suggested
+    data class FromGrid(override val date: MonthDay, override val provenance: FrostProvenance.Grid) : Suggested
     data class Manual(override val date: MonthDay) : FrostDate
 }
 
 /** What the gardener is offered for a location or a place, before accepting it. */
-data class FrostSuggestion(val lastFrost: FrostDate.FromStation, val firstFrost: FrostDate.FromStation, val distanceKm: Double)
+sealed interface FrostSuggestion {
+    val lastFrost: FrostDate.Suggested
+    val firstFrost: FrostDate.Suggested
+
+    data class Station(
+        override val lastFrost: FrostDate.FromStation,
+        override val firstFrost: FrostDate.FromStation,
+        val distanceKm: Double,
+    ) : FrostSuggestion
+
+    data class Grid(
+        override val lastFrost: FrostDate.FromGrid,
+        override val firstFrost: FrostDate.FromGrid,
+        val stationDistanceKm: Double?,
+        val stationAlternative: Station? = null,
+    ) : FrostSuggestion
+}
 
 /** ADR 0009: the nearest station now; another source (for example the AAFC grid) could replace it later. */
 interface FrostDateSource {
@@ -45,19 +85,21 @@ interface FrostDateSource {
  * FF = the 1991–2020 mean, else the period-of-record median. The coordinate is not kept.
  */
 class NearestStationFrostSource(private val catalog: FrostStationCatalog) : FrostDateSource {
-    override fun suggestAt(lat: Double, lon: Double): FrostSuggestion? {
+    override fun suggestAt(lat: Double, lon: Double): FrostSuggestion.Station? {
         val nearest = catalog.nearest(lat, lon) ?: return null
         val station = nearest.station
-        return FrostSuggestion(
+        return FrostSuggestion.Station(
             lastFrost = dateOf(station, station.lastFrost.median ?: station.lastFrost.mean!!),
             firstFrost = dateOf(station, station.firstFrost.mean ?: station.firstFrost.median!!),
             distanceKm = nearest.distanceKm,
         )
     }
 
+    override fun suggestForPlace(place: Place): FrostSuggestion.Station? = suggestAt(place.lat, place.lon)
+
     private fun dateOf(station: Station, figure: FrostFigure) = FrostDate.FromStation(
         figure.date,
-        FrostProvenance(
+        FrostProvenance.Station(
             stationId = station.id,
             stationName = station.name,
             statistic = figure.statistic,

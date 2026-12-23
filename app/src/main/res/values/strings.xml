@@ -21,8 +21,11 @@
     <string name="frost_place_search">Chercher un lieu</string>
     <string name="frost_no_data">Cette version de l\'application ne contient pas les données de gel d\'ECCC. Entrez vos dates ci-dessous.</string>
     <string name="frost_suggestion_station">Station météo : %1$s</string>
+    <string name="frost_suggestion_grid">Estimation AAFC : grille d’environ %1$d km, normales 1991–2020</string>
     <string name="frost_suggestion_distance">Distance à vol d’oiseau : environ %1$s km</string>
     <string name="frost_uncertainty_unavailable">Marge d’erreur non disponible : la distance seule ne détermine pas la fiabilité des dates.</string>
+    <string name="frost_grid_uncertainty_unavailable">AAFC ne publie pas de marge d’erreur pour ces estimations.</string>
+    <string name="frost_station_alternative">Utiliser les dates de %1$s (environ %2$s km)</string>
     <string name="frost_accept">Utiliser ces dates</string>
 
     <string name="frost_typed_title">Entrer mes dates</string>
@@ -34,6 +37,7 @@
     <string name="about_open">À propos</string>
     <string name="about_title">Sources des données</string>
     <string name="about_eccc">Environnement et Changement climatique Canada, Normales climatiques canadiennes 1991-2020, https://climate.weather.gc.ca/climate_normals/index_f.html (consulté le %1$s). Créé à partir de données d\'Environnement et Changement climatique Canada. Contient de l\'information visée par la Licence du gouvernement ouvert – Canada (https://ouvert.canada.ca/fr/licence-du-gouvernement-ouvert-canada). Données modifiées par gardeno (extraction, conversion). Les dates médianes et à 10 %% couvrent toute la période d\'observation de chaque station, pas seulement 1991-2020.</string>
+    <string name="about_aafc">Agriculture et Agroalimentaire Canada, dates moyennes du dernier gel printanier et du premier gel automnal, grille d’environ 10 × 10 km, normales 1991–2020. https://open.canada.ca/data/en/dataset/d316cd06-04ae-4275-917d-788ae75c1b2b ; https://open.canada.ca/data/en/dataset/4075eb76-af48-40fa-aedb-977fc863078d (consulté le %1$s). Contient de l’information visée par la Licence du gouvernement ouvert – Canada (https://open.canada.ca/en/open-government-licence-canada). Données modifiées par gardeno (extraction de la région du Québec, conversion).</string>
     <string name="about_ctq">COMMISSION DE TOPONYMIE. Toponymes officiels, [Jeu de données], dans Données Québec, 2016, mis à jour le %1$s. [https://www.donneesquebec.ca/recherche/dataset/toponymes-officiels], (consulté le %2$s). Contenu soumis à la licence CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).</string>
     <string name="about_mamh">MINISTÈRE DES AFFAIRES MUNICIPALES ET DE L\'HABITATION. Répertoire des municipalités du Québec, [Jeu de données], dans Données Québec, 2016, mis à jour le %1$s. [https://www.donneesquebec.ca/recherche/dataset/repertoire-des-municipalites-du-quebec], (consulté le %2$s). Contenu soumis à la licence CC BY 4.0.</string>
     <string name="about_disclaimer">Données filtrées, jointes et converties par gardeno; elles ne sont pas officielles. Données fournies « telles quelles », sans garantie. Les organismes cités n\'approuvent ni ne parrainent gardeno.</string>

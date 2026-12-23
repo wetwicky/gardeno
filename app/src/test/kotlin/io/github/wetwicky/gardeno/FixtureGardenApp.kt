@@ -11,7 +11,13 @@ val nearDorval = LocationProvider { onResult -> onResult(Coordinates(Fixtures.NE
 /** Robolectric's application (robolectric.properties): the story-example fixture, a fake location, garden.json saved as in the app. */
 open class FixtureGardenApp : GardenApp() {
     override val container: AppContainer by lazy {
-        AppContainer(Fixtures.stations(), Fixtures.places(), nearDorval, repository = DataStoreGardenRepository(gardenFile()))
+        AppContainer(
+            Fixtures.stations(),
+            Fixtures.places(),
+            nearDorval,
+            repository = DataStoreGardenRepository(gardenFile()),
+            grid = Fixtures.grid(),
+        )
     }
 }
 

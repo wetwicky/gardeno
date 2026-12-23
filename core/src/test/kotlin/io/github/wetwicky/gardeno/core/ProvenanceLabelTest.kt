@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test
 /** US-APP-03 honesty criterion: statistic and period per date; a median is never called a 1991–2020 normal. */
 class ProvenanceLabelTest {
     private fun provenance(statistic: FrostStatistic, period: Period) =
-        FrostProvenance("S", "STATION", statistic, period, "source", "v1", qualityCode = null)
+        FrostProvenance.Station("S", "STATION", statistic, period, "source", "v1", qualityCode = null)
 
     @Test
     fun `a median reads médiane and its period of record`() {

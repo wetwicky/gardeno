@@ -1,6 +1,7 @@
 package io.github.wetwicky.gardeno
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -49,6 +50,14 @@ class AboutScreenTest {
     }
 
     @Test
+    fun theAafcGridIsCreditedWithItsDatasetsAndLicence() {
+        credit("credit:aafc-frost-grid").assertTextContains("Agriculture et Agroalimentaire Canada", substring = true)
+        credit("credit:aafc-frost-grid").assertTextContains("normales 1991–2020", substring = true)
+        credit("credit:aafc-frost-grid").assertTextContains("consulté le 23 décembre 2026", substring = true)
+        credit("credit:aafc-frost-grid").assertTextContains("Licence du gouvernement ouvert", substring = true)
+    }
+
+    @Test
     fun theCommissionDeToponymieIsCreditedWithItsUpdateAndConsultationDates() {
         credit("credit:ctq-toponymes").assertTextEquals(
             "COMMISSION DE TOPONYMIE. Toponymes officiels, [Jeu de données], dans Données Québec, 2016, mis à jour le 1er octobre 2025. " +
@@ -89,6 +98,14 @@ class AboutScreenTest {
                 "https://ouvert.canada.ca/fr/licence-du-gouvernement-ouvert-canada",
             ),
             linksIn("credit:eccc-normals"),
+        )
+        assertEquals(
+            listOf(
+                "https://open.canada.ca/data/en/dataset/d316cd06-04ae-4275-917d-788ae75c1b2b",
+                "https://open.canada.ca/data/en/dataset/4075eb76-af48-40fa-aedb-977fc863078d",
+                "https://open.canada.ca/en/open-government-licence-canada",
+            ),
+            linksIn("credit:aafc-frost-grid"),
         )
         assertEquals(
             listOf(

@@ -71,7 +71,7 @@ class GardenService(
 
     val hasFrostData: Boolean get() = frostSource != null
 
-    /** US-APP-03: dates from the station nearest to a one-shot coarse location. The coordinate is not stored. */
+    /** US-APP-03: station or grid dates from a one-shot coarse location. The coordinate is not stored. */
     fun suggestAt(lat: Double, lon: Double): FrostSuggestion? = frostSource?.suggestAt(lat, lon)
 
     /** Asks [location] once; the coordinate goes no further than [suggestAt]. */
@@ -84,6 +84,13 @@ class GardenService(
 
     fun acceptSuggestion(suggestion: FrostSuggestion) {
         state = state.copy(lastFrost = suggestion.lastFrost, firstFrost = suggestion.firstFrost)
+    }
+
+    fun acceptStationAlternative(suggestion: FrostSuggestion) {
+        val station = requireNotNull((suggestion as? FrostSuggestion.Grid)?.stationAlternative) {
+            "suggestion has no station alternative"
+        }
+        acceptSuggestion(station)
     }
 
     /** Typed dates always win over a suggestion (US-APP-03). */
