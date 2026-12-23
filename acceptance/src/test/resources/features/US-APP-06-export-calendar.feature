@@ -8,6 +8,11 @@ Feature: Export the selected garden as a calendar
     And the calendar file has no Pois or yearly recurrence
     And exporting the 2027 season uses the same event identifiers
 
+  Scenario: Import the exported dates with an independent calendar reader
+    Given the export garden has Tomates and Ail with last frost 29 April and first frost 14 October
+    When the gardener exports the 2026 season
+    Then an iCalendar reader imports the tomato dates and garlic planting window
+
   Scenario: Do not create a calendar when no crop is selected
     Given the export garden has no selected crops
     When the gardener exports the 2026 season

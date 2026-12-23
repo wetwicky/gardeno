@@ -24,6 +24,7 @@ dependencies {
     testImplementation(libs.cucumber.java)
     testImplementation(libs.cucumber.junit.platform.engine)
     testImplementation(libs.jackson.databind)
+    testImplementation(libs.ical4j)
     testImplementation(libs.kotest.assertions)
     testImplementation(libs.junit.jupiter)
     testImplementation(gradleTestKit())

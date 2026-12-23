@@ -9,6 +9,14 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
+import net.fortuna.ical4j.data.CalendarBuilder
+import net.fortuna.ical4j.model.Component
+import net.fortuna.ical4j.model.Property
+import net.fortuna.ical4j.model.component.VEvent
+import net.fortuna.ical4j.model.property.RRule
+import net.fortuna.ical4j.model.property.Summary
+import java.io.StringReader
+import java.time.LocalDate
 import java.time.MonthDay
 
 class ExportSteps {
@@ -56,5 +64,28 @@ class ExportSteps {
     @Then("no calendar file is produced")
     fun noFile() {
         exported.shouldBeNull()
+    }
+
+    @Then("an iCalendar reader imports the tomato dates and garlic planting window")
+    fun importsWithCalendarReader() {
+        val calendar = CalendarBuilder().build(StringReader(requireNotNull(exported)))
+        val events = calendar.getComponents<VEvent>(Component.VEVENT)
+
+        events.size shouldBe 3
+        events.none { it.getProperty<RRule<*>>(Property.RRULE).isPresent } shouldBe true
+        events.none { it.getProperty<Summary>(Property.SUMMARY).orElseThrow().value.startsWith("Pois") } shouldBe true
+
+        val tomatoWindows = events
+            .filter { it.getProperty<Summary>(Property.SUMMARY).orElseThrow().value.startsWith("Tomates") }
+            .map { event ->
+                requireNotNull(event.getDateTimeStart<LocalDate>()).date.toString() to
+                    requireNotNull(event.getDateTimeEnd<LocalDate>()).date.toString()
+            }
+            .toSet()
+        tomatoWindows shouldBe setOf("2026-04-22" to "2026-04-23", "2026-06-03" to "2026-06-04")
+
+        val garlic = events.single { it.getProperty<Summary>(Property.SUMMARY).orElseThrow().value.startsWith("Ail") }
+        requireNotNull(garlic.getDateTimeStart<LocalDate>()).date.toString() shouldBe "2026-10-14"
+        requireNotNull(garlic.getDateTimeEnd<LocalDate>()).date.toString() shouldBe "2026-11-05"
     }
 }
