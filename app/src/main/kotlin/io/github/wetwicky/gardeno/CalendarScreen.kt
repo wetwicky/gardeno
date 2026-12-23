@@ -5,6 +5,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -27,9 +29,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -45,9 +50,12 @@ import io.github.wetwicky.gardeno.core.DateExplanations
 import io.github.wetwicky.gardeno.core.ExplanationText
 import io.github.wetwicky.gardeno.core.FrostDate
 import io.github.wetwicky.gardeno.core.SeasonCalendar
+import java.time.YearMonth
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import kotlinx.coroutines.launch
+import kotlin.math.floor
 
 /** One day of the season axis; about 300 days fit in three phone widths (ADR 0008). */
 internal val DayWidth = 6.dp
@@ -113,6 +121,7 @@ fun CalendarScreen(
             is SeasonCalendar.NoCrop -> item { Hint(stringResource(R.string.calendar_no_crop), "calendar:no-crop") }
             is SeasonCalendar.NoFrostDates -> item { Hint(stringResource(R.string.calendar_no_frost_dates), "calendar:no-frost-dates") }
             is SeasonCalendar.Timeline -> {
+                item { CalendarMonthNavigator(calendar, axis) }
                 item { MonthAxis(calendar, axis) }
                 items(calendar.rows, key = { it.crop.id.value }) { CropRow(it, calendar.days, axis) { bar -> openBarId = bar.id } }
             }
@@ -138,6 +147,58 @@ fun CalendarScreen(
         ModalBottomSheet(onDismissRequest = { openBarId = null }) {
             ExplanationSheet(explanation) { openBarId = null }
         }
+    }
+}
+
+@Composable
+private fun CalendarMonthNavigator(timeline: SeasonCalendar.Timeline, axis: ScrollState) {
+    val density = LocalDensity.current
+    val dayWidthPx = with(density) { DayWidth.toPx() }
+    val firstMonth = YearMonth.from(timeline.firstDay)
+    val lastMonth = YearMonth.from(timeline.lastDay)
+    var month by remember(timeline.firstDay, timeline.lastDay) { mutableStateOf(firstMonth) }
+    LaunchedEffect(axis.value, axis.maxValue, timeline.firstDay, timeline.lastDay) {
+        if (axis.maxValue > 0 && axis.value == axis.maxValue) {
+            month = lastMonth
+        } else {
+            val dayIndex = floor(axis.value / dayWidthPx).toInt().coerceIn(0, timeline.days - 1)
+            month = YearMonth.from(timeline.firstDay.plusDays(dayIndex.toLong()))
+        }
+    }
+    val scope = rememberCoroutineScope()
+    val previousMonthLabel = stringResource(R.string.calendar_previous_month)
+    val nextMonthLabel = stringResource(R.string.calendar_next_month)
+
+    Row(
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).testTag("calendar:month-navigation"),
+    ) {
+        TextButton(
+            onClick = {
+                val destination = month.minusMonths(1)
+                month = destination
+                val days = ChronoUnit.DAYS.between(timeline.firstDay, destination.atDay(1)).toInt()
+                scope.launch { axis.animateScrollTo(with(density) { (DayWidth * days).roundToPx() }.coerceAtMost(axis.maxValue)) }
+            },
+            enabled = month > firstMonth,
+            modifier = Modifier.testTag("action:previous-month").semantics { contentDescription = previousMonthLabel },
+        ) { Text("‹") }
+        Text(
+            "${month.month.getDisplayName(TextStyle.FULL, Locale.CANADA_FRENCH)} ${month.year}",
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.testTag("calendar:month"),
+        )
+        TextButton(
+            onClick = {
+                val destination = month.plusMonths(1)
+                month = destination
+                val days = ChronoUnit.DAYS.between(timeline.firstDay, destination.atDay(1)).toInt()
+                scope.launch { axis.animateScrollTo(with(density) { (DayWidth * days).roundToPx() }.coerceAtMost(axis.maxValue)) }
+            },
+            enabled = month < lastMonth,
+            modifier = Modifier.testTag("action:next-month").semantics { contentDescription = nextMonthLabel },
+        ) { Text("›") }
     }
 }
 
