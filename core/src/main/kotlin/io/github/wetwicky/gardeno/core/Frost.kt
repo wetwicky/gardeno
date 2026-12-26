@@ -12,7 +12,7 @@ data class Period(val firstYear: Int, val lastYear: Int, val isNormal19912020: B
     }
 }
 
-/** Where a suggested frost date comes from, carried per date (US-APP-03 honesty criterion). */
+/** Origin and statistical metadata of a suggested frost date, carried per date. */
 sealed interface FrostProvenance {
     val statistic: FrostStatistic
     val period: Period

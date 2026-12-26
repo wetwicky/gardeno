@@ -17,9 +17,9 @@ import java.time.MonthDay
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** US-APP-05: the real DataStore adapter on a temp garden.json; a restart is a new repository and service on it. */
+/** Uses the real DataStore adapter on a temp garden.json; a restart creates a new repository and service on it. */
 class PersistenceSteps {
-    private val dir: File = Files.createTempDirectory("gardeno-us-app-05").toFile()
+    private val dir: File = Files.createTempDirectory("gardeno-persistence").toFile()
     private var repository = DataStoreGardenRepository(File(dir, "datastore/garden.json"))
     private var service = open()
 

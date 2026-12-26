@@ -61,9 +61,9 @@ import kotlin.math.floor
 internal val DayWidth = 6.dp
 
 /**
- * US-APP-09: the season timeline (ADR 0008). Each selected crop, in catalog order, has one line per window: its French
+ * Season timeline (ADR 0008). Each selected crop has one line per window: its localized
  * words, then one bar from its first to its last day on the shared, horizontally scrolled day axis.
- * US-APP-28: tapping a line opens a bottom sheet that says why its dates were chosen.
+ * Tapping a line opens a bottom sheet explaining how its dates were calculated.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

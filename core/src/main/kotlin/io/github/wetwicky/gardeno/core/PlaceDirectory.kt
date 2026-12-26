@@ -20,7 +20,7 @@ data class Place(
         get() = "$name — ${type.lowercase()}, $municipality" + (region?.let { " ($it)" } ?: "")
 }
 
-/** Offline search over the bundled places (ADR 0003). Nothing leaves the device. [sources] credits the CTQ and the MAMH (US-APP-27). */
+/** Offline search over the bundled places (ADR 0003). Nothing leaves the device. [sources] credits CTQ and MAMH. */
 class PlaceDirectory(private val places: List<Place>, val sources: List<SourceDates> = emptyList()) {
     private val index = places.map { it to tokens(it.name) }
 
@@ -48,7 +48,7 @@ class PlaceDirectory(private val places: List<Place>, val sources: List<SourceDa
             return PlaceDirectory(file.places, file.provenance.toSourceDates())
         }
 
-        /** [Fouine-GAZ §4]: the municipal types, ranked before localities. */
+        /** Municipal place types, ranked before localities. */
         val MUNICIPAL_TYPES = setOf(
             "Ville", "Municipalité", "Municipalité de canton", "Municipalité de cantons unis", "Municipalité de paroisse",
             "Municipalité de village", "Municipalité de village cri", "Municipalité de village naskapi",

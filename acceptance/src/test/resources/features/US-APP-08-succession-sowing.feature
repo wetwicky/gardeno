@@ -1,5 +1,5 @@
 @US-APP-08
-Feature: US-APP-08 Show succession sowing guidance
+Feature: Show succession sowing guidance
   Scenario: Cool-season crops show their first window and their succession pattern
     Given the gardener has selected Radis, Épinards, Laitue and Tomates
     And last frost = 29 April and first frost = 14 October

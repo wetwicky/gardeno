@@ -1,5 +1,5 @@
 @US-APP-03
-Feature: US-APP-03 Set last frost and first frost from location, a place, or a date I enter
+Feature: Set last frost and first frost from location, a place, or a date I enter
   Station figures come from a test fixture that holds only the story examples (ADR 0002, option 1).
   The real ECCC dataset is generated locally and is never committed.
 
@@ -12,7 +12,7 @@ Feature: US-APP-03 Set last frost and first frost from location, a place, or a d
     Then the garden uses last frost = 29 April and first frost = 14 October
 
   # L'Ancienne-Lorette, not Québec: the city of Québec's nearest station is not Jean Lesage, L'Ancienne-Lorette's is
-  # (1.3 km). The nearest station stays the rule, with no preferred-station table (Archie, point 13).
+  # (1.3 km). The nearest complete station is always selected, with no preferred-station table.
   Scenario: Confirming a place
     Given the gardener chooses the place "L'Ancienne-Lorette", which resolves to Québec Jean Lesage
     When they confirm that place
@@ -29,7 +29,7 @@ Feature: US-APP-03 Set last frost and first frost from location, a place, or a d
       | the place "L'Ancienne-Lorette" | 29 April | 14 October |
       | my current location            | 2 May    | 1 October  |
 
-  # Crop calculations arrive with US-APP-04; its scenarios read the frost dates set here.
+  # Crop date calculations read the frost dates set here.
 
   Scenario: The suggestion shows the station, the statistic and the period of each date
     Given the frost service resolves my current location to Montréal Trudeau

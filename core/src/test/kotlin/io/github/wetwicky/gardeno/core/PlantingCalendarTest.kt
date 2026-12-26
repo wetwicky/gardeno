@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test
 import java.time.LocalDate
 import java.time.MonthDay
 
-/** US-APP-04: sowing and planting dates from the garden's frost dates (official MVP examples, ADR 0007 arithmetic). */
+/** Sowing and planting dates calculated from frost dates (ADR 0007 arithmetic). */
 class PlantingCalendarTest {
     private val storyCrops = listOf("Pois", "Radis", "Haricots verts", "Fraises", "Tomates", "Ail")
 

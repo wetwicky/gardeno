@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# US-APP-32: PR titles must not be Conventional Commit headers (ADR 0012). Runs pr-title-guard.sh on sample titles.
+# PR titles must not be Conventional Commit headers (ADR 0012). Runs pr-title-guard.sh on sample titles.
 set -uo pipefail
 GUARD="$(dirname "$0")/pr-title-guard.sh"
 failures=0

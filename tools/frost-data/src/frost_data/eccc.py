@@ -44,7 +44,7 @@ def read_inventory(inventory_csv: str) -> dict[str, dict]:
     """Composite station name -> climate ids of its threads, and the coordinates of its last inventory row.
 
     The inventory has no dates, so its last row is taken as the latest record (ADR 0002, "latest-record
-    coordinates"; Fouine's analysis used t[-1]). Threads of one station can sit several km apart.
+    coordinates", taking the last row t[-1]). Threads of one station can sit several km apart.
     """
     inventory: dict[str, dict] = {}
     for row in csv.DictReader(io.StringIO(inventory_csv.lstrip("\ufeff"))):

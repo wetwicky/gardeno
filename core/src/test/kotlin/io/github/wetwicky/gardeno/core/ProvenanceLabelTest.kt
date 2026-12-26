@@ -4,7 +4,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 
-/** US-APP-03 honesty criterion: statistic and period per date; a median is never called a 1991–2020 normal. */
+/** Provenance labeling: statistic and period per date; a median is never called a 1991–2020 normal. */
 class ProvenanceLabelTest {
     private fun provenance(statistic: FrostStatistic, period: Period) =
         FrostProvenance.Station("S", "STATION", statistic, period, "source", "v1", qualityCode = null)

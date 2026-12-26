@@ -44,7 +44,7 @@ AAFC_RASTERS = {
     "lt_fff0_gs_1991_2020.tif": "https://agriculture.canada.ca/atlas/data_donnees/climateNormals/data_donnees/tif/annual/lt_fff0/lt_fff0_gs_1991_2020.tif",
 }
 
-# The US-APP-03 story examples (backlog, Fouine §4) and the station count of ADR 0002 rev. (c): checked on every run.
+# Reference frost-date examples and the expected station count (ADR 0002): checked on every run.
 EXPECTED = {
     "count": 71,
     "stations": {

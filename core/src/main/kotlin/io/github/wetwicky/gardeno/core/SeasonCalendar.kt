@@ -4,7 +4,7 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 
-/** What the Calendrier shows for one season (US-APP-09, ADR 0008). */
+/** What the calendar shows for one season (ADR 0008). */
 sealed interface SeasonCalendar {
     val season: Int
 

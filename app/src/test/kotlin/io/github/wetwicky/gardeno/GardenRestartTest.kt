@@ -34,7 +34,7 @@ class PreviousSessionGardenApp : FixtureGardenApp() {
     }
 }
 
-/** US-APP-05: a cold start restores the garden that the last launch saved (ADR 0004, ADR 0010 start destination). */
+/** A cold start restores the garden saved during the previous launch (ADR 0004, ADR 0010). */
 @RunWith(AndroidJUnit4::class)
 @Config(application = PreviousSessionGardenApp::class)
 class GardenRestartTest {
@@ -61,7 +61,7 @@ class GardenRestartTest {
     }
 }
 
-/** US-APP-05: what the gardener does on the screens reaches garden.json, so the next launch finds it. */
+/** Changes made on the screens are persisted to garden.json for the next launch. */
 @RunWith(AndroidJUnit4::class)
 class GardenSavedFromTheScreensTest {
     @get:Rule

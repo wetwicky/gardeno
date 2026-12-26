@@ -132,7 +132,7 @@ private data class GardenFile(
     }
 }
 
-/** A typed date has no [provenance]; a station date has its full provenance (US-APP-03 honesty after a restart). */
+/** A typed date has no [provenance]; a station or grid date preserves its full provenance across restarts. */
 @Serializable
 private data class StoredFrostDate(val date: String, val provenance: StoredProvenance? = null) {
     fun toFrostDate(): FrostDate {

@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- ADR 0003: one-shot coarse location, requested only when the gardener taps « Utiliser ma position ». -->
+    <!-- ADR 0003: one-shot coarse location, requested only when the gardener taps Use my location. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <application
@@ -22,7 +22,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Only tools use this receiver; the baseline profile is installed at startup (review A-F3, architecture §10). -->
+        <!-- Only tools use this receiver; the baseline profile is installed at startup. -->
         <receiver
             android:name="androidx.profileinstaller.ProfileInstallReceiver"
             tools:ignore="MissingClass"

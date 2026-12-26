@@ -11,7 +11,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-/** US-APP-27: the app bundles the committed data (no fixture): 71 stations, the place list, and the dates of their credits. */
+/** Verifies the app bundles the committed datasets: 71 stations, the place list, and their credit dates. */
 @RunWith(AndroidJUnit4::class)
 @Config(application = GardenApp::class)
 class BundledAssetsTest {

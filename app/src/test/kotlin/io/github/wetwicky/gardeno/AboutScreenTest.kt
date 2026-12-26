@@ -18,7 +18,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * US-APP-27: « À propos » credits the sources of the bundled data, with the dates of the files the app carries.
+ * About screen credits the bundled data sources with the consultation and update dates of the shipped files.
  * The Robolectric fixture says: consulted 15 January 2026; CTQ updated 1 October 2025; MAMH updated 10 January 2026.
  */
 @RunWith(AndroidJUnit4::class)
@@ -35,7 +35,7 @@ class AboutScreenTest {
         compose.onNodeWithTag("screen:a-propos").performScrollToNode(hasTestTag(tag))
     }
 
-    // The expected texts are Fouine's accepted attribution (licences report, section 5.1), verbatim, with the fixture dates.
+    // Expected attribution notices with the fixture consultation and update dates.
     @Test
     fun theEcccFrostNormalsAreCreditedUnderTheOpenGovernmentLicence() {
         credit("credit:eccc-normals").assertTextEquals(

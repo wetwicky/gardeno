@@ -29,7 +29,7 @@ import java.time.MonthDay
 import java.util.Locale
 
 /**
- * US-APP-03: the frost dates in use, a station or grid suggestion from my location or a place (source, statistic and
+ * Displays the active frost dates, station or grid suggestions from location or place search (source, statistic and
  * period per date), and typed dates, which always win. No hardiness zone anywhere.
  */
 @Composable

@@ -13,7 +13,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** US-APP-04 and 09 (PO, 2026-12-10): a selected crop whose windows are not in the app stays visible and says so. */
+/** A selected crop without date rules stays visible in the calendar and explains why. */
 @RunWith(AndroidJUnit4::class)
 class CropWithoutDatesTest {
     @get:Rule

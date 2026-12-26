@@ -21,7 +21,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** US-APP-09, ADR 0008 (review B-1 on #35): bars and month labels sit on their days, and the axis and the rows scroll together. */
+/** ADR 0008: bars and month labels sit on their days, and the axis and rows scroll together. */
 @RunWith(AndroidJUnit4::class)
 class CalendarGeometryTest {
     @get:Rule

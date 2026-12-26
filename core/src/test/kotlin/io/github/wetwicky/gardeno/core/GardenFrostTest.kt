@@ -7,7 +7,7 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
 import java.time.MonthDay
 
-/** US-APP-03 through GardenService: accept a suggestion, or type dates, which always win. */
+/** Frost date workflows through GardenService: accept a suggestion, or type dates, which always win. */
 class GardenFrostTest {
     private val service = GardenService(frostSource = NearestStationFrostSource(Fixtures.stations()), places = Fixtures.places())
 

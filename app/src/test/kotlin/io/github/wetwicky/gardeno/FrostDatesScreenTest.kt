@@ -17,7 +17,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 
-/** US-APP-03 on the Dates de gel screen, with the story-example fixture and a fake location near Dorval. */
+/** Frost dates screen tests using the reference fixture and a fake location near Dorval. */
 @RunWith(AndroidJUnit4::class)
 class FrostDatesScreenTest {
     @get:Rule

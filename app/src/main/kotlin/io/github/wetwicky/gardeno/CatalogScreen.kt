@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import io.github.wetwicky.gardeno.core.Crop
 import io.github.wetwicky.gardeno.core.CropId
 
-/** US-APP-01: every crop of the catalog, with its planting method(s). US-APP-02: a checkbox selects it for the garden. */
+/** Lists every crop in the catalog with its planting methods and a selection checkbox. */
 @Composable
 fun CatalogScreen(
     crops: List<Crop>,

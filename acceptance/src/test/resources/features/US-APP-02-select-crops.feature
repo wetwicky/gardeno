@@ -1,5 +1,5 @@
 @US-APP-02
-Feature: US-APP-02 Select the crops I want to plant
+Feature: Select the crops I want to plant
   The garden is the set of crops the gardener selected in the catalog.
 
   Background:

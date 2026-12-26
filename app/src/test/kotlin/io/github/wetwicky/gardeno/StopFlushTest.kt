@@ -32,7 +32,7 @@ class StopFlushGardenApp : FixtureGardenApp() {
     }
 }
 
-/** Review A-2 on #36: the app writes the garden at once when it stops, so a kill of the stopped process loses nothing. */
+/** The app flushes garden state immediately when stopped so a subsequent process kill loses nothing. */
 @RunWith(AndroidJUnit4::class)
 @Config(application = StopFlushGardenApp::class)
 class StopFlushTest {

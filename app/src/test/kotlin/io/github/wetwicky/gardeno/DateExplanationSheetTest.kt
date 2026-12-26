@@ -36,7 +36,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 
-/** US-APP-28: tapping a calendar line opens a bottom sheet that says why the date was chosen (Archie design §4, PO F1–F4). */
+/** Tapping a calendar line opens a bottom sheet explaining why the date was chosen. */
 @RunWith(AndroidJUnit4::class)
 class DateExplanationSheetTest {
     @get:Rule

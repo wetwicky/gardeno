@@ -5,7 +5,7 @@ import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.time.MonthDay
 
-/** US-APP-28: why one calendar line has its dates (Archie design §3, PO answers F1–F3). LF 29 April, FF 14 October, 2026. */
+/** Date explanation rules and formatting. LF 29 April, FF 14 October, 2026. */
 class DateExplanationTest {
     private val lastFrost = FrostDate.Manual(MonthDay.of(4, 29))
     private val firstFrost = FrostDate.Manual(MonthDay.of(10, 14))

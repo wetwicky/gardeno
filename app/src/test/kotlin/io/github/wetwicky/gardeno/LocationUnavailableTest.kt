@@ -16,7 +16,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** US-APP-03, ADR 0003: location refused or unavailable, the screen says so and place search and typed dates stay usable. */
+/** ADR 0003: when location is refused or unavailable, place search and typed dates remain usable. */
 @RunWith(AndroidJUnit4::class)
 class LocationUnavailableTest {
     @get:Rule

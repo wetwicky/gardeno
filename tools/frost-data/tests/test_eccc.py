@@ -43,7 +43,7 @@ def test_inventory_groups_threads_under_their_composite_station():
 
 
 def test_inventory_takes_the_coordinates_of_the_last_thread_even_when_threads_are_km_apart():
-    # ADR 0002, latest-record coordinates: the inventory has no dates, its last row is the latest (Fouine, t[-1]).
+    # ADR 0002, latest-record coordinates: the inventory has no dates, so its last row (t[-1]) is treated as the latest.
     station = read_inventory(_text("fake_inventory_far_threads.csv"))["STATION FICTIVE ETIREE"]
     assert station == {"ids": ["9990101", "999E102", "999E103"], "lat": 46.05, "lon": -71.95}
 

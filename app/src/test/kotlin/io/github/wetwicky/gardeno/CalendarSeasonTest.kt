@@ -34,7 +34,7 @@ class NewYearsEveGardenApp : FixtureGardenApp() {
     }
 }
 
-/** US-APP-09, ADR 0007: opening the Calendrier shows the season of today, which rolls over on 1 January. */
+/** ADR 0007: opening the calendar shows the current season, which rolls over on 1 January. */
 @RunWith(AndroidJUnit4::class)
 @Config(application = NewYearsEveGardenApp::class)
 class CalendarSeasonTest {

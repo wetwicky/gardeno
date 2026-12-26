@@ -18,10 +18,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * US-APP-02 (PO, 2026-12-09, point 3): the accessible name of a selection checkbox identifies the crop,
+ * The accessible name of a selection checkbox identifies the crop,
  * so a screen reader does not announce an unnamed checkbox. The whole row is the checkbox: one merged
  * semantics node, Role.Checkbox, whose text starts with the crop name, and no second toggleable node
- * inside it (review of #30, B-1: a wired inner Checkbox would be an unnamed checkbox).
+ * inside it (a wired inner Checkbox would be an unnamed checkbox).
  */
 @RunWith(AndroidJUnit4::class)
 class AccessibleNameTest {

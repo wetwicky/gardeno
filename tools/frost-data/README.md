@@ -4,8 +4,8 @@ Build-time Python tooling for the reference data bundled in the app (ADR 0001, 0
 
 ## The generated files are committed (ADR 0002, revision 2026-12-13)
 
-The ECCC normals and AAFC frost grid are under the Open Government Licence – Canada (US-APP-11, US-APP-13), and the place
-list is CC BY 4.0 (US-APP-27), so the three generated files are committed and shipped:
+The ECCC normals and AAFC frost grid are under the Open Government Licence – Canada, and the place
+list is CC BY 4.0, so the three generated files are committed and shipped:
 
 - `app/src/main/assets/frost-stations.json`, `app/src/main/assets/frost-grid-qc.json` and
   `app/src/main/assets/places-qc.json`; the app build and release read them there;
@@ -39,9 +39,9 @@ It downloads:
 
 It writes `app/src/main/assets/frost-stations.json` (71 stations: the 61 Québec stations with a last and a first frost,
 plus the 10 border stations in `border_stations.csv`; Kemptville is left out because it falls beyond 50 km with
-its latest coordinates [Fouine-MARGIN §1]), `app/src/main/assets/frost-grid-qc.json`, and
+its latest coordinates), `app/src/main/assets/frost-grid-qc.json`, and
 `app/src/main/assets/places-qc.json` (6,207 places).
-Each run checks the US-APP-03 story examples on the generated file (Trudeau LF 04-29 / FF 10-14, Jean Lesage
+Each run checks the reference frost-date examples on the generated file (Trudeau LF 04-29 / FF 10-14, Jean Lesage
 LF 05-11 / FF 10-05) and the station count, and fails otherwise; `pytest` runs the same check on the committed file.
 
 If ECCC, the CTQ or the MAMH publishes a new file, the run stops on the lock. Review the change, then run

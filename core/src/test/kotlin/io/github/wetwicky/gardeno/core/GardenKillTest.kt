@@ -13,7 +13,7 @@ fun main(args: Array<String>) {
     Runtime.getRuntime().halt(0)
 }
 
-/** US-APP-30 AC1, review A-2 on #36: a change followed at once by a hard kill is still there at the next launch. */
+/** A garden change followed immediately by a hard process kill is still present on the next launch. */
 class GardenKillTest {
     @TempDir
     lateinit var dir: File

@@ -20,7 +20,7 @@ import io.github.wetwicky.gardeno.core.FrenchDate
 import io.github.wetwicky.gardeno.core.SourceDates
 
 /**
- * US-APP-27, ADR 0002 (rev. 2026-12-13): the credits of the bundled data, from Fouine's accepted text. The dates are
+ * ADR 0002: attribution credits for the bundled datasets. The dates are
  * those of the files the app carries ([sources]), so a regenerated file changes its credit without a code change.
  */
 @Composable

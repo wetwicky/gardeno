@@ -4,7 +4,7 @@ import java.time.LocalDate
 import java.time.MonthDay
 import kotlin.math.abs
 
-/** US-APP-28: why one calendar line has its dates. Built from the tapped bar's event and the rule that produced it. */
+/** Why one calendar line has its dates, built from the tapped bar's event and the rule that produced it. */
 data class DateExplanation(
     val barId: String,
     val cropName: String,
@@ -82,11 +82,11 @@ object DateExplanations {
 internal fun Crop.transplantRule(): WindowRule? =
     windows.firstOrNull { it.step == Step.TRANSPLANT && it.anchor != Anchor.TRANSPLANT }
 
-/** French words of an explanation (Archie design §3.4, §3.6, §4.4; PO answers F1–F3). */
+/** Text rendering for a date explanation. */
 object ExplanationText {
     private const val FOUINE_REPORT = "Rapport de recherche de Fouine, 22 novembre 2026, section 3"
 
-    /** F3: one static note under the Fouine row citation. */
+    /** Static disclaimer note shown under the source row citation. */
     const val SOURCE_NOTE = "Repères généraux pour le Québec (confiance moyenne) : ajustez selon votre microclimat."
 
     fun rule(rule: AppliedRule): List<String> = when (rule) {

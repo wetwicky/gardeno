@@ -25,7 +25,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import java.io.File
 
-/** US-APP-09 (and US-APP-04's dates) on the Calendrier: a season timeline with one tagged bar per window (ADR 0008). */
+/** Calendar screen: a season timeline with one tagged bar per planting window (ADR 0008). */
 @RunWith(AndroidJUnit4::class)
 class CalendarScreenTest {
     @get:Rule

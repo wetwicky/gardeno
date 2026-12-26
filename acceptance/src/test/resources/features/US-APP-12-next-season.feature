@@ -1,5 +1,5 @@
 @US-APP-12
-Feature: US-APP-12 Browse to the next season
+Feature: Browse to the next season
   Scenario: Preview next season without changing the saved garden
     Given today is 15 March 2026 in America/Toronto
     And the gardener has selected Tomates and Ail

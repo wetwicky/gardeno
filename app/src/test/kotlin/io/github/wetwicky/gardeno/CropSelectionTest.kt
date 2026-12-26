@@ -13,7 +13,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** US-APP-02 at the screen: the selection is shown on the catalog rows (ADR 0010). */
+/** Crop selection state shown on the catalog rows (ADR 0010). */
 @RunWith(AndroidJUnit4::class)
 class CropSelectionTest {
     @get:Rule

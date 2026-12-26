@@ -23,7 +23,7 @@ import org.junit.runner.RunWith
 import org.junit.runners.MethodSorters
 
 /**
- * US-APP-05 on a device (ADR 0006, Archie's spec of 2026-12-10, point 6). The Test Orchestrator runs each test in a new
+ * Persistence across process death on a device (ADR 0006). The Test Orchestrator runs each test in a new
  * app process, so the second test starts after the process of the first one has died. Run the whole class, in order.
  */
 @RunWith(AndroidJUnit4::class)

@@ -1,6 +1,6 @@
 package io.github.wetwicky.gardeno.core
 
-/** Planting methods from the Method column of Fouine §3, with the French label shown in the app. */
+/** Planting methods supported by the crop catalog. */
 enum class PlantingMethod(val label: String) {
     INDOOR_START_TRANSPLANT("Semis à l'intérieur, puis repiquage"),
     INDOOR_START_TRANSPLANT_AFTER_FROST("Semis à l'intérieur, puis repiquage après le gel"),
@@ -14,8 +14,7 @@ enum class PlantingMethod(val label: String) {
 }
 
 /**
- * Frozen persisted key (ADR 0004): the lower-case, hyphenated English name of the Fouine §3 row, ASCII, without any
- * parenthesised part. Never derived from the French display name.
+ * Frozen persisted key (ADR 0004): lower-case, hyphenated ASCII identifier, never derived from a localized display name.
  */
 @JvmInline
 value class CropId(val value: String)
@@ -38,8 +37,7 @@ enum class Anchor { LAST_FROST, FIRST_FROST, TRANSPLANT }
 data class WindowRule(val method: PlantingMethod, val step: Step, val anchor: Anchor, val fromDays: Int, val toDays: Int)
 
 /**
- * One row of Fouine §3. [fouineRow] is the row's crop name in the report, kept as the citation. [windows] holds the
- * date rules (US-APP-04: the official MVP examples and the PO table of 2026-12-10); a crop without them says so.
+ * One crop in the catalog. [fouineRow] holds the source research row citation. [windows] holds the planting date rules.
  */
 data class Crop(
     val id: CropId,
@@ -50,11 +48,11 @@ data class Crop(
     val tip: String? = null,
     val successionAdvice: String? = null,
 ) {
-    /** The planting methods as the catalog shows them: one line, joined by « ou » (backlog US-APP-01). */
+    /** The planting methods joined into a single line. */
     val methodsLabel: String get() = methods.joinToString(" ou ") { it.label }
 }
 
-/** The MVP catalog: the 30 rows of Fouine §3, in French alphabetical order. French names come from the old FR calendar. */
+/** The 30-crop catalog with planting methods and window rules. */
 object CropCatalog {
     private val INDOOR = PlantingMethod.INDOOR_START_TRANSPLANT
     private val INDOOR_AFTER_FROST = PlantingMethod.INDOOR_START_TRANSPLANT_AFTER_FROST
@@ -73,7 +71,7 @@ object CropCatalog {
         WindowRule(method, Step.TRANSPLANT, Anchor.LAST_FROST, weeks(fromWeeks), weeks(toWeeks)),
     )
 
-    /** Cucurbits (PO table): indoor start in pots at LF + 1 wk, then transplant or direct sowing on the same day, LF + 5 wk. */
+    /** Cucurbits: indoor start in pots at LF + 1 wk, then transplant or direct sowing on the same day, LF + 5 wk. */
     private val cucurbit = listOf(
         WindowRule(INDOOR_AFTER_FROST, Step.INDOOR_START, Anchor.LAST_FROST, weeks(1), weeks(1)),
         WindowRule(INDOOR_AFTER_FROST, Step.TRANSPLANT, Anchor.LAST_FROST, weeks(5), weeks(5)),

@@ -18,7 +18,7 @@ import java.io.File
 import java.time.MonthDay
 import java.util.UUID
 
-/** US-APP-05 and ADR 0004: a restart is a new GardenService on the same garden.json. */
+/** ADR 0004: a restart creates a new GardenService on the same garden.json. */
 class GardenPersistenceTest {
     @TempDir
     lateinit var dir: File

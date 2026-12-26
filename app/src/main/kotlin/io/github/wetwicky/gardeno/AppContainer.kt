@@ -33,7 +33,7 @@ class AppContainer(
     repository: GardenRepository? = null,
     grid: FrostGridCatalog? = null,
 ) {
-    /** The consultation and update dates of the bundled files, for the credits (US-APP-27). */
+    /** The consultation and update dates of the bundled files, displayed on the data credits screen. */
     val sourceDates: List<SourceDates> = stations?.sources.orEmpty() + grid?.sources.orEmpty() + places?.sources.orEmpty()
 
     private val frostSource = when {

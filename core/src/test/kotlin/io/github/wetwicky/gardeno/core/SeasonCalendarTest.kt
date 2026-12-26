@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test
 import java.time.LocalDate
 import java.time.MonthDay
 
-/** US-APP-09: the Calendrier is a season timeline with one bar per planting window (ADR 0008). */
+/** Season calendar timeline with one bar per planting window (ADR 0008). */
 class SeasonCalendarTest {
     private fun service(vararg crops: String, catalog: List<Crop> = CropCatalog.crops) = GardenService(catalog = catalog).apply {
         crops.forEach { name -> select(catalog().single { it.name == name }.id) }

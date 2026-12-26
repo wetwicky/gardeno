@@ -19,7 +19,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** US-APP-28, design §4.3 (review B-1 on #59): an open line that no longer exists shows no sheet and stays closed. */
+/** Opening an explanation for a line that no longer exists shows no sheet and stays closed. */
 @RunWith(AndroidJUnit4::class)
 class StaleExplanationTest {
     @get:Rule
