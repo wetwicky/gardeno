@@ -148,8 +148,8 @@ class LanguageAgnosticCoreTest {
     @Test
     fun `IcsExport uses IcsTextProvider for summary, description, and PRODID language tag`() {
         val service = GardenService()
-        service.setSelection(setOf(CropId("tomatoes")))
-        service.setManualFrostDates(MonthDay.of(4, 29), MonthDay.of(10, 14))
+        service.select(CropId("tomatoes"))
+        service.setManualFrost(MonthDay.of(4, 29), MonthDay.of(10, 14))
         val calendar = service.seasonCalendar(2026)
 
         val provider = object : IcsTextProvider {

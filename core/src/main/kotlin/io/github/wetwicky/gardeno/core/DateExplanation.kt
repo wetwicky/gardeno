@@ -7,6 +7,9 @@ import kotlin.math.abs
 /** Why one calendar line has its dates, built from the tapped bar's event and the rule that produced it. */
 data class DateExplanation(
     val barId: String,
+    val crop: CropId,
+    val method: PlantingMethod,
+    val line: CalendarLine,
     val cropName: String,
     val methodLabel: String,
     /** [CalendarText.line] of the bar's event, so the sheet shows the same dates as the calendar line. */
@@ -14,6 +17,116 @@ data class DateExplanation(
     val rule: AppliedRule,
     val sourceRow: String,
 )
+
+enum class OffsetUnit { DAY, WEEK }
+
+enum class Direction { BEFORE, AFTER }
+
+/** A non-zero offset from an anchor date, expressed in days or whole weeks. */
+data class Offset(val value: Int, val unit: OffsetUnit, val direction: Direction) {
+    init {
+        require(value > 0) { "offset magnitude must be positive" }
+    }
+
+    companion object {
+        fun ofDays(days: Int): Offset {
+            require(days != 0) { "offset days must be non-zero" }
+            val direction = if (days < 0) Direction.BEFORE else Direction.AFTER
+            val magnitude = abs(days)
+            return if (magnitude % 7 == 0) {
+                Offset(magnitude / 7, OffsetUnit.WEEK, direction)
+            } else {
+                Offset(magnitude, OffsetUnit.DAY, direction)
+            }
+        }
+    }
+}
+
+/** Language-agnostic structural representation of an applied planting rule. */
+sealed interface RuleStatement {
+    data class OnAnchorDay(val anchor: Anchor, val anchorDate: LocalDate) : RuleStatement
+    data class SingleOffset(val anchor: Anchor, val anchorDate: LocalDate, val offset: Offset) : RuleStatement
+    data class FromAnchorToOffset(val anchor: Anchor, val anchorDate: LocalDate, val to: Offset) : RuleStatement
+    data class FromOffsetToAnchor(val anchor: Anchor, val anchorDate: LocalDate, val from: Offset) : RuleStatement
+    data class SameSideRange(
+        val anchor: Anchor,
+        val anchorDate: LocalDate,
+        val from: Offset,
+        val to: Offset,
+    ) : RuleStatement {
+        init {
+            require(from.direction == to.direction) { "same-side range offsets must share direction" }
+        }
+    }
+    data class CrossAnchorRange(
+        val anchor: Anchor,
+        val anchorDate: LocalDate,
+        val from: Offset,
+        val to: Offset,
+    ) : RuleStatement {
+        init {
+            require(from.direction != to.direction) { "cross-anchor range offsets must have opposite directions" }
+        }
+    }
+    data class BeforeTransplant(
+        val offset: Offset,
+        val transplantStart: LocalDate,
+        val transplantIsWindow: Boolean,
+    ) : RuleStatement
+    data class TransplantRule(val statement: RuleStatement) : RuleStatement
+}
+
+object RuleStatements {
+    fun of(rule: AppliedRule): List<RuleStatement> = when (rule) {
+        is AppliedRule.FromFrost -> listOf(fromFrost(rule))
+        is AppliedRule.BeforeTransplant -> listOf(
+            RuleStatement.BeforeTransplant(
+                offset = Offset.ofDays(rule.offsetDays),
+                transplantStart = rule.transplantStart,
+                transplantIsWindow = rule.transplantIsWindow,
+            ),
+            RuleStatement.TransplantRule(fromFrost(rule.transplantRule)),
+        )
+    }
+
+    private fun fromFrost(rule: AppliedRule.FromFrost): RuleStatement {
+        val from = rule.fromDays
+        val to = rule.toDays
+        if (from == to) {
+            return if (from == 0) {
+                RuleStatement.OnAnchorDay(rule.anchor, rule.anchorDate)
+            } else {
+                RuleStatement.SingleOffset(rule.anchor, rule.anchorDate, Offset.ofDays(from))
+            }
+        }
+        return when {
+            from == 0 -> RuleStatement.FromAnchorToOffset(rule.anchor, rule.anchorDate, Offset.ofDays(to))
+            to == 0 -> RuleStatement.FromOffsetToAnchor(rule.anchor, rule.anchorDate, Offset.ofDays(from))
+            else -> {
+                val fromOffset = Offset.ofDays(from)
+                val toOffset = Offset.ofDays(to)
+                if (fromOffset.direction == toOffset.direction) {
+                    RuleStatement.SameSideRange(rule.anchor, rule.anchorDate, fromOffset, toOffset)
+                } else {
+                    RuleStatement.CrossAnchorRange(rule.anchor, rule.anchorDate, fromOffset, toOffset)
+                }
+            }
+        }
+    }
+}
+
+/** Language-agnostic origin of the frost date referenced by an applied rule. */
+data class FrostOrigin(val anchor: Anchor, val date: MonthDay, val source: FrostDate) {
+    companion object {
+        fun of(rule: AppliedRule): FrostOrigin {
+            val frost = when (rule) {
+                is AppliedRule.FromFrost -> rule
+                is AppliedRule.BeforeTransplant -> rule.transplantRule
+            }
+            return FrostOrigin(frost.anchor, frost.anchorOrigin.date, frost.anchorOrigin)
+        }
+    }
+}
 
 /** The rule as applied, with its anchor placed in the displayed season. */
 sealed interface AppliedRule {
@@ -47,6 +160,9 @@ object DateExplanations {
         val rule = crop.windows.single { it.method == bar.event.method && it.step == bar.event.step }
         return DateExplanation(
             barId = bar.id,
+            crop = crop.id,
+            method = bar.event.method,
+            line = CalendarLines.of(bar.event),
             cropName = crop.name,
             methodLabel = bar.event.method.label,
             datesInWords = CalendarText.line(bar.event),

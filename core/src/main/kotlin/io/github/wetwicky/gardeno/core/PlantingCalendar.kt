@@ -28,6 +28,19 @@ object CalendarCalculator {
     }
 }
 
+/** Language-agnostic representation of a calendar line: step and date bounds. */
+data class CalendarLine(
+    val step: Step,
+    val start: LocalDate,
+    val endInclusive: LocalDate,
+) {
+    val singleDay: Boolean get() = start == endInclusive
+}
+
+object CalendarLines {
+    fun of(event: PlantingEvent): CalendarLine = CalendarLine(event.step, event.start, event.endInclusive)
+}
+
 /** The French words of a calendar line: « Semis : du 1er avril au 29 avril », « Repiquage : le 3 juin ». */
 object CalendarText {
     fun line(event: PlantingEvent): String {

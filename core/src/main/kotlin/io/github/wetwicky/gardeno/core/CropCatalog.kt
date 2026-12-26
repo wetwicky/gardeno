@@ -48,6 +48,9 @@ data class Crop(
     val tip: String? = null,
     val successionAdvice: String? = null,
 ) {
+    val hasTip: Boolean get() = tip != null
+    val hasSuccessionAdvice: Boolean get() = successionAdvice != null
+
     /** The planting methods joined into a single line. */
     val methodsLabel: String get() = methods.joinToString(" ou ") { it.label }
 }

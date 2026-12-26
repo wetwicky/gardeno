@@ -111,6 +111,24 @@ class NearestStationFrostSource(private val catalog: FrostStationCatalog) : Fros
     )
 }
 
+/** Language-agnostic provenance classification rendered by the UI. */
+sealed interface ProvenanceText {
+    data class Median(val firstYear: Int, val lastYear: Int) : ProvenanceText
+    data class Mean(val firstYear: Int, val lastYear: Int) : ProvenanceText
+    data class MeanNormal1991To2020(val firstYear: Int, val lastYear: Int) : ProvenanceText
+
+    companion object {
+        fun of(provenance: FrostProvenance): ProvenanceText = when {
+            provenance.statistic == FrostStatistic.MEAN && provenance.period.isNormal19912020 ->
+                MeanNormal1991To2020(provenance.period.firstYear, provenance.period.lastYear)
+            provenance.statistic == FrostStatistic.MEAN ->
+                Mean(provenance.period.firstYear, provenance.period.lastYear)
+            else ->
+                Median(provenance.period.firstYear, provenance.period.lastYear)
+        }
+    }
+}
+
 /** The words shown next to a station date: « médiane 1947–2012 » or « moyenne, normale 1991–2020 ». */
 object ProvenanceLabel {
     fun of(provenance: FrostProvenance): String {
