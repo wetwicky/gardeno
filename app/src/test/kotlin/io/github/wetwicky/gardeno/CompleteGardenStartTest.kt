@@ -31,9 +31,9 @@ class CompleteGardenStartTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun aColdStartWithACompleteGardenOpensTheCalendrier() {
-        compose.onNodeWithTag("screen:calendrier").assertIsDisplayed()
-        compose.onNodeWithTag("tab:calendrier").assertIsSelected()
+    fun aColdStartWithACompleteGardenOpensTheCalendar() {
+        compose.onNodeWithTag("screen:calendar").assertIsDisplayed()
+        compose.onNodeWithTag("tab:calendar").assertIsSelected()
         compose.onNodeWithTag("bar:tomatoes:transplant", useUnmergedTree = true).assertExists()
     }
 }

@@ -26,11 +26,11 @@ class GardenResetTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun anUnreadableGardenStartsEmptyOnTheCatalogueWithTheResetMessage() {
+    fun anUnreadableGardenStartsEmptyOnTheCatalogWithTheResetMessage() {
         compose.onNodeWithTag("message:garden-reset").assertIsDisplayed().assertTextEquals(
             "Les données enregistrées du jardin n'ont pas pu être lues. Vos cultures et vos dates de gel sont à choisir de nouveau.",
         )
-        compose.onNodeWithTag("screen:catalogue").assertIsDisplayed()
+        compose.onNodeWithTag("screen:catalog").assertIsDisplayed()
     }
 }
 

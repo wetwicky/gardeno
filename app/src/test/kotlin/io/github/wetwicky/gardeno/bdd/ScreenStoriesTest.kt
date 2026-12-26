@@ -72,12 +72,12 @@ class StationReliabilitySteps {
     private val compose get() = requireNotNull(ScreenScenario.compose)
 
     private fun node(tag: String) = compose.onNodeWithTag(tag).also {
-        compose.onNodeWithTag("screen:dates-de-gel").performScrollToNode(hasTestTag(tag))
+        compose.onNodeWithTag("screen:frost-dates").performScrollToNode(hasTestTag(tag))
     }
 
     @Given("the gardener opens the frost dates screen")
     fun opensFrostDates() {
-        compose.onNodeWithTag("tab:dates-de-gel").performClick()
+        compose.onNodeWithTag("tab:frost-dates").performClick()
     }
 
     @When("the gardener chooses the place {string}")
@@ -119,12 +119,12 @@ class EmptyCalendarSteps {
     private val compose get() = requireNotNull(ScreenScenario.compose)
 
     private fun node(tag: String) = compose.onNodeWithTag(tag).also {
-        compose.onNodeWithTag("screen:dates-de-gel").performScrollToNode(hasTestTag(tag))
+        compose.onNodeWithTag("screen:frost-dates").performScrollToNode(hasTestTag(tag))
     }
 
     @Given("no crop is selected and the gardener has entered frost dates")
     fun noCropsWithFrostDates() {
-        compose.onNodeWithTag("tab:dates-de-gel").performClick()
+        compose.onNodeWithTag("tab:frost-dates").performClick()
         node("field:last-frost").performTextInput("29/04")
         node("field:first-frost").performTextInput("14/10")
         node("action:use-typed-dates").performClick()
@@ -132,13 +132,13 @@ class EmptyCalendarSteps {
 
     @When("the gardener opens the in-app calendar")
     fun opensCalendar() {
-        compose.onNodeWithTag("tab:calendrier").performClick()
+        compose.onNodeWithTag("tab:calendar").performClick()
     }
 
     @Then("the calendar shows its season and asks the gardener to select a crop")
     fun showsEmptyCalendarHint() {
         compose.onNodeWithTag("calendar:season").assertIsDisplayed()
-        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag("calendar:no-crop"))
+        compose.onNodeWithTag("screen:calendar").performScrollToNode(hasTestTag("calendar:no-crop"))
         compose.onNodeWithTag("calendar:no-crop").assertTextEquals("Choisissez au moins une culture dans le Catalogue.")
         compose.onNodeWithTag("bar:garlic:plant", useUnmergedTree = true).assertDoesNotExist()
         ScreenScenario.completed = true
@@ -150,12 +150,12 @@ class ExportHelpSteps {
 
     @Given("the gardener opens the calendar without selecting crops")
     fun opensEmptyCalendar() {
-        compose.onNodeWithTag("tab:calendrier").performClick()
+        compose.onNodeWithTag("tab:calendar").performClick()
     }
 
     @Then("the screen explains how Google Calendar imports ICS files")
     fun showsGoogleCalendarHelp() {
-        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag("calendar:export-help"))
+        compose.onNodeWithTag("screen:calendar").performScrollToNode(hasTestTag("calendar:export-help"))
         compose.onNodeWithTag("calendar:export-help").assertTextEquals(
             "Google Agenda importe les fichiers .ics dans sa version Web, pas dans son application Android.",
         )
@@ -163,7 +163,7 @@ class ExportHelpSteps {
 
     @Then("exporting an empty garden is disabled")
     fun emptyExportIsDisabled() {
-        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag("action:export-calendar"))
+        compose.onNodeWithTag("screen:calendar").performScrollToNode(hasTestTag("action:export-calendar"))
         compose.onNodeWithTag("action:export-calendar").assertIsNotEnabled()
         ScreenScenario.completed = true
     }
@@ -174,23 +174,23 @@ class DateExplanationSteps {
     private var lineOnCalendar = ""
 
     private fun line(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).also {
-        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag(tag.replace("bar:", "line:")))
+        compose.onNodeWithTag("screen:calendar").performScrollToNode(hasTestTag(tag.replace("bar:", "line:")))
     }
 
     @Given("the gardener has selected Tomates, with last frost = 29 April")
     fun selectedTomatoes() {
-        compose.onNodeWithTag("tab:catalogue").performClick()
-        compose.onNodeWithTag("screen:catalogue").performScrollToNode(hasTestTag("crop:tomatoes"))
+        compose.onNodeWithTag("tab:catalog").performClick()
+        compose.onNodeWithTag("screen:catalog").performScrollToNode(hasTestTag("crop:tomatoes"))
         compose.onNodeWithTag("crop:tomatoes").performClick()
-        compose.onNodeWithTag("tab:dates-de-gel").performClick()
+        compose.onNodeWithTag("tab:frost-dates").performClick()
         listOf("field:last-frost" to "29/04", "field:first-frost" to "14/10").forEach { (tag, text) ->
-            compose.onNodeWithTag("screen:dates-de-gel").performScrollToNode(hasTestTag(tag))
+            compose.onNodeWithTag("screen:frost-dates").performScrollToNode(hasTestTag(tag))
             compose.onNodeWithTag(tag).performTextClearance()
             compose.onNodeWithTag(tag).performTextInput(text)
         }
-        compose.onNodeWithTag("screen:dates-de-gel").performScrollToNode(hasTestTag("action:use-typed-dates"))
+        compose.onNodeWithTag("screen:frost-dates").performScrollToNode(hasTestTag("action:use-typed-dates"))
         compose.onNodeWithTag("action:use-typed-dates").performClick()
-        compose.onNodeWithTag("tab:calendrier").performClick()
+        compose.onNodeWithTag("tab:calendar").performClick()
     }
 
     @When("they tap the tomato transplant line in the calendar")
@@ -223,7 +223,7 @@ class DateExplanationSteps {
     fun closesAndReturns() {
         compose.onNodeWithTag("action:close-explanation").performClick()
         compose.onNodeWithTag("explain:dates").assertDoesNotExist()
-        compose.onNodeWithTag("screen:calendrier").assertIsDisplayed()
+        compose.onNodeWithTag("screen:calendar").assertIsDisplayed()
         line("line:tomatoes:transplant").assertIsDisplayed()
         ScreenScenario.completed = true
     }
@@ -233,29 +233,29 @@ class CalendarScreenSteps {
     private val compose get() = requireNotNull(ScreenScenario.compose)
 
     private fun selectCrop(id: String) {
-        compose.onNodeWithTag("screen:catalogue").performScrollToNode(hasTestTag("crop:$id"))
+        compose.onNodeWithTag("screen:catalog").performScrollToNode(hasTestTag("crop:$id"))
         compose.onNodeWithTag("crop:$id").performClick()
     }
 
     private fun enterFrostDates(last: String, first: String) {
-        compose.onNodeWithTag("tab:dates-de-gel").performClick()
+        compose.onNodeWithTag("tab:frost-dates").performClick()
         listOf("field:last-frost" to last, "field:first-frost" to first).forEach { (tag, date) ->
-            compose.onNodeWithTag("screen:dates-de-gel").performScrollToNode(hasTestTag(tag))
+            compose.onNodeWithTag("screen:frost-dates").performScrollToNode(hasTestTag(tag))
             compose.onNodeWithTag(tag).performTextClearance()
             compose.onNodeWithTag(tag).performTextInput(date)
         }
-        compose.onNodeWithTag("screen:dates-de-gel").performScrollToNode(hasTestTag("action:use-typed-dates"))
+        compose.onNodeWithTag("screen:frost-dates").performScrollToNode(hasTestTag("action:use-typed-dates"))
         compose.onNodeWithTag("action:use-typed-dates").performClick()
     }
 
     private fun bar(tag: String, description: String) {
-        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag(tag.replace("bar:", "line:")))
+        compose.onNodeWithTag("screen:calendar").performScrollToNode(hasTestTag(tag.replace("bar:", "line:")))
         compose.onNodeWithTag(tag, useUnmergedTree = true).assertContentDescriptionEquals(description)
     }
 
     @Given("the gardener selects Tomates and Ail, and enters last frost = 29 April and first frost = 14 October")
     fun selectsStoryCrops() {
-        compose.onNodeWithTag("tab:catalogue").performClick()
+        compose.onNodeWithTag("tab:catalog").performClick()
         selectCrop("tomatoes")
         selectCrop("garlic")
         enterFrostDates("29/04", "14/10")
@@ -263,7 +263,7 @@ class CalendarScreenSteps {
 
     @When("they open the in-app calendar")
     fun opensCalendar() {
-        compose.onNodeWithTag("tab:calendrier").performClick()
+        compose.onNodeWithTag("tab:calendar").performClick()
     }
 
     @Then("Tomates and Ail appear with the story dates, without Pois")
@@ -282,9 +282,9 @@ class CalendarScreenSteps {
 
     @When("they select Pois and return to the calendar")
     fun selectsPeas() {
-        compose.onNodeWithTag("tab:catalogue").performClick()
+        compose.onNodeWithTag("tab:catalog").performClick()
         selectCrop("peas")
-        compose.onNodeWithTag("tab:calendrier").performClick()
+        compose.onNodeWithTag("tab:calendar").performClick()
     }
 
     @Then("Pois appears as one bar from 1 April to 29 April")
@@ -297,9 +297,9 @@ class CalendarScreenSteps {
     @When("they change last frost to 11 May, first frost to 5 October and remove Ail")
     fun changesDatesAndSelection() {
         enterFrostDates("11/05", "05/10")
-        compose.onNodeWithTag("tab:catalogue").performClick()
+        compose.onNodeWithTag("tab:catalog").performClick()
         selectCrop("garlic")
-        compose.onNodeWithTag("tab:calendrier").performClick()
+        compose.onNodeWithTag("tab:calendar").performClick()
     }
 
     @Then("the calendar updates the tomato dates and removes Ail without a refresh")

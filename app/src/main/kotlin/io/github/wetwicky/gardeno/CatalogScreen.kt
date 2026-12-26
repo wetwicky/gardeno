@@ -27,7 +27,7 @@ fun CatalogScreen(
     onCropToggled: (CropId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyColumn(modifier = modifier.testTag("screen:catalogue")) {
+    LazyColumn(modifier = modifier.testTag("screen:catalog")) {
         items(crops, key = { it.id.value }) { crop ->
             val selected = crop.id in selectedCropIds
             Row(

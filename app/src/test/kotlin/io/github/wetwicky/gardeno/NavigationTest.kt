@@ -24,38 +24,38 @@ class NavigationTest {
     }
 
     @Test
-    fun aColdStartWithNoCropOpensTheCatalogue() {
-        compose.onNodeWithTag("screen:catalogue").assertIsDisplayed()
-        compose.onNodeWithTag("tab:catalogue").assertIsSelected()
-        compose.onNodeWithTag("tab:dates-de-gel").assertIsNotSelected()
-        compose.onNodeWithTag("tab:calendrier").assertIsNotSelected()
+    fun aColdStartWithNoCropOpensTheCatalog() {
+        compose.onNodeWithTag("screen:catalog").assertIsDisplayed()
+        compose.onNodeWithTag("tab:catalog").assertIsSelected()
+        compose.onNodeWithTag("tab:frost-dates").assertIsNotSelected()
+        compose.onNodeWithTag("tab:calendar").assertIsNotSelected()
     }
 
     @Test
-    fun theCalendrierTabOpensItsScreenAndBackReturnsToTheCatalogue() {
-        compose.onNodeWithTag("tab:calendrier").performClick()
-        compose.onNodeWithTag("screen:calendrier").assertIsDisplayed()
-        compose.onNodeWithTag("tab:calendrier").assertIsSelected()
+    fun theCalendarTabOpensItsScreenAndBackReturnsToTheCatalog() {
+        compose.onNodeWithTag("tab:calendar").performClick()
+        compose.onNodeWithTag("screen:calendar").assertIsDisplayed()
+        compose.onNodeWithTag("tab:calendar").assertIsSelected()
 
         back()
-        compose.onNodeWithTag("screen:catalogue").assertIsDisplayed()
+        compose.onNodeWithTag("screen:catalog").assertIsDisplayed()
     }
 
     @Test
-    fun theDatesDeGelTabOpensItsScreenAndBackReturnsToTheCatalogue() {
-        compose.onNodeWithTag("tab:dates-de-gel").performClick()
-        compose.onNodeWithTag("screen:dates-de-gel").assertIsDisplayed()
-        compose.onNodeWithTag("tab:dates-de-gel").assertIsSelected()
+    fun theFrostDatesTabOpensItsScreenAndBackReturnsToTheCatalog() {
+        compose.onNodeWithTag("tab:frost-dates").performClick()
+        compose.onNodeWithTag("screen:frost-dates").assertIsDisplayed()
+        compose.onNodeWithTag("tab:frost-dates").assertIsSelected()
 
         back()
-        compose.onNodeWithTag("screen:catalogue").assertIsDisplayed()
-        compose.onNodeWithTag("tab:catalogue").assertIsSelected()
+        compose.onNodeWithTag("screen:catalog").assertIsDisplayed()
+        compose.onNodeWithTag("tab:catalog").assertIsSelected()
     }
 
     @Test
     fun backFromTheStartDestinationLeavesTheApp() {
-        compose.onNodeWithTag("tab:dates-de-gel").performClick()
-        compose.onNodeWithTag("tab:catalogue").performClick()
+        compose.onNodeWithTag("tab:frost-dates").performClick()
+        compose.onNodeWithTag("tab:catalog").performClick()
         compose.activityRule.scenario.onActivity {
             it.onBackPressedDispatcher.onBackPressed()
             assertTrue(it.isFinishing)
@@ -64,8 +64,8 @@ class NavigationTest {
 
     @Test
     fun theOpenTabSurvivesTheActivityBeingRecreated() {
-        compose.onNodeWithTag("tab:dates-de-gel").performClick()
+        compose.onNodeWithTag("tab:frost-dates").performClick()
         compose.activityRule.scenario.recreate()
-        compose.onNodeWithTag("screen:dates-de-gel").assertIsDisplayed()
+        compose.onNodeWithTag("screen:frost-dates").assertIsDisplayed()
     }
 }

@@ -12,7 +12,7 @@ data class DateExplanation(
     /** [CalendarText.line] of the bar's event, so the sheet shows the same dates as the calendar line. */
     val datesInWords: String,
     val rule: AppliedRule,
-    val fouineRow: String,
+    val sourceRow: String,
 )
 
 /** The rule as applied, with its anchor placed in the displayed season. */
@@ -51,7 +51,7 @@ object DateExplanations {
             methodLabel = bar.event.method.label,
             datesInWords = CalendarText.line(bar.event),
             rule = appliedRule(crop, rule, season, lastFrost, firstFrost),
-            fouineRow = crop.fouineRow,
+            sourceRow = crop.sourceRow,
         )
     }
 
@@ -116,8 +116,8 @@ object ExplanationText {
         return "$name : ${FrenchDate.format(frost.anchorOrigin.date)} — $origin"
     }
 
-    fun source(fouineRow: String): String =
-        if (fouineRow.isBlank()) "Source non indiquée." else "$FOUINE_REPORT, ligne « $fouineRow »."
+    fun source(sourceRow: String): String =
+        if (sourceRow.isBlank()) "Source non indiquée." else "$FOUINE_REPORT, ligne « $sourceRow »."
 
     private fun fromFrost(rule: AppliedRule.FromFrost): String {
         val anchor = if (rule.anchor == Anchor.FIRST_FROST) "premier gel" else "dernier gel"

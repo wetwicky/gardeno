@@ -37,15 +37,15 @@ class GardenProcessDeathTest {
     private val transplant = "Tomates — Semis à l'intérieur, puis repiquage après le gel — Repiquage : le 3 juin"
 
     private fun cropRow(id: String) = compose.onNodeWithTag("crop:$id").also {
-        compose.onNodeWithTag("screen:catalogue").performScrollToNode(hasTestTag("crop:$id"))
+        compose.onNodeWithTag("screen:catalog").performScrollToNode(hasTestTag("crop:$id"))
     }
 
     @Test
-    fun test1_aColdStartWithNoGardenFileOpensTheCatalogue() {
+    fun test1_aColdStartWithNoGardenFileOpensTheCatalog() {
         context.gardenFile().delete()
         test2Ran.delete()
         ActivityScenario.launch(MainActivity::class.java).use {
-            compose.onNodeWithTag("screen:catalogue").assertIsDisplayed()
+            compose.onNodeWithTag("screen:catalog").assertIsDisplayed()
             cropRow("tomatoes").assertIsOff()
         }
     }
@@ -55,15 +55,15 @@ class GardenProcessDeathTest {
         context.gardenFile().delete()
         ActivityScenario.launch(MainActivity::class.java).use {
             listOf("tomatoes", "garlic").forEach { cropRow(it).performClick() }
-            compose.onNodeWithTag("tab:dates-de-gel").performClick()
+            compose.onNodeWithTag("tab:frost-dates").performClick()
             listOf("field:last-frost" to "29/04", "field:first-frost" to "14/10").forEach { (tag, text) ->
-                compose.onNodeWithTag("screen:dates-de-gel").performScrollToNode(hasTestTag(tag))
+                compose.onNodeWithTag("screen:frost-dates").performScrollToNode(hasTestTag(tag))
                 compose.onNodeWithTag(tag).performTextClearance()
                 compose.onNodeWithTag(tag).performTextInput(text)
             }
-            compose.onNodeWithTag("screen:dates-de-gel").performScrollToNode(hasTestTag("action:use-typed-dates"))
+            compose.onNodeWithTag("screen:frost-dates").performScrollToNode(hasTestTag("action:use-typed-dates"))
             compose.onNodeWithTag("action:use-typed-dates").performClick()
-            compose.onNodeWithTag("tab:calendrier").performClick()
+            compose.onNodeWithTag("tab:calendar").performClick()
             compose.onNodeWithTag("bar:tomatoes:transplant", useUnmergedTree = true).assertContentDescriptionEquals(transplant)
             compose.waitUntil(5_000) { context.gardenFile().readTextOrNull()?.contains("\"10-14\"") == true }
             test2Ran.writeText("done")
@@ -71,13 +71,13 @@ class GardenProcessDeathTest {
     }
 
     @Test
-    fun test3_afterProcessDeathTheGardenOpensOnTheCalendrierUnchanged() {
+    fun test3_afterProcessDeathTheGardenOpensOnTheCalendarUnchanged() {
         assertTrue("test2 has not run since test1: run the whole class in order", test2Ran.exists())
         assertTrue("garden.json does not hold test2's dates", context.gardenFile().readTextOrNull()?.contains("\"10-14\"") == true)
         ActivityScenario.launch(MainActivity::class.java).use {
-            compose.onNodeWithTag("screen:calendrier").assertIsDisplayed()
+            compose.onNodeWithTag("screen:calendar").assertIsDisplayed()
             compose.onNodeWithTag("bar:tomatoes:transplant", useUnmergedTree = true).assertContentDescriptionEquals(transplant)
-            compose.onNodeWithTag("tab:catalogue").performClick()
+            compose.onNodeWithTag("tab:catalog").performClick()
             cropRow("tomatoes").assertIsOn()
             cropRow("garlic").assertIsOn()
             cropRow("peas").assertIsOff()

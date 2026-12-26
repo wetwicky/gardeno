@@ -31,7 +31,7 @@ class StaleExplanationTest {
     }
 
     private fun line(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).also {
-        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag(tag))
+        compose.onNodeWithTag("screen:calendar").performScrollToNode(hasTestTag(tag))
     }
 
     @Test

@@ -26,7 +26,7 @@ import io.github.wetwicky.gardeno.core.SourceDates
 @Composable
 fun AboutScreen(sources: List<SourceDates>, modifier: Modifier = Modifier) {
     LazyColumn(
-        modifier = modifier.testTag("screen:a-propos").padding(horizontal = 16.dp),
+        modifier = modifier.testTag("screen:about").padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { Text(stringResource(R.string.about_title), style = MaterialTheme.typography.titleLarge) }

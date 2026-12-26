@@ -80,8 +80,8 @@ class MainActivity : ComponentActivity() {
                         ) {
                             Text(text = stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
                             TextButton(
-                                onClick = { if (backStack.last() != APropos) backStack.add(APropos) },
-                                modifier = Modifier.testTag("action:a-propos"),
+                                onClick = { if (backStack.last() != About) backStack.add(About) },
+                                modifier = Modifier.testTag("action:about"),
                             ) { Text(stringResource(R.string.about_open)) }
                         }
                         if (state.gardenWasReset) {
@@ -91,16 +91,16 @@ class MainActivity : ComponentActivity() {
                             backStack = backStack,
                             onBack = { if (backStack.size > 1) backStack.removeLastOrNull() else finish() },
                             entryProvider = entryProvider {
-                                entry<Catalogue> {
+                                entry<Catalog> {
                                     CatalogScreen(
                                         crops = state.crops,
                                         selectedCropIds = state.selectedCropIds,
                                         onCropToggled = viewModel::onCropToggled,
                                     )
                                 }
-                                entry<APropos> { AboutScreen(sources = (application as GardenApp).container.sourceDates) }
-                                entry<DatesDeGel> { FrostDatesRoute(state, viewModel) }
-                                entry<Calendrier> {
+                                entry<About> { AboutScreen(sources = (application as GardenApp).container.sourceDates) }
+                                entry<FrostDates> { FrostDatesRoute(state, viewModel) }
+                                entry<Calendar> {
                                     LaunchedEffect(Unit) { viewModel.refreshSeason() }
                                     CalendarRoute(state, viewModel)
                                 }
@@ -151,9 +151,9 @@ private fun BottomBar(current: NavKey, onSelect: (NavKey) -> Unit) {
     NavigationBar {
         TopLevel.tabs.forEach { tab ->
             val (tag, label) = when (tab) {
-                Catalogue -> "tab:catalogue" to R.string.tab_catalogue
-                DatesDeGel -> "tab:dates-de-gel" to R.string.tab_dates_de_gel
-                else -> "tab:calendrier" to R.string.tab_calendrier
+                Catalog -> "tab:catalog" to R.string.tab_catalog
+                FrostDates -> "tab:frost-dates" to R.string.tab_frost_dates
+                else -> "tab:calendar" to R.string.tab_calendar
             }
             NavigationBarItem(
                 selected = current == tab,

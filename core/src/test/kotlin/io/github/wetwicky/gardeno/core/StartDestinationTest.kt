@@ -11,9 +11,9 @@ class StartDestinationTest {
     private val ff = FrostDate.Manual(MonthDay.of(10, 14))
 
     @Test
-    fun `no crop selected starts on the Catalogue`() {
-        StartDestination.of(GardenState()) shouldBe Destination.CATALOGUE
-        StartDestination.of(GardenState(lastFrost = lf, firstFrost = ff)) shouldBe Destination.CATALOGUE
+    fun `no crop selected starts on the Catalog`() {
+        StartDestination.of(GardenState()) shouldBe Destination.CATALOG
+        StartDestination.of(GardenState(lastFrost = lf, firstFrost = ff)) shouldBe Destination.CATALOG
     }
 
     @Test
@@ -24,7 +24,7 @@ class StartDestinationTest {
     }
 
     @Test
-    fun `crops and both frost dates start on the Calendrier`() {
+    fun `crops and both frost dates start on the Calendar`() {
         StartDestination.of(GardenState(setOf(tomatoes), lf, ff)) shouldBe Destination.CALENDAR
     }
 }

@@ -20,7 +20,7 @@ import java.time.MonthDay
 
 /**
  * What the screens show (ADR 0010). [suggestion] and [places] are the Dates de gel screen's pending choices.
- * [calendar] is the Calendrier for the selected preview season.
+ * [calendar] is the Calendar for the selected preview season.
  */
 data class GardenUiState(
     val crops: List<Crop>,

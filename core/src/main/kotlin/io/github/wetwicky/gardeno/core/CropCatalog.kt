@@ -37,13 +37,13 @@ enum class Anchor { LAST_FROST, FIRST_FROST, TRANSPLANT }
 data class WindowRule(val method: PlantingMethod, val step: Step, val anchor: Anchor, val fromDays: Int, val toDays: Int)
 
 /**
- * One crop in the catalog. [fouineRow] holds the source research row citation. [windows] holds the planting date rules.
+ * One crop in the catalog. [sourceRow] holds the source research row citation. [windows] holds the planting date rules.
  */
 data class Crop(
     val id: CropId,
     val name: String,
     val methods: List<PlantingMethod>,
-    val fouineRow: String,
+    val sourceRow: String,
     val windows: List<WindowRule> = emptyList(),
     val tip: String? = null,
     val successionAdvice: String? = null,

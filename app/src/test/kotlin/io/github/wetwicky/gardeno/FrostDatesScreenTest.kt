@@ -24,13 +24,13 @@ class FrostDatesScreenTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Before
-    fun openDatesDeGel() {
+    fun openFrostDates() {
         shadowOf(ApplicationProvider.getApplicationContext<GardenApp>()).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
-        compose.onNodeWithTag("tab:dates-de-gel").performClick()
+        compose.onNodeWithTag("tab:frost-dates").performClick()
     }
 
     private fun node(tag: String) = compose.onNodeWithTag(tag).also {
-        compose.onNodeWithTag("screen:dates-de-gel").performScrollToNode(hasTestTag(tag))
+        compose.onNodeWithTag("screen:frost-dates").performScrollToNode(hasTestTag(tag))
     }
 
     @Test

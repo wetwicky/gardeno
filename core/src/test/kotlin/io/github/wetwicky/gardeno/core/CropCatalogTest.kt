@@ -15,7 +15,7 @@ class CropCatalogTest {
     private fun crop(name: String) = catalog.single { it.name == name }
 
     @Test
-    fun `the catalog lists the 30 crops of Fouine section 3 by French name, in French alphabetical order`() {
+    fun `the catalog lists the 30 crops of the reference table by French name, in French alphabetical order`() {
         catalog.map { it.name } shouldContainExactly listOf(
             "Ail", "Aubergines", "Betteraves", "Brocoli", "Carottes", "Cerises de terre",
             "Chou-fleur", "Choux", "Choux de Bruxelles", "Citrouilles", "Concombres", "Courges",
@@ -29,11 +29,11 @@ class CropCatalogTest {
     fun `crop ids are unique and every crop has a planting method`() {
         catalog.map { it.id.value }.distinct().size shouldBe catalog.size
         catalog.filter { it.methods.isEmpty() }.shouldBeEmpty()
-        catalog.forEach { it.fouineRow.shouldNotBeEmpty() }
+        catalog.forEach { it.sourceRow.shouldNotBeEmpty() }
     }
 
     @Test
-    fun `the story examples show the planting method of their Fouine row`() {
+    fun `the story examples show the planting method of their source row`() {
         crop("Tomates").methods shouldContainExactly listOf(INDOOR_START_TRANSPLANT_AFTER_FROST)
         crop("Radis").methods shouldContainExactly listOf(DIRECT_SOW)
         crop("Fraises").methods shouldContainExactly listOf(PERENNIAL_PLANTS)

@@ -29,7 +29,7 @@ class AccessibleNameTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     private fun row(id: String) = compose.onNodeWithTag("crop:$id").also {
-        compose.onNodeWithTag("screen:catalogue").performScrollToNode(hasTestTag("crop:$id"))
+        compose.onNodeWithTag("screen:catalog").performScrollToNode(hasTestTag("crop:$id"))
     }
 
     private fun assertNoToggleableInside(id: String) =

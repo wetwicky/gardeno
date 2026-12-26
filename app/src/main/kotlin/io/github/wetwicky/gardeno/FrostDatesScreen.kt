@@ -49,7 +49,7 @@ fun FrostDatesScreen(
     var typedError by rememberSaveable { mutableStateOf(false) }
 
     LazyColumn(
-        modifier = modifier.testTag("screen:dates-de-gel"),
+        modifier = modifier.testTag("screen:frost-dates"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item { Title(stringResource(R.string.frost_used_title)) }

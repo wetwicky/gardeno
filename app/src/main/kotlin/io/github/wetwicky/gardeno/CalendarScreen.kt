@@ -94,7 +94,7 @@ fun CalendarScreen(
         if (openBarId != null && explanation == null) openBarId = null
     }
 
-    LazyColumn(modifier = modifier.testTag("screen:calendrier")) {
+    LazyColumn(modifier = modifier.testTag("screen:calendar")) {
         item {
             Text(
                 stringResource(R.string.calendar_season, calendar.season),
@@ -142,7 +142,7 @@ fun CalendarScreen(
     }
 
     if (explanation != null) {
-        // The sheet lives in its own window; back sent to the activity must still close it, not leave the Calendrier.
+        // The sheet lives in its own window; back sent to the activity must still close it, not leave the Calendar.
         BackHandler { openBarId = null }
         ModalBottomSheet(onDismissRequest = { openBarId = null }) {
             ExplanationSheet(explanation) { openBarId = null }
@@ -219,7 +219,7 @@ private fun ExplanationSheet(explanation: DateExplanation, onClose: () -> Unit) 
         Text(ExplanationText.rule(explanation.rule).joinToString("\n"), modifier = Modifier.testTag("explain:rule"))
         Text(ExplanationText.frostOrigin(explanation.rule), modifier = Modifier.padding(top = 4.dp).testTag("explain:frost"))
         SectionTitle(stringResource(R.string.explanation_source))
-        Text(ExplanationText.source(explanation.fouineRow), modifier = Modifier.testTag("explain:source"))
+        Text(ExplanationText.source(explanation.sourceRow), modifier = Modifier.testTag("explain:source"))
         Text(ExplanationText.SOURCE_NOTE, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp).testTag("explain:source-note"))
         TextButton(onClick = onClose, modifier = Modifier.padding(top = 8.dp).testTag("action:close-explanation")) {
             Text(stringResource(R.string.explanation_close))

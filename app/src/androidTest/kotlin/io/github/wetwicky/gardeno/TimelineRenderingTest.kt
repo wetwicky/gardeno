@@ -33,7 +33,7 @@ class TimelineRenderingTest {
         }
         compose.setContent { CalendarScreen(calendar = service.seasonCalendar(2026)) }
 
-        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag("line:garlic:plant"))
+        compose.onNodeWithTag("screen:calendar").performScrollToNode(hasTestTag("line:garlic:plant"))
         compose.onNodeWithTag("bar:garlic:plant", useUnmergedTree = true).performScrollTo().assertIsDisplayed().assertWidthIsEqualTo(DayWidth * 22)
         compose.onNodeWithText("oct.").assertIsDisplayed()
         val gap = compose.onNodeWithTag("bar:garlic:plant", useUnmergedTree = true).getUnclippedBoundsInRoot().left -

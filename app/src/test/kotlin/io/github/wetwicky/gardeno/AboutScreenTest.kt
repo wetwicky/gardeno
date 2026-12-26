@@ -28,11 +28,11 @@ class AboutScreenTest {
 
     @Before
     fun openAbout() {
-        compose.onNodeWithTag("action:a-propos").performClick()
+        compose.onNodeWithTag("action:about").performClick()
     }
 
     private fun credit(tag: String) = compose.onNodeWithTag(tag).also {
-        compose.onNodeWithTag("screen:a-propos").performScrollToNode(hasTestTag(tag))
+        compose.onNodeWithTag("screen:about").performScrollToNode(hasTestTag(tag))
     }
 
     // Expected attribution notices with the fixture consultation and update dates.
@@ -122,9 +122,9 @@ class AboutScreenTest {
 
     @Test
     fun backReturnsToTheStartDestination() {
-        compose.onNodeWithTag("screen:a-propos").assertIsDisplayed()
+        compose.onNodeWithTag("screen:about").assertIsDisplayed()
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
-        compose.onNodeWithTag("screen:catalogue").assertIsDisplayed()
+        compose.onNodeWithTag("screen:catalog").assertIsDisplayed()
     }
 }

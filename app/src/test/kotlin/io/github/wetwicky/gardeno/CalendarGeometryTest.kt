@@ -34,7 +34,7 @@ class CalendarGeometryTest {
             setManualFrost(MonthDay.of(4, 29), MonthDay.of(10, 14))
         }
         compose.setContent { CalendarScreen(calendar = service.seasonCalendar(2026)) }
-        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag("line:garlic:plant"))
+        compose.onNodeWithTag("screen:calendar").performScrollToNode(hasTestTag("line:garlic:plant"))
     }
 
     private fun left(tag: String): Dp = compose.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot().left

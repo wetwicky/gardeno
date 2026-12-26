@@ -25,7 +25,7 @@ class DateExplanationTest {
     private fun rules(barId: String, season: Int = 2026) = ExplanationText.rule(explain(barId, season).rule)
 
     @Test
-    fun `the tomato transplant shows its dates in words, its rule and the Fouine row`() {
+    fun `the tomato transplant shows its dates in words, its rule and the source row`() {
         val explanation = explain("tomatoes:transplant")
 
         explanation.barId shouldBe "tomatoes:transplant"
@@ -33,8 +33,8 @@ class DateExplanationTest {
         explanation.methodLabel shouldBe "Semis à l'intérieur, puis repiquage après le gel"
         explanation.datesInWords shouldBe "Repiquage : le 3 juin"
         ExplanationText.rule(explanation.rule) shouldContainExactly listOf("Dernier gel 29 avril + 5 semaines")
-        explanation.fouineRow shouldBe "Tomatoes"
-        ExplanationText.source(explanation.fouineRow) shouldBe
+        explanation.sourceRow shouldBe "Tomatoes"
+        ExplanationText.source(explanation.sourceRow) shouldBe
             "Rapport de recherche de Fouine, 22 novembre 2026, section 3, ligne « Tomatoes »."
     }
 
@@ -166,9 +166,9 @@ class DateExplanationTest {
     }
 
     @Test
-    fun `a blank Fouine row shows that the source is not given`() {
+    fun `a blank source row shows that the source is not given`() {
         ExplanationText.source("") shouldBe "Source non indiquée."
-        CropCatalog.crops.forEach { it.fouineRow.isNotBlank() shouldBe true }
+        CropCatalog.crops.forEach { it.sourceRow.isNotBlank() shouldBe true }
     }
 
     @Test

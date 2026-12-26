@@ -6,21 +6,21 @@ import kotlinx.serialization.Serializable
 
 /** ADR 0010 keys. Serializable, so the back stack survives process death. */
 @Serializable
-data object Catalogue : NavKey
+data object Catalog : NavKey
 
 @Serializable
-data object DatesDeGel : NavKey
+data object FrostDates : NavKey
 
 @Serializable
-data object Calendrier : NavKey
+data object Calendar : NavKey
 
 /** ADR 0010: pushed from the top bar, not a tab. */
 @Serializable
-data object APropos : NavKey
+data object About : NavKey
 
 /** ADR 0010: choosing a tab replaces the stack; back from another tab returns to the start destination. */
 object TopLevel {
-    val tabs: List<NavKey> = listOf(Catalogue, DatesDeGel, Calendrier)
+    val tabs: List<NavKey> = listOf(Catalog, FrostDates, Calendar)
 
     fun select(stack: MutableList<NavKey>, tab: NavKey) {
         val start = stack.first()
@@ -31,8 +31,8 @@ object TopLevel {
 
     /** The cold-start key for [StartDestination][io.github.wetwicky.gardeno.core.StartDestination]'s answer. */
     fun keyOf(destination: Destination): NavKey = when (destination) {
-        Destination.CATALOGUE -> Catalogue
-        Destination.FROST_DATES -> DatesDeGel
-        Destination.CALENDAR -> Calendrier
+        Destination.CATALOG -> Catalog
+        Destination.FROST_DATES -> FrostDates
+        Destination.CALENDAR -> Calendar
     }
 }

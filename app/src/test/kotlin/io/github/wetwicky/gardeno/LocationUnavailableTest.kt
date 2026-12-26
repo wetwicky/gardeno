@@ -23,12 +23,12 @@ class LocationUnavailableTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Before
-    fun openDatesDeGel() {
-        compose.onNodeWithTag("tab:dates-de-gel").performClick()
+    fun openFrostDates() {
+        compose.onNodeWithTag("tab:frost-dates").performClick()
     }
 
     private fun node(tag: String) = compose.onNodeWithTag(tag).also {
-        compose.onNodeWithTag("screen:dates-de-gel").performScrollToNode(hasTestTag(tag))
+        compose.onNodeWithTag("screen:frost-dates").performScrollToNode(hasTestTag(tag))
     }
 
     private fun assertTheRestOfTheScreenStillWorks() {

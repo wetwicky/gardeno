@@ -42,19 +42,19 @@ class GardenRestartTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     private fun cropRow(id: String) = compose.onNodeWithTag("crop:$id").also {
-        compose.onNodeWithTag("screen:catalogue").performScrollToNode(hasTestTag("crop:$id"))
+        compose.onNodeWithTag("screen:catalog").performScrollToNode(hasTestTag("crop:$id"))
     }
 
     @Test
-    fun theSavedGardenOpensOnTheCalendrierWithTheTomatoTransplantOn3June() {
-        compose.onNodeWithTag("screen:calendrier").assertIsDisplayed()
+    fun theSavedGardenOpensOnTheCalendarWithTheTomatoTransplantOn3June() {
+        compose.onNodeWithTag("screen:calendar").assertIsDisplayed()
         compose.onNodeWithTag("bar:tomatoes:transplant", useUnmergedTree = true)
             .assertContentDescriptionEquals("Tomates — Semis à l'intérieur, puis repiquage après le gel — Repiquage : le 3 juin")
-        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag("line:garlic:plant"))
+        compose.onNodeWithTag("screen:calendar").performScrollToNode(hasTestTag("line:garlic:plant"))
         compose.onNodeWithTag("bar:garlic:plant", useUnmergedTree = true)
             .assertContentDescriptionEquals("Ail — Plantation d'automne des caïeux — Plantation : du 14 octobre au 4 novembre")
 
-        compose.onNodeWithTag("tab:catalogue").performClick()
+        compose.onNodeWithTag("tab:catalog").performClick()
         cropRow("tomatoes").assertIsOn()
         cropRow("garlic").assertIsOn()
         cropRow("peas").assertIsOff()
@@ -69,18 +69,18 @@ class GardenSavedFromTheScreensTest {
 
     @Test
     fun selectingCropsAndTypingFrostDatesSavesThemToGardenJson() {
-        compose.onNodeWithTag("tab:catalogue").performClick()
+        compose.onNodeWithTag("tab:catalog").performClick()
         listOf("tomatoes", "garlic").forEach { id ->
-            compose.onNodeWithTag("screen:catalogue").performScrollToNode(hasTestTag("crop:$id"))
+            compose.onNodeWithTag("screen:catalog").performScrollToNode(hasTestTag("crop:$id"))
             compose.onNodeWithTag("crop:$id").performClick()
         }
-        compose.onNodeWithTag("tab:dates-de-gel").performClick()
+        compose.onNodeWithTag("tab:frost-dates").performClick()
         listOf("field:last-frost" to "29/04", "field:first-frost" to "14/10").forEach { (tag, text) ->
-            compose.onNodeWithTag("screen:dates-de-gel").performScrollToNode(hasTestTag(tag))
+            compose.onNodeWithTag("screen:frost-dates").performScrollToNode(hasTestTag(tag))
             compose.onNodeWithTag(tag).performTextClearance()
             compose.onNodeWithTag(tag).performTextInput(text)
         }
-        compose.onNodeWithTag("screen:dates-de-gel").performScrollToNode(hasTestTag("action:use-typed-dates"))
+        compose.onNodeWithTag("screen:frost-dates").performScrollToNode(hasTestTag("action:use-typed-dates"))
         compose.onNodeWithTag("action:use-typed-dates").performClick()
         val saved = awaitSavedGarden { it.has("firstFrost") && !it.isNull("firstFrost") }
         val ids = saved.getJSONArray("selectedCropIds").let { array -> (0 until array.length()).map(array::getString).toSet() }
