@@ -26,12 +26,12 @@ class CatalogSteps {
     @Then("exactly these crops are listed, with these planting methods:")
     fun exactlyTheseCrops(table: DataTable) {
         val expected = table.asMaps().map { it.getValue("crop") to it.getValue("planting method") }
-        shown.map { crop -> crop.name to crop.methodsLabel } shouldContainExactly expected
+        shown.map { crop -> AcceptanceTestLabels.nameOf(crop.id) to AcceptanceTestLabels.methodsLabel(crop) } shouldContainExactly expected
     }
 
     @Then("none of these crops is listed: {}")
     fun noneListed(names: String) {
         val absent = names.split(",").map { it.trim() }
-        shown.filter { it.name in absent }.shouldBeEmpty()
+        shown.filter { AcceptanceTestLabels.nameOf(it.id) in absent }.shouldBeEmpty()
     }
 }

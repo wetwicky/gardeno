@@ -25,12 +25,12 @@ class PersistenceSteps {
 
     private fun open() = GardenService(frostSource = NearestStationFrostSource(Fixtures.stations()), places = Fixtures.places(), repository = repository)
     private fun names(list: String) = list.split(",", " and ").map { it.trim() }.filter { it.isNotEmpty() }
-    private fun idOf(name: String) = service.catalog().single { it.name == name }.id
+    private fun idOf(name: String) = AcceptanceTestLabels.idOf(name)
     private fun monthDay(text: String) = MonthDay.parse(text.trim(), DateTimeFormatter.ofPattern("d MMMM", Locale.ENGLISH))
     private fun day(text: String) = monthDay(text).atYear(SEASON)
 
     private fun tomatoTransplant() = service.calendar(SEASON)!!
-        .single { it.crop.name == "Tomates" }.events.single { it.step == Step.TRANSPLANT }.start
+        .single { it.crop.id == AcceptanceTestLabels.idOf("Tomates") }.events.single { it.step == Step.TRANSPLANT }.start
 
     @After
     fun closeTheFile() {
@@ -66,7 +66,7 @@ class PersistenceSteps {
 
     @Then("{} are still selected")
     fun stillSelected(list: String) {
-        service.garden().map { it.name }.sorted() shouldContainExactly names(list).sorted()
+        service.garden().map { AcceptanceTestLabels.nameOf(it.id) }.sorted() shouldContainExactly names(list).sorted()
     }
 
     @Then("the frost dates are still {} and {}")
@@ -77,7 +77,7 @@ class PersistenceSteps {
 
     @Then("the garden calendar shows only {}")
     fun calendarShowsOnly(list: String) {
-        service.calendar(SEASON)!!.map { it.crop.name } shouldContainExactly names(list)
+        service.calendar(SEASON)!!.map { AcceptanceTestLabels.nameOf(it.crop.id) } shouldContainExactly names(list)
     }
 
     private companion object {

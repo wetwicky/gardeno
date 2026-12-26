@@ -44,9 +44,4 @@ class DataSourcesTest {
         shouldThrow<IllegalArgumentException> { SourceDates(DataSource.ECCC_NORMALS, day, updated = day) }
     }
 
-    @Test
-    fun `French dates carry the year`() {
-        FrenchDate.format(LocalDate.of(2026, 10, 1)) shouldBe "1er octobre 2026"
-        FrenchDate.format(LocalDate.of(2026, 12, 13)) shouldBe "13 décembre 2026"
-    }
 }

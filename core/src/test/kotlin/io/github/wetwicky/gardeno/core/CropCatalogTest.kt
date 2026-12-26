@@ -2,26 +2,27 @@ package io.github.wetwicky.gardeno.core
 
 import io.github.wetwicky.gardeno.core.PlantingMethod.DIRECT_SOW
 import io.github.wetwicky.gardeno.core.PlantingMethod.FALL_CLOVES
+import io.github.wetwicky.gardeno.core.PlantingMethod.INDOOR_START_TRANSPLANT
 import io.github.wetwicky.gardeno.core.PlantingMethod.INDOOR_START_TRANSPLANT_AFTER_FROST
 import io.github.wetwicky.gardeno.core.PlantingMethod.PERENNIAL_PLANTS
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
-import io.kotest.matchers.string.shouldNotBeEmpty
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotBeEmpty
 import org.junit.jupiter.api.Test
 
 class CropCatalogTest {
     private val catalog = GardenService().catalog()
-    private fun crop(name: String) = catalog.single { it.name == name }
+    private fun crop(id: String) = catalog.single { it.id == CropId(id) }
 
     @Test
-    fun `the catalog lists the 30 crops of the reference table by French name, in French alphabetical order`() {
-        catalog.map { it.name } shouldContainExactly listOf(
-            "Ail", "Aubergines", "Betteraves", "Brocoli", "Carottes", "Cerises de terre",
-            "Chou-fleur", "Choux", "Choux de Bruxelles", "Citrouilles", "Concombres", "Courges",
-            "Courgettes", "Épinards", "Fèves", "Fraises", "Framboises", "Haricots verts",
-            "Laitue", "Maïs", "Navets", "Oignons", "Poireaux", "Pois",
-            "Poivrons", "Pommes de terre", "Radis", "Rhubarbe", "Tomates", "Tomates cerises",
+    fun `the catalog lists all 30 frozen crop ids`() {
+        catalog.map { it.id.value } shouldContainExactly listOf(
+            "garlic", "eggplants", "beets", "broccoli", "carrots", "ground-cherries",
+            "cauliflower", "cabbage", "brussels-sprouts", "pumpkins", "cucumbers", "winter-squash",
+            "zucchini", "spinach", "fava-beans", "strawberries", "raspberries", "green-beans",
+            "lettuce", "corn", "turnips", "onions", "leeks", "peas",
+            "peppers", "potatoes", "radish", "rhubarb", "tomatoes", "cherry-tomatoes",
         )
     }
 
@@ -33,23 +34,18 @@ class CropCatalogTest {
     }
 
     @Test
-    fun `the story examples show the planting method of their source row`() {
-        crop("Tomates").methods shouldContainExactly listOf(INDOOR_START_TRANSPLANT_AFTER_FROST)
-        crop("Radis").methods shouldContainExactly listOf(DIRECT_SOW)
-        crop("Fraises").methods shouldContainExactly listOf(PERENNIAL_PLANTS)
-        crop("Ail").methods shouldContainExactly listOf(FALL_CLOVES)
+    fun `the reference crops expose their declared planting methods`() {
+        crop("tomatoes").methods shouldContainExactly listOf(INDOOR_START_TRANSPLANT_AFTER_FROST)
+        crop("radish").methods shouldContainExactly listOf(DIRECT_SOW)
+        crop("strawberries").methods shouldContainExactly listOf(PERENNIAL_PLANTS)
+        crop("garlic").methods shouldContainExactly listOf(FALL_CLOVES)
+        crop("lettuce").methods shouldContainExactly listOf(INDOOR_START_TRANSPLANT, DIRECT_SOW)
     }
 
     @Test
-    fun `woody crops and asparagus from the old ICS are absent`() {
-        val absent = listOf("Cerises", "Bleuets", "Mûres", "Groseilles", "Cassis", "Pommes", "Poires", "Prunes", "Asperges")
-        catalog.filter { it.name in absent }.shouldBeEmpty()
-    }
-
-    @Test
-    fun `a crop with two methods has them joined by ou in its methods label`() {
-        crop("Laitue").methodsLabel shouldBe "Semis à l'intérieur, puis repiquage ou Semis direct"
-        crop("Tomates").methodsLabel shouldBe "Semis à l'intérieur, puis repiquage après le gel"
+    fun `woody crops and asparagus are absent from the catalog`() {
+        val absent = setOf("cherries", "blueberries", "blackberries", "currants", "apples", "pears", "plums", "asparagus")
+        catalog.filter { it.id.value in absent }.shouldBeEmpty()
     }
 
     @Test
@@ -64,6 +60,6 @@ class CropCatalogTest {
 
     @Test
     fun `every crop's windows use exactly its declared methods`() {
-        catalog.forEach { crop -> (crop.name to crop.windows.map { it.method }.toSet()) shouldBe (crop.name to crop.methods.toSet()) }
+        catalog.forEach { crop -> (crop.id to crop.windows.map { it.method }.toSet()) shouldBe (crop.id to crop.methods.toSet()) }
     }
 }

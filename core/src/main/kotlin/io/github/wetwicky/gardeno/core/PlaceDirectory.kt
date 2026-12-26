@@ -14,11 +14,7 @@ data class Place(
     val region: String? = null,
     val lat: Double,
     val lon: Double,
-) {
-    /** « Nom — type, municipalité (région) », which tells homonyms apart. */
-    val label: String
-        get() = "$name — ${type.lowercase()}, $municipality" + (region?.let { " ($it)" } ?: "")
-}
+)
 
 /** Offline search over the bundled places (ADR 0003). Nothing leaves the device. [sources] credits CTQ and MAMH. */
 class PlaceDirectory(private val places: List<Place>, val sources: List<SourceDates> = emptyList()) {
@@ -33,7 +29,10 @@ class PlaceDirectory(private val places: List<Place>, val sources: List<SourceDa
                 compareBy<Pair<Place, List<String>>>(
                     { (place, _) -> if (place.type in MUNICIPAL_TYPES) 0 else 1 },
                     { (_, nameTokens) -> if (nameTokens == wanted) 0 else 1 },
-                    { (place, _) -> place.label },
+                    { (place, _) -> place.name },
+                    { (place, _) -> place.type },
+                    { (place, _) -> place.municipality },
+                    { (place, _) -> place.region.orEmpty() },
                 ),
             )
             .take(limit)

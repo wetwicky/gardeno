@@ -2,6 +2,7 @@ package io.github.wetwicky.gardeno.core
 
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 
@@ -12,7 +13,11 @@ class PlaceDirectoryTest {
 
     @Test
     fun `quebec finds the city of Québec first`() {
-        first("quebec").label shouldBe "Québec — ville, Québec (Capitale-Nationale)"
+        val place = first("quebec")
+        place.name shouldBe "Québec"
+        place.type shouldBe "Ville"
+        place.municipality shouldBe "Québec"
+        place.region shouldBe "Capitale-Nationale"
     }
 
     @Test
@@ -28,22 +33,29 @@ class PlaceDirectoryTest {
 
     @Test
     fun `ste foy finds the Sainte-Foy sector of Québec`() {
-        first("ste foy").label shouldBe "Sainte-Foy — secteur, Québec (Capitale-Nationale)"
+        val place = first("ste foy")
+        place.name shouldBe "Sainte-Foy"
+        place.type shouldBe "Secteur"
+        place.municipality shouldBe "Québec"
+        place.region shouldBe "Capitale-Nationale"
         first("Ste. Foy").name shouldBe "Sainte-Foy"
         first("sainte-f").name shouldBe "Sainte-Foy"
     }
 
     @Test
     fun `homonyms are told apart by municipality and region`() {
-        places.search("lac fictif").map { it.label } shouldContainExactly listOf(
-            "Lac-Fictif — hameau, Québec (Capitale-Nationale)",
-            "Lac-Fictif — hameau, Saint-Jérôme (Laurentides)",
+        places.search("lac fictif").map { Triple(it.name, it.municipality, it.region) } shouldContainExactly listOf(
+            Triple("Lac-Fictif", "Québec", "Capitale-Nationale"),
+            Triple("Lac-Fictif", "Saint-Jérôme", "Laurentides"),
         )
     }
 
     @Test
-    fun `a place without a region shows its municipality only`() {
-        first("lieu fictif").label shouldBe "Lieu Fictif — lieu-dit, Territoire fictif"
+    fun `a place without a region has a null region`() {
+        val place = first("lieu fictif")
+        place.name shouldBe "Lieu Fictif"
+        place.municipality shouldBe "Territoire fictif"
+        place.region.shouldBeNull()
     }
 
     @Test

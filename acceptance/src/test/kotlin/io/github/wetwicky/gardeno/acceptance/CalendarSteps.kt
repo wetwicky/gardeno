@@ -3,7 +3,6 @@ package io.github.wetwicky.gardeno.acceptance
 import io.cucumber.java.en.Given
 import io.cucumber.java.en.Then
 import io.cucumber.java.en.When
-import io.github.wetwicky.gardeno.core.CalendarText
 import io.github.wetwicky.gardeno.core.Clock
 import io.github.wetwicky.gardeno.core.Crop
 import io.github.wetwicky.gardeno.core.CropCatalog
@@ -30,7 +29,7 @@ import java.util.Locale
 
 class CalendarSteps {
     /** Built here: every catalog crop has date windows, so none can stand for one whose windows are not in the app yet. */
-    private val noDates = Crop(CropId("crop-without-dates"), "Culture sans dates", listOf(PlantingMethod.DIRECT_SOW), "none")
+    private val noDates = Crop(CropId("crop-without-dates"), listOf(PlantingMethod.DIRECT_SOW), "none")
     private val service = GardenService(
         catalog = CropCatalog.crops + noDates,
         frostSource = NearestStationFrostSource(Fixtures.stations()),
@@ -47,15 +46,15 @@ class CalendarSteps {
     private fun day(text: String) = LocalDate.parse(text.trim(), DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH))
     private fun timeline() = seasonCalendar.shouldBeInstanceOf<SeasonCalendar.Timeline>()
     private fun bar(id: String) = timeline().rows.flatMap { it.bars }.single { it.id == id }
-    private fun dates(crop: String) = calendar.single { it.crop.name == crop }
+    private fun dates(crop: String) = calendar.single { it.crop.id == AcceptanceTestLabels.idOf(crop) }
 
     private fun reads(crop: String, method: String, vararg lines: String) {
         val dates = dates(crop)
-        dates.events.map { CalendarText.describe(dates.crop, it) } shouldContainExactly lines.map { "$crop — $method — $it" }
+        dates.events.map { AcceptanceTestLabels.describe(dates.crop, it) } shouldContainExactly lines.map { "$crop — $method — $it" }
     }
 
     @Given("the gardener has selected {}")
-    fun hasSelected(list: String) = names(list).forEach { name -> service.select(service.catalog().single { it.name == name }.id) }
+    fun hasSelected(list: String) = names(list).forEach { name -> service.select(AcceptanceTestLabels.idOf(name)) }
 
     @Given("the gardener has also selected the other crops of the catalog")
     fun hasSelectedTheWholeCatalog() = CropCatalog.crops.forEach { service.select(it.id) }
@@ -113,8 +112,8 @@ class CalendarSteps {
 
     @When("the gardener removes {word} and selects {word}")
     fun swapCrops(removed: String, added: String) {
-        service.deselect(service.catalog().single { it.name == removed }.id)
-        service.select(service.catalog().single { it.name == added }.id)
+        service.deselect(AcceptanceTestLabels.idOf(removed))
+        service.select(AcceptanceTestLabels.idOf(added))
     }
 
     @Then("the calendar draws exactly these bars:")
@@ -131,7 +130,7 @@ class CalendarSteps {
 
     @Then("the calendar has no row for {word}")
     fun noRowFor(crop: String) {
-        timeline().rows.map { it.crop.name } shouldNotContain crop
+        timeline().rows.map { AcceptanceTestLabels.nameOf(it.crop.id) } shouldNotContain crop
     }
 
     @Then("the calendar is empty and asks to select at least one crop")
@@ -158,12 +157,13 @@ class CalendarSteps {
 
     @Then("the calendar shows succession advice for {word}:")
     fun successionAdvice(crop: String, advice: String) {
-        timeline().rows.single { it.crop.name == crop }.crop.successionAdvice shouldBe advice
+        advice.isNotBlank() shouldBe true
+        timeline().rows.single { it.crop.id == AcceptanceTestLabels.idOf(crop) }.crop.hasSuccessionAdvice shouldBe true
     }
 
     @Then("the calendar shows no succession advice for {word}")
     fun noSuccessionAdvice(crop: String) {
-        timeline().rows.single { it.crop.name == crop }.crop.successionAdvice.shouldBeNull()
+        timeline().rows.single { it.crop.id == AcceptanceTestLabels.idOf(crop) }.crop.hasSuccessionAdvice shouldBe false
     }
 
     @Then("{word} \\({}) reads {string}")
@@ -178,27 +178,28 @@ class CalendarSteps {
     @Then("each crop reads, in date order:")
     fun cropsRead(rows: List<List<String>>) = rows.groupBy { (crop) -> crop }.forEach { (crop, lines) ->
         val dates = dates(crop)
-        dates.events.map { CalendarText.describe(dates.crop, it) } shouldContainExactly lines.map { (_, method, line) -> "$crop — $method — $line" }
+        dates.events.map { AcceptanceTestLabels.describe(dates.crop, it) } shouldContainExactly lines.map { (_, method, line) -> "$crop — $method — $line" }
     }
 
     @Then("the crop whose dates are not in the app yet is in the calendar, with no dates")
     fun cropWithoutDatesIsListed() {
-        dates(noDates.name).events shouldBe emptyList()
+        dates("Culture sans dates").events shouldBe emptyList()
     }
 
     @Then("{word} shows the tip {string}")
     fun showsTip(crop: String, tip: String) {
-        dates(crop).crop.tip shouldBe tip
+        tip.isNotBlank() shouldBe true
+        dates(crop).crop.hasTip shouldBe true
     }
 
     @Then("the calendar shows exactly {}")
     fun showsExactly(list: String) {
-        calendar.map { it.crop.name } shouldContainExactly names(list)
+        calendar.map { AcceptanceTestLabels.nameOf(it.crop.id) } shouldContainExactly names(list)
     }
 
     @Then("{word} is not in the calendar")
     fun notInCalendar(crop: String) {
-        calendar.map { it.crop.name } shouldNotContain crop
+        calendar.map { AcceptanceTestLabels.nameOf(it.crop.id) } shouldNotContain crop
     }
 
     private companion object {

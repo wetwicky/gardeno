@@ -129,14 +129,4 @@ sealed interface ProvenanceText {
     }
 }
 
-/** The words shown next to a station date: « médiane 1947–2012 » or « moyenne, normale 1991–2020 ». */
-object ProvenanceLabel {
-    fun of(provenance: FrostProvenance): String {
-        val years = "${provenance.period.firstYear}–${provenance.period.lastYear}"
-        return when {
-            provenance.statistic == FrostStatistic.MEAN && provenance.period.isNormal19912020 -> "moyenne, normale $years"
-            provenance.statistic == FrostStatistic.MEAN -> "moyenne $years"
-            else -> "médiane $years"
-        }
-    }
-}
+

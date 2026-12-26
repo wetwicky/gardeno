@@ -16,7 +16,7 @@ class SelectionSteps {
     private var exported: String? = null
 
     private fun names(list: String) = list.split(",", " and ").map { it.trim() }.filter { it.isNotEmpty() }
-    private fun idOf(name: String) = service.catalog().single { it.name == name }.id
+    private fun idOf(name: String) = AcceptanceTestLabels.idOf(name)
 
     @Given("the catalog is visible and no crop is selected")
     fun catalogVisibleNothingSelected() {
@@ -31,18 +31,18 @@ class SelectionSteps {
 
     @Then("the garden contains exactly {}")
     fun gardenContainsExactly(list: String) {
-        service.garden().map { it.name } shouldContainExactly names(list)
+        service.garden().map { AcceptanceTestLabels.nameOf(it.id) } shouldContainExactly names(list)
     }
 
     @Then("{} is not in the garden")
     fun notInGarden(name: String) {
-        service.garden().map { it.name } shouldNotContain name
+        service.garden().map { AcceptanceTestLabels.nameOf(it.id) } shouldNotContain name
     }
 
     @When("the gardener exports the selected crops for last frost 29 April and first frost 14 October")
     fun exportSelection() {
         service.setManualFrost(MonthDay.of(4, 29), MonthDay.of(10, 14))
-        exported = IcsExport.generate(service.seasonCalendar(2026), service.gardenId)
+        exported = IcsExport.generate(service.seasonCalendar(2026), service.gardenId, AcceptanceTestLabels.icsTextProvider)
     }
 
     @Then("the export contains Tomates and Ail but not Pois")

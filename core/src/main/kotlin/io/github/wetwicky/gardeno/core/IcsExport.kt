@@ -15,20 +15,6 @@ interface IcsTextProvider {
 
 /** Exports the same bars shown in the selected season, without yearly recurrence. */
 object IcsExport {
-    fun generate(calendar: SeasonCalendar, gardenId: UUID): String? {
-        val timeline = calendar as? SeasonCalendar.Timeline ?: return null
-        val names = timeline.rows.associate { it.crop.id to it.crop.name }
-        return generate(
-            calendar = calendar,
-            gardenId = gardenId,
-            text = object : IcsTextProvider {
-                override fun summary(crop: CropId, step: Step): String = "${names.getValue(crop)} — ${step.label}"
-                override fun description(method: PlantingMethod): String = method.label
-                override val languageTag: String = "FR"
-            },
-        )
-    }
-
     fun generate(calendar: SeasonCalendar, gardenId: UUID, text: IcsTextProvider): String? {
         val timeline = calendar as? SeasonCalendar.Timeline ?: return null
         if (timeline.rows.none { it.bars.isNotEmpty() }) return null
