@@ -16,6 +16,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 /**
  * The accessible name of a selection checkbox identifies the crop,
@@ -24,6 +25,7 @@ import org.junit.runner.RunWith
  * inside it (a wired inner Checkbox would be an unnamed checkbox).
  */
 @RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "fr-rCA")
 class AccessibleNameTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()

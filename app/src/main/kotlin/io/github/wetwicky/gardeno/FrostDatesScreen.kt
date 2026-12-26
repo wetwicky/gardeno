@@ -17,16 +17,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import io.github.wetwicky.gardeno.core.FrenchDate
-import io.github.wetwicky.gardeno.core.FrostDate
 import io.github.wetwicky.gardeno.core.FrostSuggestion
 import io.github.wetwicky.gardeno.core.Place
-import io.github.wetwicky.gardeno.core.ProvenanceLabel
+import io.github.wetwicky.gardeno.core.TypedMonthDay
 import java.time.MonthDay
-import java.util.Locale
 
 /**
  * Displays the active frost dates, station or grid suggestions from location or place search (source, statistic and
@@ -43,6 +41,8 @@ fun FrostDatesScreen(
     onTypedDates: (MonthDay, MonthDay) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    val locale = currentLocale()
     var query by rememberSaveable { mutableStateOf("") }
     var typedLast by rememberSaveable { mutableStateOf("") }
     var typedFirst by rememberSaveable { mutableStateOf("") }
@@ -53,8 +53,8 @@ fun FrostDatesScreen(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item { Title(stringResource(R.string.frost_used_title)) }
-        item { Line("frost:used-last", stringResource(R.string.frost_last, used(state.lastFrost))) }
-        item { Line("frost:used-first", stringResource(R.string.frost_first, used(state.firstFrost))) }
+        item { Line("frost:used-last", stringResource(R.string.frost_last, formatUsedFrostDate(state.lastFrost, context, locale))) }
+        item { Line("frost:used-first", stringResource(R.string.frost_first, formatUsedFrostDate(state.firstFrost, context, locale))) }
 
         item { Title(stringResource(R.string.frost_suggest_title)) }
         if (!state.hasFrostData) {
@@ -80,7 +80,7 @@ fun FrostDatesScreen(
             }
             items(state.places, key = { "place:${it.id}" }) { place ->
                 Text(
-                    text = place.label,
+                    text = formatPlaceLabel(place, context, locale),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { query = place.name; onPlaceChosen(place) }
@@ -121,8 +121,8 @@ fun FrostDatesScreen(
         item {
             Button(
                 onClick = {
-                    val last = FrenchDate.parse(typedLast)
-                    val first = FrenchDate.parse(typedFirst)
+                    val last = TypedMonthDay.parse(typedLast)
+                    val first = TypedMonthDay.parse(typedFirst)
                     typedError = last == null || first == null
                     if (last != null && first != null) onTypedDates(last, first)
                 },
@@ -138,6 +138,8 @@ private fun FrostSuggestionCard(
     onAcceptSuggestion: () -> Unit,
     onAcceptStationAlternative: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val locale = currentLocale()
     val heading = when (suggestion) {
         is FrostSuggestion.Station -> stringResource(
             R.string.frost_suggestion_station,
@@ -155,12 +157,12 @@ private fun FrostSuggestionCard(
     Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Text(
             heading,
-            modifier = Modifier.padding(16.dp, 16.dp, 16.dp, 4.dp)
+            modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 4.dp)
                 .testTag(if (suggestion is FrostSuggestion.Grid) "frost:suggestion-grid" else "frost:suggestion-station"),
         )
         if (distanceKm != null) {
             Text(
-                stringResource(R.string.frost_suggestion_distance, String.format(Locale.FRANCE, "%.1f", distanceKm)),
+                stringResource(R.string.frost_suggestion_distance, formatDistance(distanceKm, locale)),
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("frost:suggestion-distance"),
             )
         }
@@ -172,11 +174,11 @@ private fun FrostSuggestionCard(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("frost:uncertainty-unavailable"),
         )
         Text(
-            stringResource(R.string.frost_last, withLabel(suggestion.lastFrost)),
+            stringResource(R.string.frost_last, formatSuggestedFrostDate(suggestion.lastFrost, context, locale)),
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("frost:suggestion-last"),
         )
         Text(
-            stringResource(R.string.frost_first, withLabel(suggestion.firstFrost)),
+            stringResource(R.string.frost_first, formatSuggestedFrostDate(suggestion.firstFrost, context, locale)),
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("frost:suggestion-first"),
         )
         Button(
@@ -194,23 +196,13 @@ private fun FrostSuggestionCard(
                     stringResource(
                         R.string.frost_station_alternative,
                         stationAlternative.lastFrost.provenance.stationName,
-                        String.format(Locale.FRANCE, "%.1f", stationAlternative.distanceKm),
+                        formatDistance(stationAlternative.distanceKm, locale),
                     ),
                 )
             }
         }
     }
 }
-
-@Composable
-private fun used(date: FrostDate?): String = when (date) {
-    null -> stringResource(R.string.frost_none)
-    is FrostDate.Manual -> "${FrenchDate.format(date.date)} — ${stringResource(R.string.frost_typed)}"
-    is FrostDate.FromStation -> "${withLabel(date)}, ${stringResource(R.string.frost_from_station, date.provenance.stationName)}"
-    is FrostDate.FromGrid -> "${withLabel(date)}, grille AAFC ${date.provenance.resolutionKm.toInt()} km"
-}
-
-private fun withLabel(date: FrostDate.Suggested) = "${FrenchDate.format(date.date)} — ${ProvenanceLabel.of(date.provenance)}"
 
 @Composable
 private fun Title(text: String) =

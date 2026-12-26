@@ -34,10 +34,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 import org.robolectric.Shadows.shadowOf
 
 /** Tapping a calendar line opens a bottom sheet explaining why the date was chosen. */
 @RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "fr-rCA")
 class DateExplanationSheetTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
@@ -86,7 +88,7 @@ class DateExplanationSheetTest {
         compose.onNodeWithTag("explain:rule").assertTextEquals("Dernier gel 29 avril + 5 semaines")
         compose.onNodeWithTag("explain:frost").assertTextEquals("Dernier gel : 29 avril — date entrée")
         compose.onNodeWithTag("explain:source").assertTextEquals(
-            "Rapport de recherche de Fouine, 22 novembre 2026, section 3, ligne « Tomatoes ».",
+            "Rapport de recherche agronomique, 22 novembre 2026, section 3, ligne « Tomatoes ».",
         )
         compose.onNodeWithTag("explain:source-note").assertTextEquals(
             "Repères généraux pour le Québec (confiance moyenne) : ajustez selon votre microclimat.",
@@ -156,7 +158,7 @@ class DateExplanationSheetTest {
         compose.onNodeWithTag("explain:rule").assertTextEquals("Du premier gel, 14 octobre, à 3 semaines après")
         compose.onNodeWithTag("explain:frost").assertTextEquals("Premier gel : 14 octobre — date entrée")
         compose.onNodeWithTag("explain:source").assertTextEquals(
-            "Rapport de recherche de Fouine, 22 novembre 2026, section 3, ligne « Garlic ».",
+            "Rapport de recherche agronomique, 22 novembre 2026, section 3, ligne « Garlic ».",
         )
     }
 

@@ -133,7 +133,7 @@ private fun CalendarRoute(state: GardenUiState, viewModel: GardenViewModel) {
         onNextSeason = viewModel::onNextSeason,
         onCurrentSeason = viewModel::onCurrentSeason,
         onExport = {
-            val content = viewModel.exportCalendar()
+            val content = viewModel.exportCalendar(AndroidIcsTextProvider(context))
             if (content != null) {
                 pendingExport = content
                 exportFailed = false
@@ -166,7 +166,7 @@ private fun BottomBar(current: NavKey, onSelect: (NavKey) -> Unit) {
     }
 }
 
-/** Asks for coarse location only when the gardener taps « Utiliser ma position » (ADR 0003). */
+/** Asks for coarse location only when the gardener taps Use my location (ADR 0003). */
 @Composable
 private fun FrostDatesRoute(state: GardenUiState, viewModel: GardenViewModel) {
     val context = LocalContext.current

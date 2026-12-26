@@ -15,10 +15,12 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 import org.robolectric.Shadows.shadowOf
 
 /** Frost dates screen tests using the reference fixture and a fake location near Dorval. */
 @RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "fr-rCA")
 class FrostDatesScreenTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
@@ -88,7 +90,7 @@ class FrostDatesScreenTest {
         node("action:use-typed-dates").performClick()
 
         node("frost:used-last").assertTextContains("Dernier gel : 2 mai — date entrée")
-        node("frost:used-first").assertTextContains("Premier gel : 1er octobre — date entrée")
+        node("frost:used-first").assertTextContains("Premier gel : 1 octobre — date entrée")
     }
 
     @Test

@@ -11,9 +11,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 /** ADR 0010: a bottom bar, the cold-start destination, back to the start destination, then out of the app. */
 @RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "fr-rCA")
 class NavigationTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()

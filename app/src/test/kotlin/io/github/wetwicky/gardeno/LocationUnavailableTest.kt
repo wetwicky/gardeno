@@ -18,6 +18,7 @@ import org.robolectric.annotation.Config
 
 /** ADR 0003: when location is refused or unavailable, place search and typed dates remain usable. */
 @RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "fr-rCA")
 class LocationUnavailableTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
@@ -48,7 +49,7 @@ class LocationUnavailableTest {
     }
 
     @Test
-    @Config(application = NoLocationGardenApp::class)
+    @Config(application = NoLocationGardenApp::class, qualifiers = "fr-rCA")
     fun aLocationThatCannotBeFoundSaysSoAndKeepsPlaceSearchAndTypedDates() {
         shadowOf(compose.activity.application).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
 

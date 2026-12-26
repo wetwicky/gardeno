@@ -16,12 +16,14 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 /**
  * About screen credits the bundled data sources with the consultation and update dates of the shipped files.
  * The Robolectric fixture says: consulted 15 January 2026; CTQ updated 1 October 2025; MAMH updated 10 January 2026.
  */
 @RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "fr-rCA")
 class AboutScreenTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
@@ -60,7 +62,7 @@ class AboutScreenTest {
     @Test
     fun theCommissionDeToponymieIsCreditedWithItsUpdateAndConsultationDates() {
         credit("credit:ctq-toponymes").assertTextEquals(
-            "COMMISSION DE TOPONYMIE. Toponymes officiels, [Jeu de données], dans Données Québec, 2016, mis à jour le 1er octobre 2025. " +
+            "COMMISSION DE TOPONYMIE. Toponymes officiels, [Jeu de données], dans Données Québec, 2016, mis à jour le 1 octobre 2025. " +
                 "[https://www.donneesquebec.ca/recherche/dataset/toponymes-officiels], (consulté le 15 janvier 2026). " +
                 "Contenu soumis à la licence CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).",
         )

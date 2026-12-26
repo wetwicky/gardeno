@@ -36,7 +36,7 @@ class PreviousSessionGardenApp : FixtureGardenApp() {
 
 /** A cold start restores the garden saved during the previous launch (ADR 0004, ADR 0010). */
 @RunWith(AndroidJUnit4::class)
-@Config(application = PreviousSessionGardenApp::class)
+@Config(application = PreviousSessionGardenApp::class, qualifiers = "fr-rCA")
 class GardenRestartTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
@@ -63,6 +63,7 @@ class GardenRestartTest {
 
 /** Changes made on the screens are persisted to garden.json for the next launch. */
 @RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "fr-rCA")
 class GardenSavedFromTheScreensTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
@@ -104,6 +105,7 @@ fun awaitSavedGarden(expected: (JSONObject) -> Boolean): JSONObject {
 
 /** The app's own container (not a test one) saves to garden.json. It reads no frost value, fixture or generated. */
 @RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "fr-rCA")
 class ProductionContainerSavesTest {
     @Test
     fun theContainerBuiltFromAssetsSavesTheSelectionToGardenJson() {

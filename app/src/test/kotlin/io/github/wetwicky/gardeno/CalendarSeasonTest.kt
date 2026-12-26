@@ -36,7 +36,7 @@ class NewYearsEveGardenApp : FixtureGardenApp() {
 
 /** ADR 0007: opening the calendar shows the current season, which rolls over on 1 January. */
 @RunWith(AndroidJUnit4::class)
-@Config(application = NewYearsEveGardenApp::class)
+@Config(application = NewYearsEveGardenApp::class, qualifiers = "fr-rCA")
 class CalendarSeasonTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()

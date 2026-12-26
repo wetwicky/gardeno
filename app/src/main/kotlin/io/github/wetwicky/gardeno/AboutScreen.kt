@@ -8,15 +8,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withLink
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.wetwicky.gardeno.core.DataSource
-import io.github.wetwicky.gardeno.core.FrenchDate
 import io.github.wetwicky.gardeno.core.SourceDates
 
 /**
@@ -25,14 +24,15 @@ import io.github.wetwicky.gardeno.core.SourceDates
  */
 @Composable
 fun AboutScreen(sources: List<SourceDates>, modifier: Modifier = Modifier) {
+    val locale = currentLocale()
     LazyColumn(
         modifier = modifier.testTag("screen:about").padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { Text(stringResource(R.string.about_title), style = MaterialTheme.typography.titleLarge) }
         items(sources.sortedBy { it.source }, key = { it.source }) { dates ->
-            val consulted = FrenchDate.format(dates.consulted)
-            val updated = dates.updated?.let(FrenchDate::format)
+            val consulted = formatFullDate(dates.consulted, locale)
+            val updated = dates.updated?.let { formatFullDate(it, locale) }
             val (tag, text) = when (dates.source) {
                 DataSource.ECCC_NORMALS -> "eccc-normals" to stringResource(R.string.about_eccc, consulted)
                 DataSource.AAFC_FROST_GRID -> "aafc-frost-grid" to stringResource(R.string.about_aafc, consulted)

@@ -16,7 +16,7 @@ import org.robolectric.annotation.Config
 
 /** A build whose frost-data assets are missing: typed dates still work. */
 @RunWith(AndroidJUnit4::class)
-@Config(application = NoFrostDataGardenApp::class)
+@Config(application = NoFrostDataGardenApp::class, qualifiers = "fr-rCA")
 class NoFrostDataTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()

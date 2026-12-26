@@ -9,6 +9,7 @@ import io.github.wetwicky.gardeno.core.FrostSuggestion
 import io.github.wetwicky.gardeno.core.GardenService
 import io.github.wetwicky.gardeno.core.GardenState
 import io.github.wetwicky.gardeno.core.IcsExport
+import io.github.wetwicky.gardeno.core.IcsTextProvider
 import io.github.wetwicky.gardeno.core.LocationProvider
 import io.github.wetwicky.gardeno.core.Place
 import io.github.wetwicky.gardeno.core.SeasonCalendar
@@ -19,7 +20,7 @@ import kotlinx.coroutines.flow.update
 import java.time.MonthDay
 
 /**
- * What the screens show (ADR 0010). [suggestion] and [places] are the Dates de gel screen's pending choices.
+ * What the screens show (ADR 0010). [suggestion] and [places] are the Frost dates screen's pending choices.
  * [calendar] is the Calendar for the selected preview season.
  */
 data class GardenUiState(
@@ -56,7 +57,7 @@ class GardenViewModel(
 
     val gardenState: GardenState get() = service.state
 
-    fun exportCalendar(): String? = IcsExport.generate(state.value.calendar, service.gardenId)
+    fun exportCalendar(text: IcsTextProvider): String? = IcsExport.generate(state.value.calendar, service.gardenId, text)
 
     init {
         refresh()

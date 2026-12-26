@@ -100,7 +100,7 @@ class LocalizationTest {
             }
         }
         compose.onNodeWithTag("calendar:season").assertTextContains("Season 2026")
-        compose.onNodeWithTag("line:tomatoes:transplant:2026-06-03").performClick()
+        compose.onNodeWithTag("line:tomatoes:transplant").performClick()
         compose.onNodeWithTag("explain:crop").assertTextContains("Tomatoes")
         compose.onNodeWithTag("explain:dates").assertTextContains("Transplant: June 3")
         compose.onNodeWithTag("explain:rule").assertTextContains("Last frost April 29 + 5 weeks")
@@ -111,12 +111,12 @@ class LocalizationTest {
     @Config(qualifiers = "en-rCA")
     fun englishAboutScreenDisplaysOglCanadaNotice() {
         val sources = listOf(
-            SourceDates(DataSource.ECCC_NORMALS, consulted = LocalDate.of(2026, 1, 15)),
-            SourceDates(DataSource.AAFC_FROST_GRID, consulted = LocalDate.of(2026, 1, 15)),
+            SourceDates(DataSource.ECCC_NORMALS, consulted = LocalDate.of(2026, 1, 15), updated = null),
+            SourceDates(DataSource.AAFC_FROST_GRID, consulted = LocalDate.of(2026, 1, 15), updated = null),
         )
         compose.setContent { MaterialTheme { AboutScreen(sources) } }
         compose.onNodeWithTag("credit:eccc-normals")
-            .assertTextContains("Contains information licensed under the Open Government Licence – Canada.", substring = true)
+            .assertTextContains("Contains information licensed under the Open Government Licence – Canada", substring = true)
     }
 
     @Test
@@ -172,7 +172,7 @@ class LocalizationTest {
             }
         }
         compose.onNodeWithTag("screen:calendar").assertIsDisplayed()
-        compose.onNodeWithTag("line:tomatoes:transplant:2026-06-03").assertIsDisplayed()
+        compose.onNodeWithTag("line:tomatoes:transplant").assertIsDisplayed()
     }
 
     @Test
@@ -192,6 +192,6 @@ class LocalizationTest {
             }
         }
         compose.onNodeWithTag("screen:calendar").assertIsDisplayed()
-        compose.onNodeWithTag("line:tomatoes:transplant:2026-06-03").assertIsDisplayed()
+        compose.onNodeWithTag("line:tomatoes:transplant").assertIsDisplayed()
     }
 }

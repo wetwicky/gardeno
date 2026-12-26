@@ -12,9 +12,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 /** Crop selection state shown on the catalog rows (ADR 0010). */
 @RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "fr-rCA")
 class CropSelectionTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()

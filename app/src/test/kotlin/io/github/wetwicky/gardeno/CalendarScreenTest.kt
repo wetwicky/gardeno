@@ -22,11 +22,13 @@ import org.junit.Test
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 import org.robolectric.Shadows.shadowOf
 import java.io.File
 
 /** Calendar screen: a season timeline with one tagged bar per planting window (ADR 0008). */
 @RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "fr-rCA")
 class CalendarScreenTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
@@ -84,7 +86,7 @@ class CalendarScreenTest {
         openCalendar()
 
         assertOneNode("bar:peas:sow")
-        bar("bar:peas:sow", "Pois — Semis direct — Semis : du 1er avril au 29 avril").assertWidthIsEqualTo(DayWidth * 29)
+        bar("bar:peas:sow", "Pois — Semis direct — Semis : du 1 avril au 29 avril").assertWidthIsEqualTo(DayWidth * 29)
     }
 
     @Test
@@ -93,10 +95,10 @@ class CalendarScreenTest {
         typeFrostDates("29/04", "14/10")
         openCalendar()
 
-        bar("bar:peas:sow", "Pois — Semis direct — Semis : du 1er avril au 29 avril")
+        bar("bar:peas:sow", "Pois — Semis direct — Semis : du 1 avril au 29 avril")
         bar("bar:radish:sow", "Radis — Semis direct — Semis : du 29 avril au 6 mai")
         bar("bar:green-beans:sow", "Haricots verts — Semis direct après le gel — Semis : du 13 mai au 27 mai")
-        bar("bar:strawberries:plant", "Fraises — Vivace : plants achetés, plantés une fois — Plantation : du 1er avril au 15 avril")
+        bar("bar:strawberries:plant", "Fraises — Vivace : plants achetés, plantés une fois — Plantation : du 1 avril au 15 avril")
         node("tip:strawberries").assertTextEquals(
             "Pour établir ou renouveler une fraisière, pas un semis annuel. La plantation d'automne n'est pas recommandée.",
         )
@@ -158,9 +160,9 @@ class CalendarScreenTest {
         typeFrostDates("29/04", "14/10")
         openCalendar()
 
-        bar("bar:raspberries:plant", "Framboises — Vivace : cannes, plantées une fois — Plantation : du 1er avril au 15 avril")
+        bar("bar:raspberries:plant", "Framboises — Vivace : cannes, plantées une fois — Plantation : du 1 avril au 15 avril")
         node("tip:raspberries").assertTextEquals("Pour établir ou renouveler une plantation de framboisiers, pas un semis annuel.")
-        bar("bar:rhubarb:plant", "Rhubarbe — Vivace : couronnes ou divisions, plantées une fois — Plantation : du 1er avril au 15 avril")
+        bar("bar:rhubarb:plant", "Rhubarbe — Vivace : couronnes ou divisions, plantées une fois — Plantation : du 1 avril au 15 avril")
         node("tip:rhubarb").assertTextEquals(
             "Pour établir ou renouveler une plantation de rhubarbe à partir de couronnes ou de divisions, pas un semis annuel.",
         )

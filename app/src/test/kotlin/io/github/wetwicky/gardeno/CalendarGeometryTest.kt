@@ -20,9 +20,11 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 /** ADR 0008: bars and month labels sit on their days, and the axis and rows scroll together. */
 @RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "fr-rCA")
 class CalendarGeometryTest {
     @get:Rule
     val compose = createComposeRule()

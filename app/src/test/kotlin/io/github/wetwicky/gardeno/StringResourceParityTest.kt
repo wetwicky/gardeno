@@ -39,8 +39,7 @@ class StringResourceParityTest {
     }
 
     private fun args(text: String): List<String> =
-        formatArg.findAll(text)
-            .filter { it.value != "%%" }
+        formatArg.findAll(text.replace("%%", ""))
             .map { it.groupValues[1].ifEmpty { "next" } + it.value.last() }
             .sorted()
             .toList()

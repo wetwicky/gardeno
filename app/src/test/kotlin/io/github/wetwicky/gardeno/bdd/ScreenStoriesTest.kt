@@ -26,6 +26,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 private object ScreenScenario {
     var compose: ComposeTestRule? = null
@@ -33,6 +34,7 @@ private object ScreenScenario {
 }
 
 @RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "fr-rCA")
 class ScreenStoriesTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
@@ -206,7 +208,7 @@ class DateExplanationSteps {
         compose.onNodeWithTag("explain:dates").assertTextEquals("Repiquage : le 3 juin")
         compose.onNodeWithTag("explain:rule").assertTextEquals("Dernier gel 29 avril + 5 semaines")
         compose.onNodeWithTag("explain:source").assertTextEquals(
-            "Rapport de recherche de Fouine, 22 novembre 2026, section 3, ligne « Tomatoes ».",
+            "Rapport de recherche agronomique, 22 novembre 2026, section 3, ligne « Tomatoes ».",
         )
         compose.onNodeWithTag("explain:source-note").assertTextEquals(
             "Repères généraux pour le Québec (confiance moyenne) : ajustez selon votre microclimat.",
@@ -289,7 +291,7 @@ class CalendarScreenSteps {
 
     @Then("Pois appears as one bar from 1 April to 29 April")
     fun showsPeaWindowAsOneBar() {
-        bar("bar:peas:sow", "Pois — Semis direct — Semis : du 1er avril au 29 avril")
+        bar("bar:peas:sow", "Pois — Semis direct — Semis : du 1 avril au 29 avril")
         compose.onAllNodes(hasTestTag("bar:peas:sow"), useUnmergedTree = true).assertCountEquals(1)
         compose.onNodeWithTag("bar:peas:sow", useUnmergedTree = true).assertWidthIsEqualTo(DayWidth * 29)
     }
