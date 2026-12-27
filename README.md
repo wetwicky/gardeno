@@ -1,6 +1,6 @@
 # gardeno
 
-Quebec garden app: an Android app that is the gardener's calendar.
+Québec garden app: an Android app with a planting calendar and independent, locally saved garden maps.
 
 ## Problem
 
@@ -13,7 +13,7 @@ A Quebec home gardener needs to know *what to sow or plant, and when*, for a sho
 
 ## Vision
 
-An Android app that is the gardener's calendar. The gardener picks the crops they want to plant. The app resolves a last-frost date (and a first-frost date) from the device location or from a place the gardener chooses, and shows sowing and planting dates relative to that date. Methods follow the agronomic research: indoor start, direct sow, transplant, bulb/tuber, perennial planted once, and fall planting for garlic. The calendar lives in the app; the gardener can also export an ICS file for an external calendar.
+The gardener picks the crops they want to plant. The app resolves a last-frost date (and a first-frost date) from the device location or from a place the gardener chooses, and shows sowing and planting dates relative to that date. Methods follow the agronomic research: indoor start, direct sow, transplant, bulb/tuber, perennial planted once, and fall planting for garlic. The calendar lives in the app; the gardener can also export an ICS file for an external calendar. Garden Maps are a separate locally saved feature for scaled Growing Areas and Beds; they do not change calendar crops or frost dates.
 
 ## Scope
 
@@ -26,7 +26,8 @@ Keep it simple, with a clean interface that is easy to test automatically.
 - Use a last-frost date (and first-frost date) from location, a chosen place, or a date the gardener enters.
 - See personalized sowing and planting windows for those crops.
 - Export those dates as ICS.
-- Every MVP story has automated BDD acceptance tests and TDD unit coverage.
+- Create named Garden Maps with real-world Growing Areas and separate editable Beds.
+- Calendar workflows use BDD scenarios and TDD unit coverage; Garden Maps use focused domain, persistence, and Compose tests.
 
 The in-app language for the pilot is French.
 

@@ -6,10 +6,18 @@ import java.util.UUID
 @Serializable
 enum class GardenMapUnits { METRIC, IMPERIAL }
 
+data class GardenBed(
+    val id: UUID,
+    val name: String,
+    val polygon: GardenPolygon,
+)
+
 data class GardenMap(
     val id: UUID,
     val name: String,
     val displayUnits: GardenMapUnits = GardenMapUnits.METRIC,
+    val growingArea: GardenPolygon? = null,
+    val beds: List<GardenBed> = emptyList(),
 )
 
 data class GardenMapsState(
@@ -52,7 +60,37 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
         )
     }
 
+    fun setGrowingArea(polygon: GardenPolygon) {
+        val map = requireSelectedMap()
+        require(map.beds.all { polygon.contains(it.polygon) }) { "Growing Area must contain every Bed." }
+        replaceMap(map.copy(growingArea = polygon))
+    }
+
+    fun addBed(name: String, polygon: GardenPolygon): GardenBed {
+        val map = requireSelectedMap()
+        val area = requireNotNull(map.growingArea) { "Create a Growing Area before adding Beds." }
+        require(area.contains(polygon)) { "Bed must be inside the Growing Area." }
+        val bed = GardenBed(UUID.randomUUID(), name.trim().also { require(it.isNotEmpty()) }, polygon)
+        replaceMap(map.copy(beds = map.beds + bed))
+        return bed
+    }
+
+    fun updateBedGeometry(id: UUID, polygon: GardenPolygon) {
+        val map = requireSelectedMap()
+        val area = requireNotNull(map.growingArea) { "Create a Growing Area before editing Beds." }
+        require(area.contains(polygon)) { "Bed must be inside the Growing Area." }
+        require(map.beds.any { it.id == id })
+        replaceMap(map.copy(beds = map.beds.map { bed -> if (bed.id == id) bed.copy(polygon = polygon) else bed }))
+    }
+
     fun flush() = repository?.flush() ?: Unit
+
+    private fun requireSelectedMap(): GardenMap =
+        requireNotNull(selectedMap) { "Select a Garden Map before editing its geometry." }
+
+    private fun replaceMap(updated: GardenMap) {
+        state = state.copy(maps = state.maps.map { map -> if (map.id == updated.id) updated else map })
+    }
 }
 
 private fun GardenMapsState.withValidSelection(): GardenMapsState =

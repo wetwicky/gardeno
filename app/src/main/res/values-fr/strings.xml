@@ -16,6 +16,23 @@
     <string name="garden_map_display_units">Unités d’affichage</string>
     <string name="garden_map_metric">Métrique</string>
     <string name="garden_map_imperial">Impériale</string>
+    <string name="garden_map_growing_area">Surface de culture</string>
+    <string name="garden_map_rectangle">Rectangle</string>
+    <string name="garden_map_square">Carré</string>
+    <string name="garden_map_triangle">Triangle</string>
+    <string name="garden_map_width">Largeur (%1$s)</string>
+    <string name="garden_map_height">Hauteur (%1$s)</string>
+    <string name="garden_map_segment">Segment %1$d · %2$s · %3$.1f°</string>
+    <string name="garden_map_length">Longueur (%1$s)</string>
+    <string name="garden_map_direction">Direction depuis l’est (°)</string>
+    <string name="garden_map_apply">Appliquer</string>
+    <string name="garden_map_add_segment">Ajouter un segment</string>
+    <string name="garden_map_beds">Planches (%1$d)</string>
+    <string name="garden_map_bed_named">Planche : %1$s</string>
+    <string name="garden_map_bed_name">Nom de la planche</string>
+    <string name="garden_map_add_bed">Ajouter une planche</string>
+    <string name="garden_map_invalid_geometry">Ce contour est invalide ou une planche serait hors de la surface de culture.</string>
+    <string name="garden_map_preview_description">Contour à l’échelle de %1$s</string>
 
     <string name="frost_used_title">Dates utilisées pour vos cultures</string>
     <string name="frost_last">Dernier gel : %1$s</string>
