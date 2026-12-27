@@ -5,6 +5,17 @@
     <string name="tab_catalog">Catalogue</string>
     <string name="tab_frost_dates">Dates de gel</string>
     <string name="tab_calendar">Calendrier</string>
+    <string name="tab_garden_maps">Plans de jardin</string>
+    <string name="garden_maps_title">Plans de jardin</string>
+    <string name="garden_map_name">Nom du plan</string>
+    <string name="garden_map_create">Créer un plan</string>
+    <string name="garden_maps_saved">Plans enregistrés</string>
+    <string name="garden_maps_empty">Créez un plan pour commencer à aménager un jardin.</string>
+    <string name="garden_map_selected">Sélectionné</string>
+    <string name="garden_map_selected_named">Carte sélectionnée : %1$s</string>
+    <string name="garden_map_display_units">Unités d’affichage</string>
+    <string name="garden_map_metric">Métrique</string>
+    <string name="garden_map_imperial">Impériale</string>
 
     <string name="frost_used_title">Dates utilisées pour vos cultures</string>
     <string name="frost_last">Dernier gel : %1$s</string>

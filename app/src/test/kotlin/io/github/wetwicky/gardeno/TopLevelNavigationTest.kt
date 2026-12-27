@@ -37,7 +37,7 @@ class TopLevelNavigationTest {
     }
 
     @Test
-    fun theBottomBarHasTheThreeTopLevelDestinations() {
-        assertEquals(listOf(Catalog, FrostDates, Calendar), TopLevel.tabs)
+    fun theBottomBarHasTheFourTopLevelDestinations() {
+        assertEquals(listOf(Catalog, FrostDates, GardenMaps, Calendar), TopLevel.tabs)
     }
 }
