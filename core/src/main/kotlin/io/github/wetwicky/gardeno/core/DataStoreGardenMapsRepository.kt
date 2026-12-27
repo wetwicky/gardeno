@@ -94,6 +94,7 @@ private data class GardenMapsFile(
                     map.displayUnits,
                     map.growingArea,
                     map.beds.map { GardenBed(it.id, it.name, it.polygon) },
+                    map.plantings.map { Planting(it.id, it.bedId, CropId(it.cropId), it.center, it.widthMeters, it.heightMeters) },
                 )
             },
             selectedMapId = selectedMapId,
@@ -101,11 +102,16 @@ private data class GardenMapsFile(
         require(state.maps.all { map ->
             map.beds.isEmpty() || map.growingArea?.let { area -> map.beds.all { area.contains(it.polygon) } } == true
         })
+        require(state.maps.all { map ->
+            map.plantings.all { planting ->
+                map.beds.any { it.id == planting.bedId } && CropCatalog.crops.any { it.id == planting.cropId }
+            }
+        })
         return state
     }
 
     companion object {
-        const val SCHEMA_VERSION = 2
+        const val SCHEMA_VERSION = 3
 
         fun of(state: GardenMapsState) = GardenMapsFile(
             maps = state.maps.map { map ->
@@ -115,6 +121,9 @@ private data class GardenMapsFile(
                     map.displayUnits,
                     map.growingArea,
                     map.beds.map { StoredGardenBed(it.id, it.name, it.polygon) },
+                    map.plantings.map {
+                        StoredPlanting(it.id, it.bedId, it.cropId.value, it.center, it.widthMeters, it.heightMeters)
+                    },
                 )
             },
             selectedMapId = state.selectedMapId,
@@ -129,6 +138,17 @@ private data class StoredGardenMap(
     val displayUnits: GardenMapUnits,
     val growingArea: GardenPolygon? = null,
     val beds: List<StoredGardenBed> = emptyList(),
+    val plantings: List<StoredPlanting> = emptyList(),
+)
+
+@Serializable
+private data class StoredPlanting(
+    @Serializable(with = MapsUuidSerializer::class) val id: UUID,
+    @Serializable(with = MapsUuidSerializer::class) val bedId: UUID,
+    val cropId: String,
+    val center: GardenPoint,
+    val widthMeters: Double,
+    val heightMeters: Double,
 )
 
 @Serializable

@@ -27,6 +27,7 @@ Keep it simple, with a clean interface that is easy to test automatically.
 - See personalized sowing and planting windows for those crops.
 - Export those dates as ICS.
 - Create named Garden Maps with real-world Growing Areas and separate editable Beds.
+- Place individual catalog crops by center coordinates inside a Bed. Enter custom, unsourced mature-canopy width and height; the scaled map shows physical-footprint warnings without preventing automatic saving. Map plantings remain independent of calendar selections.
 - Calendar workflows use BDD scenarios and TDD unit coverage; Garden Maps use focused domain, persistence, and Compose tests.
 
 The in-app language for the pilot is French.

@@ -2,6 +2,7 @@ package io.github.wetwicky.gardeno
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +14,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -25,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
@@ -34,6 +38,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.wetwicky.gardeno.core.GardenMap
+import io.github.wetwicky.gardeno.core.CropCatalog
+import io.github.wetwicky.gardeno.core.CropId
+import io.github.wetwicky.gardeno.core.Planting
+import io.github.wetwicky.gardeno.core.PlantingWarning
 import io.github.wetwicky.gardeno.core.GardenMapUnits
 import io.github.wetwicky.gardeno.core.GardenPoint
 import io.github.wetwicky.gardeno.core.GardenPolygon
@@ -53,6 +61,8 @@ fun GardenMapsScreen(
     onGrowingAreaChanged: (GardenPolygon) -> Unit,
     onBedAdded: (String, GardenPolygon) -> Unit,
     onBedChanged: (UUID, GardenPolygon) -> Unit,
+    onPlantingAdded: (UUID, CropId, GardenPoint, Double, Double) -> Unit,
+    onPlantingChanged: (UUID, GardenPoint, Double, Double) -> Unit,
 ) {
     var mapName by rememberSaveable { mutableStateOf("") }
     val selectedMap = maps.firstOrNull { it.id == selectedMapId }
@@ -153,7 +163,114 @@ fun GardenMapsScreen(
             if (map.growingArea != null) {
                 BedsEditor(map, onBedAdded, onBedChanged) { geometryError = it }
             }
+            if (map.beds.isNotEmpty()) {
+                PlantingsEditor(map, onPlantingAdded, onPlantingChanged)
+            }
         }
+    }
+}
+
+@Composable
+private fun PlantingsEditor(
+    map: GardenMap,
+    onAdd: (UUID, CropId, GardenPoint, Double, Double) -> Unit,
+    onChange: (UUID, GardenPoint, Double, Double) -> Unit,
+) {
+    var bedId by rememberSaveable(map.id) { mutableStateOf(map.beds.first().id.toString()) }
+    var cropId by rememberSaveable(map.id) { mutableStateOf("") }
+    var bedsExpanded by rememberSaveable { mutableStateOf(false) }
+    var cropsExpanded by rememberSaveable { mutableStateOf(false) }
+    val bed = map.beds.firstOrNull { it.id.toString() == bedId } ?: map.beds.first()
+    Text(stringResource(R.string.plantings_title), style = MaterialTheme.typography.titleMedium)
+    Box {
+        Button(onClick = { bedsExpanded = true }, modifier = Modifier.testTag("action:choose-bed")) {
+            Text(stringResource(R.string.planting_bed, bed.name))
+        }
+        DropdownMenu(expanded = bedsExpanded, onDismissRequest = { bedsExpanded = false }) {
+            map.beds.forEach { choice ->
+                DropdownMenuItem(text = { Text(choice.name) }, onClick = {
+                    bedId = choice.id.toString()
+                    bedsExpanded = false
+                })
+            }
+        }
+    }
+    Box {
+        Button(onClick = { cropsExpanded = true }, modifier = Modifier.testTag("action:choose-crop")) {
+            Text(if (cropId.isEmpty()) stringResource(R.string.planting_choose_crop) else stringResource(cropNameRes(CropId(cropId))))
+        }
+        DropdownMenu(expanded = cropsExpanded, onDismissRequest = { cropsExpanded = false }, modifier = Modifier.testTag("menu:crops")) {
+            CropCatalog.crops.forEach { crop ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(cropNameRes(crop.id))) },
+                    onClick = { cropId = crop.id.value; cropsExpanded = false },
+                    modifier = Modifier.testTag("crop:${crop.id.value}"),
+                )
+            }
+        }
+    }
+    Text(stringResource(R.string.planting_custom))
+    Text(stringResource(R.string.planting_coordinates))
+    Text(stringResource(R.string.planting_autosave))
+    PlantingFields("planting", map.id, map.displayUnits, null, cropId.isNotEmpty(), R.string.planting_add) { center, width, height ->
+        attemptGeometryChange({}) { onAdd(bed.id, CropId(cropId), center, width, height) }
+    }
+    map.plantings.forEachIndexed { index, planting ->
+        val name = stringResource(cropNameRes(planting.cropId))
+        Text(stringResource(R.string.planting_named, name, map.beds.first { it.id == planting.bedId }.name))
+        Text(stringResource(R.string.planting_custom))
+        val warnings = map.plantingWarnings(planting.id)
+        if (PlantingWarning.OUTSIDE_BED in warnings) {
+            Text(stringResource(R.string.planting_outside), modifier = Modifier.testTag("message:planting-outside"))
+        }
+        if (PlantingWarning.OVERLAP in warnings) {
+            Text(stringResource(R.string.planting_overlap), modifier = Modifier.testTag("message:planting-overlap"))
+        }
+        PlantingFields("planting-edit:$index", map.id, map.displayUnits, planting, true, R.string.garden_map_apply) { center, width, height ->
+            attemptGeometryChange({}) { onChange(planting.id, center, width, height) }
+        }
+    }
+}
+
+@Composable
+private fun PlantingFields(
+    tag: String,
+    mapId: UUID,
+    units: GardenMapUnits,
+    planting: Planting?,
+    cropChosen: Boolean,
+    buttonText: Int,
+    onApply: (GardenPoint, Double, Double) -> Boolean,
+) {
+    val locale = currentLocale()
+    fun formatted(value: Double) = "%.4f".format(locale, units.toDisplay(value)).trimEnd('0').trimEnd('.', ',')
+    var x by rememberSaveable(mapId, tag, planting?.id, units) { mutableStateOf(planting?.let { formatted(it.center.xMeters) } ?: "") }
+    var y by rememberSaveable(mapId, tag, planting?.id, units) { mutableStateOf(planting?.let { formatted(it.center.yMeters) } ?: "") }
+    var width by rememberSaveable(mapId, tag, planting?.id, units) { mutableStateOf(planting?.let { formatted(it.widthMeters) } ?: "") }
+    var height by rememberSaveable(mapId, tag, planting?.id, units) { mutableStateOf(planting?.let { formatted(it.heightMeters) } ?: "") }
+    var error by rememberSaveable(mapId, tag, planting?.id) { mutableStateOf(false) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(x, { x = it }, label = { Text(stringResource(R.string.planting_x, units.unitLabel())) },
+            modifier = Modifier.weight(1f).testTag("field:$tag-x"), singleLine = true)
+        OutlinedTextField(y, { y = it }, label = { Text(stringResource(R.string.planting_y, units.unitLabel())) },
+            modifier = Modifier.weight(1f).testTag("field:$tag-y"), singleLine = true)
+    }
+    DimensionInputs(width, { width = it }, height, { height = it }, units, tag)
+    val px = parseNumber(x)
+    val py = parseNumber(y)
+    val w = parseNumber(width)
+    val h = parseNumber(height)
+    Button(
+        enabled = cropChosen && px != null && py != null && w != null && w > 0 && h != null && h > 0,
+        onClick = {
+            if (px != null && py != null && w != null && h != null) {
+                error = !onApply(GardenPoint(units.toMeters(px), units.toMeters(py)), units.toMeters(w), units.toMeters(h))
+            }
+        },
+        modifier = Modifier.testTag(if (planting == null) "action:add-planting" else "action:$tag:apply"),
+    ) { Text(stringResource(buttonText)) }
+    if (error) {
+        Text(stringResource(R.string.planting_invalid), color = MaterialTheme.colorScheme.error)
     }
 }
 
@@ -345,11 +462,18 @@ private fun EdgeEditor(
 private fun GardenMapPreview(map: GardenMap, modifier: Modifier = Modifier) {
     val previewDescription = stringResource(R.string.garden_map_preview_description, map.name)
     val shapes = listOfNotNull(map.growingArea) + map.beds.map { it.polygon }
-    val points = shapes.flatMap { it.vertices }
+    val footprintCorners = map.plantings.flatMap {
+        listOf(
+            GardenPoint(it.center.xMeters - it.widthMeters / 2, it.center.yMeters - it.heightMeters / 2),
+            GardenPoint(it.center.xMeters + it.widthMeters / 2, it.center.yMeters + it.heightMeters / 2),
+        )
+    }
+    val points = shapes.flatMap { it.vertices } + footprintCorners
     val minX = points.minOf { it.xMeters }
     val maxX = points.maxOf { it.xMeters }
     val minY = points.minOf { it.yMeters }
     val maxY = points.maxOf { it.yMeters }
+    val labels = map.plantings.associate { it.id to stringResource(cropNameRes(it.cropId)) }
     Canvas(
         modifier.semantics { contentDescription = previewDescription },
     ) {
@@ -368,7 +492,41 @@ private fun GardenMapPreview(map: GardenMap, modifier: Modifier = Modifier) {
             drawPath(path, colors[index % colors.size], style = Fill)
             drawPath(path, Color(0xFF34495E), style = Stroke(width = 2f))
         }
+        map.plantings.forEach { planting ->
+            val center = planting.center.toCanvasPoint(minX, minY, scale, origin)
+            val width = (planting.widthMeters * scale).toFloat()
+            val height = (planting.heightMeters * scale).toFloat()
+            drawRect(Color(0x6641852D), Offset(center.x - width / 2, center.y - height / 2), androidx.compose.ui.geometry.Size(width, height))
+            drawRect(Color(0xFF245A1A), Offset(center.x - width / 2, center.y - height / 2), androidx.compose.ui.geometry.Size(width, height), style = Stroke(width = 2f))
+            drawCircle(Color.White, radius = 16f, center = center)
+            drawContext.canvas.nativeCanvas.drawText(
+                cropSymbol(planting.cropId), center.x - 12f, center.y + 9f,
+                android.graphics.Paint().apply { textSize = 26f; isAntiAlias = true },
+            )
+            drawContext.canvas.nativeCanvas.drawText(
+                labels.getValue(planting.id), center.x + 17f, center.y,
+                android.graphics.Paint().apply { color = android.graphics.Color.BLACK; textSize = 24f; isAntiAlias = true },
+            )
+        }
     }
+}
+
+private fun cropSymbol(id: CropId): String = when (id.value) {
+    "tomatoes", "cherry-tomatoes" -> "🍅"
+    "carrots" -> "🥕"
+    "eggplants" -> "🍆"
+    "broccoli" -> "🥦"
+    "lettuce", "cabbage", "spinach", "brussels-sprouts" -> "🥬"
+    "pumpkins", "winter-squash" -> "🎃"
+    "cucumbers", "zucchini" -> "🥒"
+    "strawberries" -> "🍓"
+    "corn" -> "🌽"
+    "garlic" -> "🧄"
+    "onions", "leeks" -> "🧅"
+    "potatoes" -> "🥔"
+    "peppers" -> "🫑"
+    "green-beans", "fava-beans", "peas" -> "🫛"
+    else -> "🌱"
 }
 
 private fun GardenPolygon.toPath(minX: Double, minY: Double, scale: Float, origin: Offset) =
@@ -402,7 +560,7 @@ private fun createShortcut(
     attemptGeometryChange(onErrorChanged) { onAreaChanged(factory(units.toMeters(w), units.toMeters(h))) }
 }
 
-private fun parseNumber(value: String): Double? = value.trim().replace(',', '.').toDoubleOrNull()
+private fun parseNumber(value: String): Double? = value.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() }
 
 private inline fun attemptGeometryChange(onErrorChanged: (Boolean) -> Unit, action: () -> Unit): Boolean =
     try {

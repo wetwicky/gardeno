@@ -20,6 +20,25 @@ class GardenMapsPersistenceTest {
         DataStoreGardenMapsRepository(file).use { repository -> GardenMapsService(repository).block() }
 
     @Test
+    fun `plantings and custom footprint edits survive reopening`() {
+        launch {
+            createMap("Kitchen")
+            setGrowingArea(GardenPolygon.square(4.0))
+            val bed = addBed("Main", GardenPolygon.square(2.0, 1.0, 1.0))
+            val planting = addPlanting(bed.id, CropId("tomatoes"), GardenPoint(1.1, 1.1), 0.8, 0.7)
+            updatePlanting(planting.id, GardenPoint(1.2, 1.2), 1.2, 0.9)
+        }
+        launch {
+            val saved = selectedMap!!.plantings.single()
+            saved.cropId shouldBe CropId("tomatoes")
+            saved.center shouldBe GardenPoint(1.2, 1.2)
+            saved.widthMeters shouldBe 1.2
+            saved.heightMeters shouldBe 0.9
+            selectedMap!!.plantingWarnings(saved.id) shouldBe setOf(PlantingWarning.OUTSIDE_BED)
+        }
+    }
+
+    @Test
     fun `multiple named maps and their display units survive reopening independently`() {
         val initial = launch {
             createMap("Back yard")
@@ -43,7 +62,7 @@ class GardenMapsPersistenceTest {
             maps.single { it.name == "Greenhouse" }.displayUnits shouldBe GardenMapUnits.METRIC
         }
 
-        Json.parseToJsonElement(file.readText()).jsonObject["schemaVersion"]!!.jsonPrimitive.content shouldBe "2"
+        Json.parseToJsonElement(file.readText()).jsonObject["schemaVersion"]!!.jsonPrimitive.content shouldBe "3"
     }
 
     @Test
@@ -57,7 +76,13 @@ class GardenMapsPersistenceTest {
             }
         }
 
-        launch { createMap("Kitchen garden") }
+        launch {
+            createMap("Kitchen garden")
+            setGrowingArea(GardenPolygon.square(3.0))
+            val bed = addBed("Main", GardenPolygon.square(2.0))
+            val planting = addPlanting(bed.id, CropId("lettuce"), GardenPoint(0.5, 0.5), 1.5, 1.5)
+            updatePlanting(planting.id, GardenPoint(1.0, 1.0), 0.8, 0.7)
+        }
 
         DataStoreGardenRepository(gardenFile).use { repository ->
             val garden = GardenService(repository = repository)
@@ -96,7 +121,7 @@ class GardenMapsPersistenceTest {
             sideGarden.displayUnits shouldBe GardenMapUnits.METRIC
         }
 
-        Json.parseToJsonElement(file.readText()).jsonObject["schemaVersion"]!!.jsonPrimitive.content shouldBe "2"
+        Json.parseToJsonElement(file.readText()).jsonObject["schemaVersion"]!!.jsonPrimitive.content shouldBe "3"
     }
 
     @Test
@@ -113,6 +138,21 @@ class GardenMapsPersistenceTest {
             map?.name shouldBe "Old map"
             map?.growingArea shouldBe null
             map?.beds shouldBe emptyList()
+        }
+
+        @Test
+        fun `version two geometry reopens without plantings`() {
+            val id = UUID.fromString("123e4567-e89b-12d3-a456-426614174000")
+            val bedId = UUID.fromString("123e4567-e89b-12d3-a456-426614174001")
+            val polygon = """{"vertices":[{"xMeters":0.0,"yMeters":0.0},{"xMeters":2.0,"yMeters":0.0},{"xMeters":2.0,"yMeters":2.0},{"xMeters":0.0,"yMeters":2.0}]}"""
+            file.parentFile.mkdirs()
+            file.writeText(
+                """{"schemaVersion":2,"maps":[{"id":"$id","name":"Old map","displayUnits":"METRIC","growingArea":$polygon,"beds":[{"id":"$bedId","name":"Bed","polygon":$polygon}]}],"selectedMapId":"$id"}""",
+            )
+            launch {
+                selectedMap!!.beds.single().name shouldBe "Bed"
+                selectedMap!!.plantings shouldBe emptyList()
+            }
         }
     }
 }
