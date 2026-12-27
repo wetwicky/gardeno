@@ -94,7 +94,7 @@ private data class GardenMapsFile(
                     map.displayUnits,
                     map.growingArea,
                     map.beds.map { GardenBed(it.id, it.name, it.polygon) },
-                    map.plantings.map { Planting(it.id, it.bedId, CropId(it.cropId), it.center, it.widthMeters, it.heightMeters) },
+                    map.plantings.map { Planting(it.id, it.bedId, CropId(it.cropId), it.center, it.widthMeters, it.heightMeters, it.guidance) },
                 )
             },
             selectedMapId = selectedMapId,
@@ -111,7 +111,7 @@ private data class GardenMapsFile(
     }
 
     companion object {
-        const val SCHEMA_VERSION = 3
+        const val SCHEMA_VERSION = 4
 
         fun of(state: GardenMapsState) = GardenMapsFile(
             maps = state.maps.map { map ->
@@ -122,7 +122,7 @@ private data class GardenMapsFile(
                     map.growingArea,
                     map.beds.map { StoredGardenBed(it.id, it.name, it.polygon) },
                     map.plantings.map {
-                        StoredPlanting(it.id, it.bedId, it.cropId.value, it.center, it.widthMeters, it.heightMeters)
+                        StoredPlanting(it.id, it.bedId, it.cropId.value, it.center, it.widthMeters, it.heightMeters, it.guidance)
                     },
                 )
             },
@@ -149,6 +149,7 @@ private data class StoredPlanting(
     val center: GardenPoint,
     val widthMeters: Double,
     val heightMeters: Double,
+    val guidance: PlantingGuidance? = null,
 )
 
 @Serializable

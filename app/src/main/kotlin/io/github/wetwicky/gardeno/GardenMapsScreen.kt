@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -41,6 +42,7 @@ import io.github.wetwicky.gardeno.core.GardenMap
 import io.github.wetwicky.gardeno.core.CropCatalog
 import io.github.wetwicky.gardeno.core.CropId
 import io.github.wetwicky.gardeno.core.Planting
+import io.github.wetwicky.gardeno.core.PlantingGuidance
 import io.github.wetwicky.gardeno.core.PlantingWarning
 import io.github.wetwicky.gardeno.core.GardenMapUnits
 import io.github.wetwicky.gardeno.core.GardenPoint
@@ -63,6 +65,7 @@ fun GardenMapsScreen(
     onBedChanged: (UUID, GardenPolygon) -> Unit,
     onPlantingAdded: (UUID, CropId, GardenPoint, Double, Double) -> Unit,
     onPlantingChanged: (UUID, GardenPoint, Double, Double) -> Unit,
+    onGuidanceChanged: (UUID, PlantingGuidance?) -> Unit,
 ) {
     var mapName by rememberSaveable { mutableStateOf("") }
     val selectedMap = maps.firstOrNull { it.id == selectedMapId }
@@ -138,6 +141,9 @@ fun GardenMapsScreen(
             }
             map.growingArea?.let { area ->
                 GardenMapPreview(map, Modifier.fillMaxWidth().height(220.dp).testTag("map:geometry-preview"))
+                if (map.plantings.any { it.guidance != null }) {
+                    Text(stringResource(R.string.guidance_legend), modifier = Modifier.testTag("map:guidance-legend"))
+                }
                 Text(stringResource(R.string.garden_map_growing_area), style = MaterialTheme.typography.titleMedium)
                 area.edges.forEachIndexed { index, edge ->
                     EdgeEditor(
@@ -164,7 +170,7 @@ fun GardenMapsScreen(
                 BedsEditor(map, onBedAdded, onBedChanged) { geometryError = it }
             }
             if (map.beds.isNotEmpty()) {
-                PlantingsEditor(map, onPlantingAdded, onPlantingChanged)
+                PlantingsEditor(map, onPlantingAdded, onPlantingChanged, onGuidanceChanged)
             }
         }
     }
@@ -175,6 +181,7 @@ private fun PlantingsEditor(
     map: GardenMap,
     onAdd: (UUID, CropId, GardenPoint, Double, Double) -> Unit,
     onChange: (UUID, GardenPoint, Double, Double) -> Unit,
+    onGuidanceChange: (UUID, PlantingGuidance?) -> Unit,
 ) {
     var bedId by rememberSaveable(map.id) { mutableStateOf(map.beds.first().id.toString()) }
     var cropId by rememberSaveable(map.id) { mutableStateOf("") }
@@ -229,7 +236,50 @@ private fun PlantingsEditor(
         PlantingFields("planting-edit:$index", map.id, map.displayUnits, planting, true, R.string.garden_map_apply) { center, width, height ->
             attemptGeometryChange({}) { onChange(planting.id, center, width, height) }
         }
+        GuidanceEditor(planting, index, map.displayUnits) { onGuidanceChange(planting.id, it) }
     }
+}
+
+@Composable
+private fun GuidanceEditor(planting: Planting, index: Int, units: GardenMapUnits, onApply: (PlantingGuidance?) -> Unit) {
+    val locale = currentLocale()
+    fun formatted(value: Double?) = value?.let { "%.4f".format(locale, units.toDisplay(it)).trimEnd('0').trimEnd('.', ',') } ?: ""
+    val saved = planting.guidance
+    var inRow by rememberSaveable(planting.id, units) { mutableStateOf(formatted(saved?.inRowMeters)) }
+    var betweenRows by rememberSaveable(planting.id, units) { mutableStateOf(formatted(saved?.betweenRowsMeters)) }
+    var method by rememberSaveable(planting.id) { mutableStateOf(saved?.growingMethod ?: "") }
+    var harvest by rememberSaveable(planting.id) { mutableStateOf(saved?.harvestStage ?: "") }
+    var source by rememberSaveable(planting.id) { mutableStateOf(saved?.source ?: "") }
+    Text(stringResource(R.string.guidance_title), style = MaterialTheme.typography.titleSmall)
+    if (saved != null) {
+        Text(stringResource(if (saved.source.isBlank()) R.string.guidance_custom_unsourced else R.string.guidance_custom_source),
+            modifier = Modifier.testTag("guidance:$index:status"))
+    } else {
+        Text(stringResource(R.string.guidance_missing))
+    }
+    OutlinedTextField(inRow, { inRow = it }, label = { Text(stringResource(R.string.guidance_in_row, units.unitLabel())) },
+        modifier = Modifier.fillMaxWidth().testTag("field:guidance:$index:in-row"), singleLine = true)
+    OutlinedTextField(betweenRows, { betweenRows = it }, label = { Text(stringResource(R.string.guidance_between_rows, units.unitLabel())) },
+        modifier = Modifier.fillMaxWidth().testTag("field:guidance:$index:between-rows"), singleLine = true)
+    OutlinedTextField(method, { method = it }, label = { Text(stringResource(R.string.guidance_method)) },
+        modifier = Modifier.fillMaxWidth().testTag("field:guidance:$index:method"), singleLine = true)
+    OutlinedTextField(harvest, { harvest = it }, label = { Text(stringResource(R.string.guidance_harvest)) },
+        modifier = Modifier.fillMaxWidth().testTag("field:guidance:$index:harvest"), singleLine = true)
+    OutlinedTextField(source, { source = it }, label = { Text(stringResource(R.string.guidance_source)) },
+        modifier = Modifier.fillMaxWidth().testTag("field:guidance:$index:source"), singleLine = true)
+    val a = parseNumber(inRow)
+    val b = parseNumber(betweenRows)
+    val valid = (inRow.isBlank() || a?.let { it > 0.0 && units.toMeters(it).isFinite() } == true) &&
+        (betweenRows.isBlank() || b?.let { it > 0.0 && units.toMeters(it).isFinite() } == true)
+    Button(
+        enabled = valid,
+        onClick = {
+            onApply(if (a == null && b == null) null else PlantingGuidance(
+                a?.let(units::toMeters), b?.let(units::toMeters), method.trim(), harvest.trim(), source.trim(),
+            ))
+        },
+        modifier = Modifier.testTag("action:guidance:$index:apply"),
+    ) { Text(stringResource(R.string.guidance_apply)) }
 }
 
 @Composable
@@ -468,7 +518,16 @@ private fun GardenMapPreview(map: GardenMap, modifier: Modifier = Modifier) {
             GardenPoint(it.center.xMeters + it.widthMeters / 2, it.center.yMeters + it.heightMeters / 2),
         )
     }
-    val points = shapes.flatMap { it.vertices } + footprintCorners
+    val guidanceCorners = map.plantings.flatMap { planting ->
+        val guidance = planting.guidance
+        val halfX = (guidance?.inRowMeters ?: 0.0) / 2
+        val halfY = (guidance?.betweenRowsMeters ?: 0.0) / 2
+        listOf(
+            GardenPoint(planting.center.xMeters - halfX, planting.center.yMeters - halfY),
+            GardenPoint(planting.center.xMeters + halfX, planting.center.yMeters + halfY),
+        )
+    }
+    val points = shapes.flatMap { it.vertices } + footprintCorners + guidanceCorners
     val minX = points.minOf { it.xMeters }
     val maxX = points.maxOf { it.xMeters }
     val minY = points.minOf { it.yMeters }
@@ -507,6 +566,17 @@ private fun GardenMapPreview(map: GardenMap, modifier: Modifier = Modifier) {
                 labels.getValue(planting.id), center.x + 17f, center.y,
                 android.graphics.Paint().apply { color = android.graphics.Color.BLACK; textSize = 24f; isAntiAlias = true },
             )
+            val dash = PathEffect.dashPathEffect(floatArrayOf(8f, 5f))
+            planting.guidance?.inRowMeters?.let {
+                val half = (it * scale / 2).toFloat()
+                drawLine(Color(0xFF6826A3), Offset(center.x - half, center.y), Offset(center.x + half, center.y),
+                    strokeWidth = 4f, pathEffect = dash)
+            }
+            planting.guidance?.betweenRowsMeters?.let {
+                val half = (it * scale / 2).toFloat()
+                drawLine(Color(0xFF6826A3), Offset(center.x, center.y - half), Offset(center.x, center.y + half),
+                    strokeWidth = 4f, pathEffect = dash)
+            }
         }
     }
 }

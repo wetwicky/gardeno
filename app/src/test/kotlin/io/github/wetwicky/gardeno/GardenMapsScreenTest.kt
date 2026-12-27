@@ -28,6 +28,38 @@ class GardenMapsScreenTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
+    fun gardenerEntersContextualGuidanceWithoutFootprintWarning() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Guidance garden")
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:area-rectangle"))
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        addBed("Main")
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:choose-crop"))
+        compose.onNodeWithTag("action:choose-crop").performClick()
+        compose.onNodeWithTag("menu:crops").performScrollToNode(hasTestTag("crop:tomatoes"))
+        compose.onNodeWithTag("crop:tomatoes").performClick()
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:planting-x"))
+        compose.onNodeWithTag("field:planting-x").performTextInput("0,4")
+        compose.onNodeWithTag("field:planting-y").performTextInput("0,4")
+        compose.onNodeWithTag("field:planting-width").performTextInput("0,2")
+        compose.onNodeWithTag("field:planting-height").performTextInput("0,2")
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:add-planting"))
+        compose.onNodeWithTag("action:add-planting").performClick()
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:guidance:0:in-row"))
+        compose.onNodeWithTag("field:guidance:0:in-row").performTextInput("1")
+        compose.onNodeWithTag("field:guidance:0:between-rows").performTextInput("1,5")
+        compose.onNodeWithTag("field:guidance:0:method").performTextInput("Tuteur")
+        compose.onNodeWithTag("field:guidance:0:source").performTextInput("Source exemple")
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:guidance:0:apply"))
+        compose.onNodeWithTag("action:guidance:0:apply").performClick()
+        compose.onNodeWithTag("message:planting-outside").assertDoesNotExist()
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("guidance:0:status"))
+        compose.onNodeWithTag("guidance:0:status").assertTextContains("personnalis", substring = true)
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:guidance-legend"))
+        compose.onNodeWithTag("map:guidance-legend").assertIsDisplayed()
+    }
+
+    @Test
     fun gardenerPlacesCropWithCustomFootprintAndCanSaveDespiteWarning() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
         createMap("Kitchen")
