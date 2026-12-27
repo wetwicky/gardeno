@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
 
-/** The upstream sources whose credits the app shows (US-APP-27). The names are the ids in the files' provenance block. */
+/** Upstream data sources credited by the app. The names match the ids in the bundled files' provenance blocks. */
 @Serializable
 enum class DataSource(val publishesUpdateDate: Boolean) {
     @SerialName("eccc-normals")

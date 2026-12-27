@@ -12,7 +12,7 @@ data class Period(val firstYear: Int, val lastYear: Int, val isNormal19912020: B
     }
 }
 
-/** Where a suggested frost date comes from, carried per date (US-APP-03 honesty criterion). */
+/** Origin and statistical metadata of a suggested frost date, carried per date. */
 sealed interface FrostProvenance {
     val statistic: FrostStatistic
     val period: Period
@@ -111,14 +111,22 @@ class NearestStationFrostSource(private val catalog: FrostStationCatalog) : Fros
     )
 }
 
-/** The words shown next to a station date: « médiane 1947–2012 » or « moyenne, normale 1991–2020 ». */
-object ProvenanceLabel {
-    fun of(provenance: FrostProvenance): String {
-        val years = "${provenance.period.firstYear}–${provenance.period.lastYear}"
-        return when {
-            provenance.statistic == FrostStatistic.MEAN && provenance.period.isNormal19912020 -> "moyenne, normale $years"
-            provenance.statistic == FrostStatistic.MEAN -> "moyenne $years"
-            else -> "médiane $years"
+/** Language-agnostic provenance classification rendered by the UI. */
+sealed interface ProvenanceText {
+    data class Median(val firstYear: Int, val lastYear: Int) : ProvenanceText
+    data class Mean(val firstYear: Int, val lastYear: Int) : ProvenanceText
+    data class MeanNormal1991To2020(val firstYear: Int, val lastYear: Int) : ProvenanceText
+
+    companion object {
+        fun of(provenance: FrostProvenance): ProvenanceText = when {
+            provenance.statistic == FrostStatistic.MEAN && provenance.period.isNormal19912020 ->
+                MeanNormal1991To2020(provenance.period.firstYear, provenance.period.lastYear)
+            provenance.statistic == FrostStatistic.MEAN ->
+                Mean(provenance.period.firstYear, provenance.period.lastYear)
+            else ->
+                Median(provenance.period.firstYear, provenance.period.lastYear)
         }
     }
 }
+
+

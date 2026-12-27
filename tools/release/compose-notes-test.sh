@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# US-APP-31: the draft release notes are the French header, the gardener paragraph marker, then release-please's
+# Verifies that draft release notes contain the header, the gardener paragraph marker, and release-please's
 # changelog under « Détails techniques ». Runs compose-notes.sh on a sample changelog.
 set -uo pipefail
 DIR="$(cd "$(dirname "$0")" && pwd)"

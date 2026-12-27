@@ -16,19 +16,20 @@ import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** US-APP-03, ADR 0003: location refused or unavailable, the screen says so and place search and typed dates stay usable. */
+/** ADR 0003: when location is refused or unavailable, place search and typed dates remain usable. */
 @RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "fr-rCA")
 class LocationUnavailableTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Before
-    fun openDatesDeGel() {
-        compose.onNodeWithTag("tab:dates-de-gel").performClick()
+    fun openFrostDates() {
+        compose.onNodeWithTag("tab:frost-dates").performClick()
     }
 
     private fun node(tag: String) = compose.onNodeWithTag(tag).also {
-        compose.onNodeWithTag("screen:dates-de-gel").performScrollToNode(hasTestTag(tag))
+        compose.onNodeWithTag("screen:frost-dates").performScrollToNode(hasTestTag(tag))
     }
 
     private fun assertTheRestOfTheScreenStillWorks() {
@@ -48,7 +49,7 @@ class LocationUnavailableTest {
     }
 
     @Test
-    @Config(application = NoLocationGardenApp::class)
+    @Config(application = NoLocationGardenApp::class, qualifiers = "fr-rCA")
     fun aLocationThatCannotBeFoundSaysSoAndKeepsPlaceSearchAndTypedDates() {
         shadowOf(compose.activity.application).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
 

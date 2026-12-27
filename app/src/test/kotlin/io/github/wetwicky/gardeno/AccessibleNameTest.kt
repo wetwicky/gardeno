@@ -16,20 +16,22 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 /**
- * US-APP-02 (PO, 2026-12-09, point 3): the accessible name of a selection checkbox identifies the crop,
+ * The accessible name of a selection checkbox identifies the crop,
  * so a screen reader does not announce an unnamed checkbox. The whole row is the checkbox: one merged
  * semantics node, Role.Checkbox, whose text starts with the crop name, and no second toggleable node
- * inside it (review of #30, B-1: a wired inner Checkbox would be an unnamed checkbox).
+ * inside it (a wired inner Checkbox would be an unnamed checkbox).
  */
 @RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "fr-rCA")
 class AccessibleNameTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
     private fun row(id: String) = compose.onNodeWithTag("crop:$id").also {
-        compose.onNodeWithTag("screen:catalogue").performScrollToNode(hasTestTag("crop:$id"))
+        compose.onNodeWithTag("screen:catalog").performScrollToNode(hasTestTag("crop:$id"))
     }
 
     private fun assertNoToggleableInside(id: String) =

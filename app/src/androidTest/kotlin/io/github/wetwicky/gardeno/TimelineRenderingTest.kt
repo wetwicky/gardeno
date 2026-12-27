@@ -18,7 +18,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** US-APP-09 on a device (ADR 0008): the timeline is really drawn, garlic is one bar that can be scrolled into view, on its days. */
+/** Timeline rendering on a device (ADR 0008): verifies the timeline renders and garlic scrolls into view on its days. */
 @RunWith(AndroidJUnit4::class)
 class TimelineRenderingTest {
     @get:Rule
@@ -33,7 +33,7 @@ class TimelineRenderingTest {
         }
         compose.setContent { CalendarScreen(calendar = service.seasonCalendar(2026)) }
 
-        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag("line:garlic:plant"))
+        compose.onNodeWithTag("screen:calendar").performScrollToNode(hasTestTag("line:garlic:plant"))
         compose.onNodeWithTag("bar:garlic:plant", useUnmergedTree = true).performScrollTo().assertIsDisplayed().assertWidthIsEqualTo(DayWidth * 22)
         compose.onNodeWithText("oct.").assertIsDisplayed()
         val gap = compose.onNodeWithTag("bar:garlic:plant", useUnmergedTree = true).getUnclippedBoundsInRoot().left -

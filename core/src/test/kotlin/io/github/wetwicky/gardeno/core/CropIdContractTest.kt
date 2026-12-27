@@ -18,9 +18,9 @@ class CropIdContractTest {
     }
 
     @Test
-    fun `an id is the lower-case hyphenated English name of its Fouine row, without the parenthesised part`() {
+    fun `an id is the lower-case hyphenated English name of its source row, without the parenthesised part`() {
         catalog.forEach { crop ->
-            crop.id.value shouldBe crop.fouineRow.substringBefore(" (").lowercase().replace(' ', '-')
+            crop.id.value shouldBe crop.sourceRow.substringBefore(" (").lowercase().replace(' ', '-')
         }
     }
 }

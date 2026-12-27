@@ -15,10 +15,11 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import java.time.LocalDate
 import java.time.MonthDay
 import java.util.UUID
 
-/** US-APP-05 and ADR 0004: a restart is a new GardenService on the same garden.json. */
+/** ADR 0004: a restart creates a new GardenService on the same garden.json. */
 class GardenPersistenceTest {
     @TempDir
     lateinit var dir: File
@@ -33,13 +34,18 @@ class GardenPersistenceTest {
         GardenService(frostSource = frostSource, places = Fixtures.places(), repository = repository).block()
     }
 
-    private fun GardenService.id(name: String) = catalog().single { it.name == name }.id
-    private fun GardenService.lines(crop: String) =
-        calendar(SEASON)!!.single { it.crop.name == crop }.events.map(CalendarText::line)
+    private val stubIcsText = object : IcsTextProvider {
+        override fun summary(crop: CropId, step: Step): String = "${crop.value} — ${step.tag}"
+        override fun description(method: PlantingMethod): String = method.name
+        override val languageTag: String = "en"
+    }
+
+    private fun GardenService.lines(cropId: String) =
+        calendar(SEASON)!!.single { it.crop.id == CropId(cropId) }.events.map(CalendarLines::of)
 
     private fun storyGarden() = launch {
-        select(id("Tomates"))
-        select(id("Ail"))
+        select(CropId("tomatoes"))
+        select(CropId("garlic"))
         setManualFrost(MonthDay.of(4, 29), MonthDay.of(10, 14))
     }
 
@@ -48,21 +54,21 @@ class GardenPersistenceTest {
         storyGarden()
 
         launch {
-            garden().map { it.name } shouldContainExactly listOf("Ail", "Tomates")
+            garden().map { it.id.value } shouldContainExactly listOf("garlic", "tomatoes")
             state.lastFrost shouldBe FrostDate.Manual(MonthDay.of(4, 29))
             state.firstFrost shouldBe FrostDate.Manual(MonthDay.of(10, 14))
-            lines("Tomates") shouldContainExactly listOf("Semis à l'intérieur : le 22 avril", "Repiquage : le 3 juin")
+            lines("tomatoes") shouldContainExactly listOf(CalendarLine(Step.INDOOR_START, LocalDate.of(2026, 4, 22), LocalDate.of(2026, 4, 22)), CalendarLine(Step.TRANSPLANT, LocalDate.of(2026, 6, 3), LocalDate.of(2026, 6, 3)))
             gardenWasReset shouldBe false
         }
 
         @Test
         fun `export identifiers use the saved garden identity across restarts`() {
             val first = launch {
-                select(id("Tomates"))
+                select(CropId("tomatoes"))
                 setManualFrost(MonthDay.of(4, 29), MonthDay.of(10, 14))
-                IcsExport.generate(seasonCalendar(2026), gardenId)!!
+                IcsExport.generate(seasonCalendar(2026), gardenId, stubIcsText)!!
             }
-            val second = launch { IcsExport.generate(seasonCalendar(2027), gardenId)!! }
+            val second = launch { IcsExport.generate(seasonCalendar(2027), gardenId, stubIcsText)!! }
             fun ids(text: String) = text.lineSequence().filter { it.startsWith("UID:") }.toList()
             ids(first) shouldBe ids(second)
             ids(first) shouldNotBe emptyList<String>()
@@ -72,13 +78,13 @@ class GardenPersistenceTest {
     @Test
     fun `three quick changes then process death are all in the next launch`() {
         launch {
-            select(id("Tomates"))
-            select(id("Ail"))
+            select(CropId("tomatoes"))
+            select(CropId("garlic"))
             setManualFrost(MonthDay.of(4, 29), MonthDay.of(10, 14))
         }
 
         launch {
-            garden().map { it.name } shouldContainExactly listOf("Ail", "Tomates")
+            garden().map { it.id.value } shouldContainExactly listOf("garlic", "tomatoes")
             state.firstFrost shouldBe FrostDate.Manual(MonthDay.of(10, 14))
         }
     }
@@ -92,19 +98,19 @@ class GardenPersistenceTest {
         try {
             DataStoreGardenRepository(file).use { repository ->
                 val service = GardenService(repository = repository)
-                service.select(service.id("Tomates"))
+                service.select(CropId("tomatoes"))
                 service.state.selectedCropIds shouldBe setOf(CropId("tomatoes"))
                 Thread.sleep(500) // the deferred write of Tomates fails in this time; the next change must still be written
 
                 dir.resolve("datastore").delete()
-                service.select(service.id("Ail"))
+                service.select(CropId("garlic"))
             }
         } finally {
             Thread.setDefaultUncaughtExceptionHandler(appHandler)
         }
 
         synchronized(crashes) { crashes shouldBe emptyList() }
-        launch { garden().map { it.name } shouldContainExactly listOf("Ail", "Tomates") }
+        launch { garden().map { it.id.value } shouldContainExactly listOf("garlic", "tomatoes") }
     }
 
     @Test
@@ -125,13 +131,13 @@ class GardenPersistenceTest {
     fun `changes made after a restart are saved and recalculate`() {
         storyGarden()
         launch {
-            deselect(id("Ail"))
+            deselect(CropId("garlic"))
             setManualFrost(MonthDay.of(5, 11), MonthDay.of(10, 5))
         }
 
         launch {
-            garden().map { it.name } shouldContainExactly listOf("Tomates")
-            lines("Tomates") shouldContainExactly listOf("Semis à l'intérieur : le 4 mai", "Repiquage : le 15 juin")
+            garden().map { it.id.value } shouldContainExactly listOf("tomatoes")
+            lines("tomatoes") shouldContainExactly listOf(CalendarLine(Step.INDOOR_START, LocalDate.of(2026, 5, 4), LocalDate.of(2026, 5, 4)), CalendarLine(Step.TRANSPLANT, LocalDate.of(2026, 6, 15), LocalDate.of(2026, 6, 15)))
         }
     }
 
@@ -204,7 +210,7 @@ class GardenPersistenceTest {
         val first = gardenId()
         UUID.fromString(first).version() shouldBe 4
 
-        launch { select(id("Pois")) }
+        launch { select(CropId("peas")) }
         gardenId() shouldBe first
 
         launch { setManualFrost(MonthDay.of(5, 11), MonthDay.of(10, 5)) }
@@ -229,7 +235,7 @@ class GardenPersistenceTest {
 
         launch {
             gardenWasReset shouldBe false
-            select(id("Tomates"))
+            select(CropId("tomatoes"))
         }
         gardenId() shouldBe id
     }
@@ -307,7 +313,7 @@ class GardenPersistenceTest {
     @Test
     fun `a key this build does not know, at the root and in a provenance, is ignored and the garden is read in full`() {
         val accepted = launch {
-            select(id("Tomates"))
+            select(CropId("tomatoes"))
             val suggestion = suggestAt(Fixtures.NEAR_DORVAL_LAT, Fixtures.NEAR_DORVAL_LON)!!
             acceptSuggestion(suggestion)
             suggestion
@@ -315,11 +321,11 @@ class GardenPersistenceTest {
         writeWithUnknownKeys()
 
         launch {
-            garden().map { it.name } shouldContainExactly listOf("Tomates")
+            garden().map { it.id.value } shouldContainExactly listOf("tomatoes")
             state.lastFrost shouldBe accepted.lastFrost
             state.firstFrost shouldBe accepted.firstFrost
             gardenWasReset shouldBe false
-            select(id("Ail"))
+            select(CropId("garlic"))
         }
         file.readText() shouldNotContain "addedByALaterBuild"
     }

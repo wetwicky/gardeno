@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# US-APP-31: runs sign-apk.sh on a real unsigned release APK with a throwaway key (never the release key).
+# Runs sign-apk.sh on a real unsigned release APK with a throwaway key (never the release key).
 #   BUILD_TOOLS=<android-sdk>/build-tools/36.0.0 tools/release/sign-apk-test.sh app/build/outputs/apk/release/app-release-unsigned.apk
 # Needs keytool, openssl and the build tools. The APK must be built from version.txt 0.2.0 or later.
 set -uo pipefail

@@ -1,8 +1,8 @@
 @US-APP-01
-Feature: US-APP-01 Browse the 30-crop catalog
-  The catalog is Fouine §3: 30 crops, each with the planting method of its row.
+Feature: Browse the 30-crop catalog
+  The catalog contains 30 crops, each with its planting method.
 
-  Scenario: The catalog lists exactly the 30 Fouine crops, each with its planting method
+  Scenario: The catalog lists all 30 crops, each with its planting method
     Given the gardener opens the crop catalog for the first time
     When the catalog is shown
     Then exactly these crops are listed, with these planting methods:

@@ -15,22 +15,24 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 import org.robolectric.Shadows.shadowOf
 
-/** US-APP-03 on the Dates de gel screen, with the story-example fixture and a fake location near Dorval. */
+/** Frost dates screen tests using the reference fixture and a fake location near Dorval. */
 @RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "fr-rCA")
 class FrostDatesScreenTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Before
-    fun openDatesDeGel() {
+    fun openFrostDates() {
         shadowOf(ApplicationProvider.getApplicationContext<GardenApp>()).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
-        compose.onNodeWithTag("tab:dates-de-gel").performClick()
+        compose.onNodeWithTag("tab:frost-dates").performClick()
     }
 
     private fun node(tag: String) = compose.onNodeWithTag(tag).also {
-        compose.onNodeWithTag("screen:dates-de-gel").performScrollToNode(hasTestTag(tag))
+        compose.onNodeWithTag("screen:frost-dates").performScrollToNode(hasTestTag(tag))
     }
 
     @Test
@@ -88,7 +90,7 @@ class FrostDatesScreenTest {
         node("action:use-typed-dates").performClick()
 
         node("frost:used-last").assertTextContains("Dernier gel : 2 mai — date entrée")
-        node("frost:used-first").assertTextContains("Premier gel : 1er octobre — date entrée")
+        node("frost:used-first").assertTextContains("Premier gel : 1 octobre — date entrée")
     }
 
     @Test

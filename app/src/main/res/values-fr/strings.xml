@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="fr">
+    <string name="garden_reset">Les données enregistrées du jardin n\'ont pas pu être lues. Vos cultures et vos dates de gel sont à choisir de nouveau.</string>
+
+    <string name="tab_catalog">Catalogue</string>
+    <string name="tab_frost_dates">Dates de gel</string>
+    <string name="tab_calendar">Calendrier</string>
+
+    <string name="frost_used_title">Dates utilisées pour vos cultures</string>
+    <string name="frost_last">Dernier gel : %1$s</string>
+    <string name="frost_first">Premier gel : %1$s</string>
+    <string name="frost_none">aucune date choisie</string>
+    <string name="frost_typed">date entrée</string>
+    <string name="frost_from_station">station %1$s</string>
+    <string name="frost_from_grid">grille AAFC %1$d km</string>
+    <string name="frost_date_with_origin">%1$s — %2$s</string>
+    <string name="frost_origin_with_source">%1$s, %2$s</string>
+    <string name="frost_provenance_median">médiane %1$d–%2$d</string>
+    <string name="frost_provenance_mean">moyenne %1$d–%2$d</string>
+    <string name="frost_provenance_mean_normal">moyenne, normale %1$d–%2$d</string>
+
+    <string name="frost_suggest_title">Trouver vos dates</string>
+    <string name="frost_use_location">Utiliser ma position</string>
+    <string name="frost_location_unavailable">Position non disponible : cherchez un lieu ou entrez vos dates.</string>
+    <string name="frost_place_search">Chercher un lieu</string>
+    <string name="frost_no_data">Cette version de l\'application ne contient pas les données de gel d\'ECCC. Entrez vos dates ci-dessous.</string>
+    <string name="frost_suggestion_station">Station météo : %1$s</string>
+    <string name="frost_suggestion_grid">Estimation AAFC : grille d’environ %1$d km, normales 1991–2020</string>
+    <string name="frost_suggestion_distance">Distance à vol d’oiseau : environ %1$s km</string>
+    <string name="frost_uncertainty_unavailable">Marge d’erreur non disponible : la distance seule ne détermine pas la fiabilité des dates.</string>
+    <string name="frost_grid_uncertainty_unavailable">AAFC ne publie pas de marge d’erreur pour ces estimations.</string>
+    <string name="frost_station_alternative">Utiliser les dates de %1$s (environ %2$s km)</string>
+    <string name="frost_accept">Utiliser ces dates</string>
+
+    <string name="frost_typed_title">Entrer mes dates</string>
+    <string name="frost_typed_last">Dernier gel (jj/mm)</string>
+    <string name="frost_typed_first">Premier gel (jj/mm)</string>
+    <string name="frost_typed_use">Utiliser mes dates</string>
+    <string name="frost_typed_error">Entrez deux dates réelles au format jj/mm, par exemple 29/04.</string>
+
+    <string name="place_label_with_region">%1$s — %2$s, %3$s (%4$s)</string>
+    <string name="place_label_without_region">%1$s — %2$s, %3$s</string>
+
+    <string name="about_open">À propos</string>
+    <string name="about_title">Sources des données</string>
+    <string name="about_eccc">Environnement et Changement climatique Canada, Normales climatiques canadiennes 1991-2020, https://climate.weather.gc.ca/climate_normals/index_f.html (consulté le %1$s). Créé à partir de données d\'Environnement et Changement climatique Canada. Contient de l\'information visée par la Licence du gouvernement ouvert – Canada (https://ouvert.canada.ca/fr/licence-du-gouvernement-ouvert-canada). Données modifiées par gardeno (extraction, conversion). Les dates médianes et à 10 %% couvrent toute la période d\'observation de chaque station, pas seulement 1991-2020.</string>
+    <string name="about_aafc">Agriculture et Agroalimentaire Canada, dates moyennes du dernier gel printanier et du premier gel automnal, grille d’environ 10 × 10 km, normales 1991–2020. https://open.canada.ca/data/en/dataset/d316cd06-04ae-4275-917d-788ae75c1b2b ; https://open.canada.ca/data/en/dataset/4075eb76-af48-40fa-aedb-977fc863078d (consulté le %1$s). Contient de l’information visée par la Licence du gouvernement ouvert – Canada (https://open.canada.ca/en/open-government-licence-canada). Données modifiées par gardeno (extraction de la région du Québec, conversion).</string>
+    <string name="about_ctq">COMMISSION DE TOPONYMIE. Toponymes officiels, [Jeu de données], dans Données Québec, 2016, mis à jour le %1$s. [https://www.donneesquebec.ca/recherche/dataset/toponymes-officiels], (consulté le %2$s). Contenu soumis à la licence CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).</string>
+    <string name="about_mamh">MINISTÈRE DES AFFAIRES MUNICIPALES ET DE L\'HABITATION. Répertoire des municipalités du Québec, [Jeu de données], dans Données Québec, 2016, mis à jour le %1$s. [https://www.donneesquebec.ca/recherche/dataset/repertoire-des-municipalites-du-quebec], (consulté le %2$s). Contenu soumis à la licence CC BY 4.0.</string>
+    <string name="about_disclaimer">Données filtrées, jointes et converties par gardeno; elles ne sont pas officielles. Données fournies « telles quelles », sans garantie. Les organismes cités n\'approuvent ni ne parrainent gardeno.</string>
+
+    <string name="calendar_season">Saison %1$d</string>
+    <string name="calendar_current_season">Saison actuelle</string>
+    <string name="calendar_next_season">Saison suivante</string>
+    <string name="calendar_previous_month">Mois précédent</string>
+    <string name="calendar_next_month">Mois suivant</string>
+    <string name="calendar_month_year">%1$s %2$d</string>
+    <string name="calendar_no_crop">Choisissez au moins une culture dans le Catalogue.</string>
+    <string name="calendar_no_frost_dates">Choisissez vos dates de gel pour voir vos dates.</string>
+    <string name="calendar_no_rules">Dates pas encore disponibles pour cette culture.</string>
+    <string name="calendar_export">Exporter le calendrier (.ics)</string>
+    <string name="calendar_export_help">Google Agenda importe les fichiers .ics dans sa version Web, pas dans son application Android.</string>
+    <string name="calendar_export_error">Impossible d\'enregistrer le calendrier. Veuillez réessayer.</string>
+    <string name="calendar_line_day">%1$s : le %2$s</string>
+    <string name="calendar_line_window">%1$s : du %2$s au %3$s</string>
+    <string name="calendar_line_description">%1$s — %2$s — %3$s</string>
+    <string name="ics_summary">%1$s — %2$s</string>
+
+    <string name="list_or_two">%1$s ou %2$s</string>
+    <string name="list_or_end">%1$s ou %2$s</string>
+    <string name="list_separator">%1$s, %2$s</string>
+
+    <string name="explanation_dates">Dates</string>
+    <string name="explanation_rule">Règle</string>
+    <string name="explanation_source">Source</string>
+    <string name="explanation_close">Fermer</string>
+    <string name="explanation_open">Voir pourquoi cette date a été choisie</string>
+    <string name="explanation_source_row">Rapport de recherche agronomique, 22 novembre 2026, section 3, ligne « %1$s ».</string>
+    <string name="explanation_source_missing">Source non indiquée.</string>
+    <string name="explanation_source_note">Repères généraux pour le Québec (confiance moyenne) : ajustez selon votre microclimat.</string>
+
+    <plurals name="duration_days">
+        <item quantity="one">%d jour</item>
+        <item quantity="other">%d jours</item>
+    </plurals>
+    <plurals name="duration_weeks">
+        <item quantity="one">%d semaine</item>
+        <item quantity="other">%d semaines</item>
+    </plurals>
+
+    <string name="rule_on_last_frost">Le jour du dernier gel, %1$s</string>
+    <string name="rule_on_first_frost">Le jour du premier gel, %1$s</string>
+    <string name="rule_single_after_last_frost">Dernier gel %1$s + %2$s</string>
+    <string name="rule_single_before_last_frost">Dernier gel %1$s − %2$s</string>
+    <string name="rule_single_after_first_frost">Premier gel %1$s + %2$s</string>
+    <string name="rule_single_before_first_frost">Premier gel %1$s − %2$s</string>
+    <string name="rule_from_last_frost_to_after">Du dernier gel, %1$s, à %2$s après</string>
+    <string name="rule_from_last_frost_to_before">Du dernier gel, %1$s, à %2$s avant</string>
+    <string name="rule_from_first_frost_to_after">Du premier gel, %1$s, à %2$s après</string>
+    <string name="rule_from_first_frost_to_before">Du premier gel, %1$s, à %2$s avant</string>
+    <string name="rule_from_before_to_last_frost">De %1$s avant le dernier gel, %2$s, au dernier gel</string>
+    <string name="rule_from_after_to_last_frost">De %1$s après le dernier gel, %2$s, au dernier gel</string>
+    <string name="rule_from_before_to_first_frost">De %1$s avant le premier gel, %2$s, au premier gel</string>
+    <string name="rule_from_after_to_first_frost">De %1$s après le premier gel, %2$s, au premier gel</string>
+    <string name="rule_range_before_last_frost">De %1$s à %2$s avant le dernier gel, %3$s</string>
+    <string name="rule_range_after_last_frost">De %1$s à %2$s après le dernier gel, %3$s</string>
+    <string name="rule_range_before_first_frost">De %1$s à %2$s avant le premier gel, %3$s</string>
+    <string name="rule_range_after_first_frost">De %1$s à %2$s après le premier gel, %3$s</string>
+    <string name="rule_range_across_last_frost">De %1$s avant à %2$s après le dernier gel, %3$s</string>
+    <string name="rule_range_across_first_frost">De %1$s avant à %2$s après le premier gel, %3$s</string>
+    <string name="rule_before_transplant_day">%1$s avant le repiquage du %2$s</string>
+    <string name="rule_before_transplant_window">%1$s avant le début du repiquage, le %2$s</string>
+    <string name="rule_transplant_prefix">Repiquage : %1$s</string>
+
+    <string name="step_sow">Semis</string>
+    <string name="step_indoor_start">Semis à l\'intérieur</string>
+    <string name="step_transplant">Repiquage</string>
+    <string name="step_plant">Plantation</string>
+
+    <string name="method_indoor_start_transplant">Semis à l\'intérieur, puis repiquage</string>
+    <string name="method_indoor_start_transplant_after_frost">Semis à l\'intérieur, puis repiquage après le gel</string>
+    <string name="method_direct_sow">Semis direct</string>
+    <string name="method_direct_sow_after_frost">Semis direct après le gel</string>
+    <string name="method_perennial_plants">Vivace : plants achetés, plantés une fois</string>
+    <string name="method_perennial_canes">Vivace : cannes, plantées une fois</string>
+    <string name="method_perennial_crowns">Vivace : couronnes ou divisions, plantées une fois</string>
+    <string name="method_fall_cloves">Plantation d\'automne des caïeux</string>
+    <string name="method_seed_tubers">Plantation de tubercules (pommes de terre de semence)</string>
+
+    <string name="crop_name_garlic">Ail</string>
+    <string name="crop_name_eggplants">Aubergines</string>
+    <string name="crop_name_beets">Betteraves</string>
+    <string name="crop_name_broccoli">Brocoli</string>
+    <string name="crop_name_carrots">Carottes</string>
+    <string name="crop_name_ground_cherries">Cerises de terre</string>
+    <string name="crop_name_cauliflower">Chou-fleur</string>
+    <string name="crop_name_cabbage">Choux</string>
+    <string name="crop_name_brussels_sprouts">Choux de Bruxelles</string>
+    <string name="crop_name_pumpkins">Citrouilles</string>
+    <string name="crop_name_cucumbers">Concombres</string>
+    <string name="crop_name_winter_squash">Courges</string>
+    <string name="crop_name_zucchini">Courgettes</string>
+    <string name="crop_name_spinach">Épinards</string>
+    <string name="crop_name_fava_beans">Fèves</string>
+    <string name="crop_name_strawberries">Fraises</string>
+    <string name="crop_name_raspberries">Framboises</string>
+    <string name="crop_name_green_beans">Haricots verts</string>
+    <string name="crop_name_lettuce">Laitue</string>
+    <string name="crop_name_corn">Maïs</string>
+    <string name="crop_name_turnips">Navets</string>
+    <string name="crop_name_onions">Oignons</string>
+    <string name="crop_name_leeks">Poireaux</string>
+    <string name="crop_name_peas">Pois</string>
+    <string name="crop_name_peppers">Poivrons</string>
+    <string name="crop_name_potatoes">Pommes de terre</string>
+    <string name="crop_name_radish">Radis</string>
+    <string name="crop_name_rhubarb">Rhubarbe</string>
+    <string name="crop_name_tomatoes">Tomates</string>
+    <string name="crop_name_cherry_tomatoes">Tomates cerises</string>
+
+    <string name="crop_tip_strawberries">Pour établir ou renouveler une fraisière, pas un semis annuel. La plantation d\'automne n\'est pas recommandée.</string>
+    <string name="crop_tip_raspberries">Pour établir ou renouveler une plantation de framboisiers, pas un semis annuel.</string>
+    <string name="crop_tip_rhubarb">Pour établir ou renouveler une plantation de rhubarbe à partir de couronnes ou de divisions, pas un semis annuel.</string>
+
+    <string name="crop_succession_spinach">Semer toutes les 2 à 3 semaines jusqu\'à la mi-juin, puis de nouveau à la mi-août.</string>
+    <string name="crop_succession_lettuce">Semer toutes les 2 semaines.</string>
+    <string name="crop_succession_radish">Semer toutes les 2 semaines jusqu\'à la mi-juin, puis de nouveau de la fin août au début septembre.</string>
+</resources>

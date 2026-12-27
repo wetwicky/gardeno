@@ -13,7 +13,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-/** A garden that already has crops and both frost dates when the app starts (what US-APP-05 will restore). */
+/** A garden that already has selected crops and both frost dates when the app starts. */
 class CompleteGardenApp : GardenApp() {
     override val container: AppContainer by lazy {
         AppContainer(Fixtures.stations(), Fixtures.places(), nearDorval).apply {
@@ -23,7 +23,7 @@ class CompleteGardenApp : GardenApp() {
     }
 }
 
-/** ADR 0010: crops and both frost dates start on the Calendrier, now that the screen exists (US-APP-04). */
+/** ADR 0010: a garden with crops and both frost dates opens on the calendar screen. */
 @RunWith(AndroidJUnit4::class)
 @Config(application = CompleteGardenApp::class)
 class CompleteGardenStartTest {
@@ -31,9 +31,9 @@ class CompleteGardenStartTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun aColdStartWithACompleteGardenOpensTheCalendrier() {
-        compose.onNodeWithTag("screen:calendrier").assertIsDisplayed()
-        compose.onNodeWithTag("tab:calendrier").assertIsSelected()
+    fun aColdStartWithACompleteGardenOpensTheCalendar() {
+        compose.onNodeWithTag("screen:calendar").assertIsDisplayed()
+        compose.onNodeWithTag("tab:calendar").assertIsSelected()
         compose.onNodeWithTag("bar:tomatoes:transplant", useUnmergedTree = true).assertExists()
     }
 }

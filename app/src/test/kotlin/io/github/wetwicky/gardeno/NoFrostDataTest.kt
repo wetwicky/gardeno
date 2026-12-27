@@ -16,18 +16,18 @@ import org.robolectric.annotation.Config
 
 /** A build whose frost-data assets are missing: typed dates still work. */
 @RunWith(AndroidJUnit4::class)
-@Config(application = NoFrostDataGardenApp::class)
+@Config(application = NoFrostDataGardenApp::class, qualifiers = "fr-rCA")
 class NoFrostDataTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
     private fun node(tag: String) = compose.onNodeWithTag(tag).also {
-        compose.onNodeWithTag("screen:dates-de-gel").performScrollToNode(hasTestTag(tag))
+        compose.onNodeWithTag("screen:frost-dates").performScrollToNode(hasTestTag(tag))
     }
 
     @Test
     fun theScreenSaysTheDataIsMissingAndTypedDatesStillWork() {
-        compose.onNodeWithTag("tab:dates-de-gel").performClick()
+        compose.onNodeWithTag("tab:frost-dates").performClick()
         compose.onNodeWithTag("frost:no-data").assertIsDisplayed()
         compose.onNodeWithTag("action:use-location").assertDoesNotExist()
         compose.onNodeWithTag("field:place-search").assertDoesNotExist()

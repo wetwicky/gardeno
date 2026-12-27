@@ -20,9 +20,11 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
-/** US-APP-09, ADR 0008 (review B-1 on #35): bars and month labels sit on their days, and the axis and the rows scroll together. */
+/** ADR 0008: bars and month labels sit on their days, and the axis and rows scroll together. */
 @RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "fr-rCA")
 class CalendarGeometryTest {
     @get:Rule
     val compose = createComposeRule()
@@ -34,7 +36,7 @@ class CalendarGeometryTest {
             setManualFrost(MonthDay.of(4, 29), MonthDay.of(10, 14))
         }
         compose.setContent { CalendarScreen(calendar = service.seasonCalendar(2026)) }
-        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag("line:garlic:plant"))
+        compose.onNodeWithTag("screen:calendar").performScrollToNode(hasTestTag("line:garlic:plant"))
     }
 
     private fun left(tag: String): Dp = compose.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot().left

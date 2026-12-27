@@ -1,6 +1,6 @@
 @US-APP-04
-Feature: US-APP-04 See personalized sowing and planting dates for my crops
-  Dates follow the official MVP examples of the backlog (Fouine §3 offsets, tender transplant = last frost + 5 weeks).
+Feature: See personalized sowing and planting dates for my crops
+  Dates follow the configured crop offset rules (tender transplant = last frost + 5 weeks).
   Each line reads the crop, its method and the day, as the Calendrier screen shows it.
 
   Background:
@@ -31,14 +31,14 @@ Feature: US-APP-04 See personalized sowing and planting dates for my crops
     Then the calendar shows exactly Ail, Fraises, Haricots verts, Pois, Radis and Tomates
     And Carottes is not in the calendar
 
-  # US-APP-03 point 8 (PO): typed dates are the ones used for all crop calculations.
+  # Typed frost dates take precedence for all crop calculations.
   Scenario: Typed dates win over a suggestion in the crop calculations
     Given the garden uses the suggested dates of the place "L'Ancienne-Lorette"
     When the gardener then types their own dates, last frost = 29 April and first frost = 14 October
     And they open their garden calendar
     Then Tomates (Semis à l'intérieur, puis repiquage après le gel) reads "Semis à l'intérieur : le 22 avril" then "Repiquage : le 3 juin"
 
-  # PO, 2026-12-10, gardeno #32 point 1: the windows of the other 24 crops (backlog table, examples for last frost 29 April).
+  # Windows for the remaining 24 crops (examples for last frost 29 April).
   Scenario: Dates for the other 24 crops with last frost 29 April
     Given the gardener has also selected the other crops of the catalog
     And last frost = 29 April and first frost = 14 October

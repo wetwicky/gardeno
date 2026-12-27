@@ -36,7 +36,7 @@ tasks.test {
 }
 
 // ADR 0006 traceability gate. A story PR removes its id from this ledger and adds its tagged scenarios in the
-// same change; the build fails if only one of the two happens. US-APP-01 is delivered.
+// same change; the build fails if only one of the two happens.
 extra["pendingStories"] = emptyList<String>()
 apply(from = "story-gate.gradle.kts")
 

@@ -13,7 +13,7 @@ data class GardenState(
 /**
  * Single entry point for the ViewModels and the BDD steps (architecture §4). [frostSource] and [places] are absent
  * when the build carries no frost data; typed dates still work. Without a [repository] the
- * garden lives in memory only; with one, it starts from the saved garden and saves every change (US-APP-05).
+ * garden lives in memory only; with one, it starts from the saved garden and saves every change.
  */
 class GardenService(
     private val catalog: List<Crop> = CropCatalog.crops,
@@ -55,14 +55,14 @@ class GardenService(
     /** The selected crops, in catalog order. */
     fun garden(): List<Crop> = catalog.filter { it.id in state.selectedCropIds }
 
-    /** US-APP-04: each selected crop's dates for [season], or null until both frost dates are set. */
+    /** Each selected crop's dates for [season], or null until both frost dates are set. */
     fun calendar(season: Int): List<CropDates>? {
         val lastFrost = state.lastFrost ?: return null
         val firstFrost = state.firstFrost ?: return null
         return garden().map { CropDates(it, CalendarCalculator.events(it, lastFrost.date, firstFrost.date, season)) }
     }
 
-    /** US-APP-09: the Calendrier timeline for [season], recomputed from the current garden on every call. */
+    /** The calendar timeline for [season], recomputed from the current garden on every call. */
     fun seasonCalendar(season: Int): SeasonCalendar {
         if (garden().isEmpty()) return SeasonCalendar.NoCrop(season)
         val dates = calendar(season) ?: return SeasonCalendar.NoFrostDates(season)
@@ -71,7 +71,7 @@ class GardenService(
 
     val hasFrostData: Boolean get() = frostSource != null
 
-    /** US-APP-03: station or grid dates from a one-shot coarse location. The coordinate is not stored. */
+    /** Station or grid frost dates from a one-shot coarse location. The coordinate is not stored. */
     fun suggestAt(lat: Double, lon: Double): FrostSuggestion? = frostSource?.suggestAt(lat, lon)
 
     /** Asks [location] once; the coordinate goes no further than [suggestAt]. */
@@ -93,7 +93,7 @@ class GardenService(
         acceptSuggestion(station)
     }
 
-    /** Typed dates always win over a suggestion (US-APP-03). */
+    /** Typed dates always take precedence over a suggestion. */
     fun setManualFrost(lastFrost: MonthDay, firstFrost: MonthDay) {
         state = state.copy(lastFrost = FrostDate.Manual(lastFrost), firstFrost = FrostDate.Manual(firstFrost))
     }

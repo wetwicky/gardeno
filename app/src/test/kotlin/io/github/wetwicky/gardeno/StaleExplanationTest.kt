@@ -18,9 +18,11 @@ import java.time.MonthDay
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
-/** US-APP-28, design §4.3 (review B-1 on #59): an open line that no longer exists shows no sheet and stays closed. */
+/** Opening an explanation for a line that no longer exists shows no sheet and stays closed. */
 @RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "fr-rCA")
 class StaleExplanationTest {
     @get:Rule
     val compose = createComposeRule()
@@ -31,7 +33,7 @@ class StaleExplanationTest {
     }
 
     private fun line(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).also {
-        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag(tag))
+        compose.onNodeWithTag("screen:calendar").performScrollToNode(hasTestTag(tag))
     }
 
     @Test

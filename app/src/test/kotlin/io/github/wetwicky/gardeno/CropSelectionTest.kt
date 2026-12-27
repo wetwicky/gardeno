@@ -12,15 +12,17 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
-/** US-APP-02 at the screen: the selection is shown on the catalog rows (ADR 0010). */
+/** Crop selection state shown on the catalog rows (ADR 0010). */
 @RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "fr-rCA")
 class CropSelectionTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
     private fun row(id: String) = compose.onNodeWithTag("crop:$id").also {
-        compose.onNodeWithTag("screen:catalogue").performScrollToNode(hasTestTag("crop:$id"))
+        compose.onNodeWithTag("screen:catalog").performScrollToNode(hasTestTag("crop:$id"))
     }
 
     private fun toggle(id: String) = row(id).performClick()

@@ -7,7 +7,7 @@ import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.time.MonthDay
 
-/** US-APP-03, ADR 0002 and 0003: nearest complete station, median LF, mean FF, with per-date provenance. */
+/** ADR 0002 and 0003: nearest complete station, median LF, mean FF, with per-date provenance. */
 class FrostResolutionTest {
     private val catalog = Fixtures.stations()
     private val source = NearestStationFrostSource(catalog)

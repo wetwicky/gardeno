@@ -1,5 +1,5 @@
 @US-APP-10
-Feature: US-APP-10 Understand a station's distance
+Feature: Understand a station's distance
   No numerical frost-date error margin is available; distance alone does not determine reliability.
   The Dates de gel screen and unavailable-margin message have a separate app-level Cucumber scenario.
 

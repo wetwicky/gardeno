@@ -1,5 +1,5 @@
 @US-APP-05
-Feature: US-APP-05 My garden is still there the next time I open the app
+Feature: My garden is still there the next time I open the app
   Closing and opening the app is a new GardenService on the same garden.json file (ADR 0004).
 
   Background:

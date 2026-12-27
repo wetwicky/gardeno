@@ -9,35 +9,35 @@ import org.junit.Test
 class TopLevelNavigationTest {
     @Test
     fun choosingAnotherTabSitsOnTopOfTheStartDestination() {
-        val stack = mutableListOf<NavKey>(Catalogue)
-        TopLevel.select(stack, DatesDeGel)
-        assertEquals(listOf(Catalogue, DatesDeGel), stack)
+        val stack = mutableListOf<NavKey>(Catalog)
+        TopLevel.select(stack, FrostDates)
+        assertEquals(listOf(Catalog, FrostDates), stack)
     }
 
     @Test
     fun choosingTheStartTabLeavesOnlyTheStartDestination() {
-        val stack = mutableListOf<NavKey>(Catalogue, DatesDeGel)
-        TopLevel.select(stack, Catalogue)
-        assertEquals(listOf<NavKey>(Catalogue), stack)
+        val stack = mutableListOf<NavKey>(Catalog, FrostDates)
+        TopLevel.select(stack, Catalog)
+        assertEquals(listOf<NavKey>(Catalog), stack)
     }
 
     @Test
     fun choosingATabTwiceDoesNotStackIt() {
-        val stack = mutableListOf<NavKey>(Catalogue)
-        TopLevel.select(stack, DatesDeGel)
-        TopLevel.select(stack, DatesDeGel)
-        assertEquals(listOf(Catalogue, DatesDeGel), stack)
+        val stack = mutableListOf<NavKey>(Catalog)
+        TopLevel.select(stack, FrostDates)
+        TopLevel.select(stack, FrostDates)
+        assertEquals(listOf(Catalog, FrostDates), stack)
     }
 
     @Test
     fun theStartDestinationMapsToAKey() {
-        assertEquals(Catalogue, TopLevel.keyOf(Destination.CATALOGUE))
-        assertEquals(DatesDeGel, TopLevel.keyOf(Destination.FROST_DATES))
-        assertEquals(Calendrier, TopLevel.keyOf(Destination.CALENDAR))
+        assertEquals(Catalog, TopLevel.keyOf(Destination.CATALOG))
+        assertEquals(FrostDates, TopLevel.keyOf(Destination.FROST_DATES))
+        assertEquals(Calendar, TopLevel.keyOf(Destination.CALENDAR))
     }
 
     @Test
     fun theBottomBarHasTheThreeTopLevelDestinations() {
-        assertEquals(listOf(Catalogue, DatesDeGel, Calendrier), TopLevel.tabs)
+        assertEquals(listOf(Catalog, FrostDates, Calendar), TopLevel.tabs)
     }
 }

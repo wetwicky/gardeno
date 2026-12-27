@@ -10,8 +10,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "fr-rCA")
 class CatalogScreenTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
@@ -24,12 +26,12 @@ class CatalogScreenTest {
             .assertIsDisplayed()
             .assertTextContains("Ail")
             .assertTextContains("Plantation d'automne des caïeux")
-        compose.onNodeWithTag("screen:catalogue").performScrollToNode(hasTestTag("crop:strawberries"))
+        compose.onNodeWithTag("screen:catalog").performScrollToNode(hasTestTag("crop:strawberries"))
         cropRow("strawberries")
             .assertIsDisplayed()
             .assertTextContains("Fraises")
             .assertTextContains("Vivace : plants achetés, plantés une fois")
-        compose.onNodeWithTag("screen:catalogue").performScrollToNode(hasTestTag("crop:tomatoes"))
+        compose.onNodeWithTag("screen:catalog").performScrollToNode(hasTestTag("crop:tomatoes"))
         cropRow("tomatoes")
             .assertIsDisplayed()
             .assertTextContains("Tomates")
@@ -38,7 +40,7 @@ class CatalogScreenTest {
 
     @Test
     fun aCropWithTwoMethodsShowsBothJoinedByOuInOneLine() {
-        compose.onNodeWithTag("screen:catalogue").performScrollToNode(hasTestTag("crop:lettuce"))
+        compose.onNodeWithTag("screen:catalog").performScrollToNode(hasTestTag("crop:lettuce"))
         cropRow("lettuce")
             .assertIsDisplayed()
             .assertTextContains("Laitue")
@@ -47,7 +49,7 @@ class CatalogScreenTest {
 
     @Test
     fun theLastCropOfTheCatalogCanBeReached() {
-        compose.onNodeWithTag("screen:catalogue").performScrollToNode(hasTestTag("crop:potatoes"))
+        compose.onNodeWithTag("screen:catalog").performScrollToNode(hasTestTag("crop:potatoes"))
         cropRow("potatoes")
             .assertIsDisplayed()
             .assertTextContains("Pommes de terre")

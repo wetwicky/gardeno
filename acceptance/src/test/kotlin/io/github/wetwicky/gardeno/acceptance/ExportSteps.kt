@@ -25,7 +25,7 @@ class ExportSteps {
 
     @Given("the export garden has Tomates and Ail with last frost 29 April and first frost 14 October")
     fun storyGarden() {
-        listOf("Tomates", "Ail").forEach { name -> garden.select(garden.catalog().single { it.name == name }.id) }
+        listOf("Tomates", "Ail").forEach { name -> garden.select(AcceptanceTestLabels.idOf(name)) }
         garden.setManualFrost(MonthDay.of(4, 29), MonthDay.of(10, 14))
     }
 
@@ -36,7 +36,7 @@ class ExportSteps {
 
     @When("the gardener exports the {int} season")
     fun export(year: Int) {
-        exported = IcsExport.generate(garden.seasonCalendar(year), garden.gardenId)
+        exported = IcsExport.generate(garden.seasonCalendar(year), garden.gardenId, AcceptanceTestLabels.icsTextProvider)
     }
 
     @Then("the calendar file contains tomato dates 22 April and 3 June and garlic from 14 October to 4 November")
@@ -58,7 +58,7 @@ class ExportSteps {
     @Then("exporting the {int} season uses the same event identifiers")
     fun stableIdentifiers(year: Int) {
         fun ids(text: String) = text.lineSequence().filter { it.startsWith("UID:") }.toList()
-        ids(requireNotNull(exported)) shouldBe ids(requireNotNull(IcsExport.generate(garden.seasonCalendar(year), garden.gardenId)))
+        ids(requireNotNull(exported)) shouldBe ids(requireNotNull(IcsExport.generate(garden.seasonCalendar(year), garden.gardenId, AcceptanceTestLabels.icsTextProvider)))
     }
 
     @Then("no calendar file is produced")

@@ -34,37 +34,39 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 import org.robolectric.Shadows.shadowOf
 
-/** US-APP-28: tapping a calendar line opens a bottom sheet that says why the date was chosen (Archie design §4, PO F1–F4). */
+/** Tapping a calendar line opens a bottom sheet explaining why the date was chosen. */
 @RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "fr-rCA")
 class DateExplanationSheetTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
     private fun toggle(vararg ids: String) {
-        compose.onNodeWithTag("tab:catalogue").performClick()
+        compose.onNodeWithTag("tab:catalog").performClick()
         ids.forEach { id ->
-            compose.onNodeWithTag("screen:catalogue").performScrollToNode(hasTestTag("crop:$id"))
+            compose.onNodeWithTag("screen:catalog").performScrollToNode(hasTestTag("crop:$id"))
             compose.onNodeWithTag("crop:$id").performClick()
         }
     }
 
     private fun typeFrostDates(lastFrost: String, firstFrost: String) {
-        compose.onNodeWithTag("tab:dates-de-gel").performClick()
+        compose.onNodeWithTag("tab:frost-dates").performClick()
         listOf("field:last-frost" to lastFrost, "field:first-frost" to firstFrost).forEach { (tag, text) ->
-            compose.onNodeWithTag("screen:dates-de-gel").performScrollToNode(hasTestTag(tag))
+            compose.onNodeWithTag("screen:frost-dates").performScrollToNode(hasTestTag(tag))
             compose.onNodeWithTag(tag).performTextClearance()
             compose.onNodeWithTag(tag).performTextInput(text)
         }
-        compose.onNodeWithTag("screen:dates-de-gel").performScrollToNode(hasTestTag("action:use-typed-dates"))
+        compose.onNodeWithTag("screen:frost-dates").performScrollToNode(hasTestTag("action:use-typed-dates"))
         compose.onNodeWithTag("action:use-typed-dates").performClick()
     }
 
-    private fun openCalendar() = compose.onNodeWithTag("tab:calendrier").performClick()
+    private fun openCalendar() = compose.onNodeWithTag("tab:calendar").performClick()
 
     private fun line(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).also {
-        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag(tag.replace("bar:", "line:")))
+        compose.onNodeWithTag("screen:calendar").performScrollToNode(hasTestTag(tag.replace("bar:", "line:")))
     }
 
     private fun storyGarden(vararg crops: String = arrayOf("tomatoes")) {
@@ -86,7 +88,7 @@ class DateExplanationSheetTest {
         compose.onNodeWithTag("explain:rule").assertTextEquals("Dernier gel 29 avril + 5 semaines")
         compose.onNodeWithTag("explain:frost").assertTextEquals("Dernier gel : 29 avril — date entrée")
         compose.onNodeWithTag("explain:source").assertTextEquals(
-            "Rapport de recherche de Fouine, 22 novembre 2026, section 3, ligne « Tomatoes ».",
+            "Rapport de recherche agronomique, 22 novembre 2026, section 3, ligne « Tomatoes ».",
         )
         compose.onNodeWithTag("explain:source-note").assertTextEquals(
             "Repères généraux pour le Québec (confiance moyenne) : ajustez selon votre microclimat.",
@@ -115,7 +117,7 @@ class DateExplanationSheetTest {
         compose.onNodeWithTag("action:close-explanation").performClick()
 
         compose.onNodeWithTag("explain:dates").assertDoesNotExist()
-        compose.onNodeWithTag("screen:calendrier").assertIsDisplayed()
+        compose.onNodeWithTag("screen:calendar").assertIsDisplayed()
         line("line:tomatoes:transplant").assertIsDisplayed()
     }
 
@@ -129,7 +131,7 @@ class DateExplanationSheetTest {
         compose.waitForIdle()
 
         compose.onNodeWithTag("explain:dates").assertDoesNotExist()
-        compose.onNodeWithTag("screen:calendrier").assertIsDisplayed()
+        compose.onNodeWithTag("screen:calendar").assertIsDisplayed()
         line("line:tomatoes:transplant").assertIsDisplayed()
     }
 
@@ -156,7 +158,7 @@ class DateExplanationSheetTest {
         compose.onNodeWithTag("explain:rule").assertTextEquals("Du premier gel, 14 octobre, à 3 semaines après")
         compose.onNodeWithTag("explain:frost").assertTextEquals("Premier gel : 14 octobre — date entrée")
         compose.onNodeWithTag("explain:source").assertTextEquals(
-            "Rapport de recherche de Fouine, 22 novembre 2026, section 3, ligne « Garlic ».",
+            "Rapport de recherche agronomique, 22 novembre 2026, section 3, ligne « Garlic ».",
         )
     }
 
@@ -194,10 +196,10 @@ class DateExplanationSheetTest {
     fun aStationFrostDateShowsItsStationInTheOriginLine() {
         shadowOf(ApplicationProvider.getApplicationContext<GardenApp>()).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
         toggle("tomatoes")
-        compose.onNodeWithTag("tab:dates-de-gel").performClick()
-        compose.onNodeWithTag("screen:dates-de-gel").performScrollToNode(hasTestTag("action:use-location"))
+        compose.onNodeWithTag("tab:frost-dates").performClick()
+        compose.onNodeWithTag("screen:frost-dates").performScrollToNode(hasTestTag("action:use-location"))
         compose.onNodeWithTag("action:use-location").performClick()
-        compose.onNodeWithTag("screen:dates-de-gel").performScrollToNode(hasTestTag("action:accept-suggestion"))
+        compose.onNodeWithTag("screen:frost-dates").performScrollToNode(hasTestTag("action:accept-suggestion"))
         compose.onNodeWithTag("action:accept-suggestion").performClick()
         openCalendar()
 

@@ -16,26 +16,28 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 /**
- * US-APP-27: « À propos » credits the sources of the bundled data, with the dates of the files the app carries.
+ * About screen credits the bundled data sources with the consultation and update dates of the shipped files.
  * The Robolectric fixture says: consulted 15 January 2026; CTQ updated 1 October 2025; MAMH updated 10 January 2026.
  */
 @RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "fr-rCA")
 class AboutScreenTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Before
     fun openAbout() {
-        compose.onNodeWithTag("action:a-propos").performClick()
+        compose.onNodeWithTag("action:about").performClick()
     }
 
     private fun credit(tag: String) = compose.onNodeWithTag(tag).also {
-        compose.onNodeWithTag("screen:a-propos").performScrollToNode(hasTestTag(tag))
+        compose.onNodeWithTag("screen:about").performScrollToNode(hasTestTag(tag))
     }
 
-    // The expected texts are Fouine's accepted attribution (licences report, section 5.1), verbatim, with the fixture dates.
+    // Expected attribution notices with the fixture consultation and update dates.
     @Test
     fun theEcccFrostNormalsAreCreditedUnderTheOpenGovernmentLicence() {
         credit("credit:eccc-normals").assertTextEquals(
@@ -60,7 +62,7 @@ class AboutScreenTest {
     @Test
     fun theCommissionDeToponymieIsCreditedWithItsUpdateAndConsultationDates() {
         credit("credit:ctq-toponymes").assertTextEquals(
-            "COMMISSION DE TOPONYMIE. Toponymes officiels, [Jeu de données], dans Données Québec, 2016, mis à jour le 1er octobre 2025. " +
+            "COMMISSION DE TOPONYMIE. Toponymes officiels, [Jeu de données], dans Données Québec, 2016, mis à jour le 1 octobre 2025. " +
                 "[https://www.donneesquebec.ca/recherche/dataset/toponymes-officiels], (consulté le 15 janvier 2026). " +
                 "Contenu soumis à la licence CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).",
         )
@@ -122,9 +124,9 @@ class AboutScreenTest {
 
     @Test
     fun backReturnsToTheStartDestination() {
-        compose.onNodeWithTag("screen:a-propos").assertIsDisplayed()
+        compose.onNodeWithTag("screen:about").assertIsDisplayed()
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
-        compose.onNodeWithTag("screen:catalogue").assertIsDisplayed()
+        compose.onNodeWithTag("screen:catalog").assertIsDisplayed()
     }
 }

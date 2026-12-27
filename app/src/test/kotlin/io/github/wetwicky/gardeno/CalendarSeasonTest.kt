@@ -34,14 +34,14 @@ class NewYearsEveGardenApp : FixtureGardenApp() {
     }
 }
 
-/** US-APP-09, ADR 0007: opening the Calendrier shows the season of today, which rolls over on 1 January. */
+/** ADR 0007: opening the calendar shows the current season, which rolls over on 1 January. */
 @RunWith(AndroidJUnit4::class)
-@Config(application = NewYearsEveGardenApp::class)
+@Config(application = NewYearsEveGardenApp::class, qualifiers = "fr-rCA")
 class CalendarSeasonTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
-    private fun openCalendar() = compose.onNodeWithTag("tab:calendrier").performClick()
+    private fun openCalendar() = compose.onNodeWithTag("tab:calendar").performClick()
 
     @Test
     fun nextSeasonShowsTheSameGardenAndReturningDoesNotChangeIt() {
@@ -51,19 +51,19 @@ class CalendarSeasonTest {
 
         compose.onNodeWithTag("action:next-season").performClick()
         compose.onNodeWithTag("calendar:season").assertTextEquals("Saison 2027")
-        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag("line:garlic:plant"))
+        compose.onNodeWithTag("screen:calendar").performScrollToNode(hasTestTag("line:garlic:plant"))
         compose.onNodeWithTag("bar:garlic:plant", useUnmergedTree = true)
             .assertContentDescriptionEquals("Ail — Plantation d'automne des caïeux — Plantation : du 14 octobre au 4 novembre")
         assertEquals(savedGarden, service.state)
 
-        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag("action:current-season"))
+        compose.onNodeWithTag("screen:calendar").performScrollToNode(hasTestTag("action:current-season"))
         compose.onNodeWithTag("action:current-season").performClick()
         compose.onNodeWithTag("calendar:season").assertTextEquals("Saison 2026")
         assertEquals(savedGarden, service.state)
     }
 
     @Test
-    fun comingBackToTheAppOn1January2027ShowsSaison2027WithoutLeavingTheCalendrier() {
+    fun comingBackToTheAppOn1January2027ShowsSeason2027WithoutLeavingTheCalendar() {
         openCalendar()
         compose.onNodeWithTag("calendar:season").assertTextEquals("Saison 2026")
 
@@ -80,11 +80,11 @@ class CalendarSeasonTest {
         compose.onNodeWithTag("calendar:season").assertTextEquals("Saison 2026")
 
         ApplicationProvider.getApplicationContext<NewYearsEveGardenApp>().today = LocalDate.of(2027, 1, 1)
-        compose.onNodeWithTag("tab:catalogue").performClick()
+        compose.onNodeWithTag("tab:catalog").performClick()
         openCalendar()
 
         compose.onNodeWithTag("calendar:season").assertTextEquals("Saison 2027")
-        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag("line:garlic:plant"))
+        compose.onNodeWithTag("screen:calendar").performScrollToNode(hasTestTag("line:garlic:plant"))
         compose.onNodeWithTag("bar:garlic:plant", useUnmergedTree = true)
             .assertContentDescriptionEquals("Ail — Plantation d'automne des caïeux — Plantation : du 14 octobre au 4 novembre")
     }

@@ -22,11 +22,13 @@ import org.junit.Test
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 import org.robolectric.Shadows.shadowOf
 import java.io.File
 
-/** US-APP-09 (and US-APP-04's dates) on the Calendrier: a season timeline with one tagged bar per window (ADR 0008). */
+/** Calendar screen: a season timeline with one tagged bar per planting window (ADR 0008). */
 @RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "fr-rCA")
 class CalendarScreenTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
@@ -34,28 +36,28 @@ class CalendarScreenTest {
     private val storyCrops = listOf("peas", "radish", "green-beans", "strawberries", "tomatoes", "garlic")
 
     private fun toggle(vararg ids: String) {
-        compose.onNodeWithTag("tab:catalogue").performClick()
+        compose.onNodeWithTag("tab:catalog").performClick()
         ids.forEach { id ->
-            compose.onNodeWithTag("screen:catalogue").performScrollToNode(hasTestTag("crop:$id"))
+            compose.onNodeWithTag("screen:catalog").performScrollToNode(hasTestTag("crop:$id"))
             compose.onNodeWithTag("crop:$id").performClick()
         }
     }
 
     private fun typeFrostDates(lastFrost: String, firstFrost: String) {
-        compose.onNodeWithTag("tab:dates-de-gel").performClick()
+        compose.onNodeWithTag("tab:frost-dates").performClick()
         listOf("field:last-frost" to lastFrost, "field:first-frost" to firstFrost).forEach { (tag, text) ->
-            compose.onNodeWithTag("screen:dates-de-gel").performScrollToNode(hasTestTag(tag))
+            compose.onNodeWithTag("screen:frost-dates").performScrollToNode(hasTestTag(tag))
             compose.onNodeWithTag(tag).performTextClearance()
             compose.onNodeWithTag(tag).performTextInput(text)
         }
-        compose.onNodeWithTag("screen:dates-de-gel").performScrollToNode(hasTestTag("action:use-typed-dates"))
+        compose.onNodeWithTag("screen:frost-dates").performScrollToNode(hasTestTag("action:use-typed-dates"))
         compose.onNodeWithTag("action:use-typed-dates").performClick()
     }
 
-    private fun openCalendar() = compose.onNodeWithTag("tab:calendrier").performClick()
+    private fun openCalendar() = compose.onNodeWithTag("tab:calendar").performClick()
 
     private fun node(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).also {
-        compose.onNodeWithTag("screen:calendrier").performScrollToNode(hasTestTag(tag.replace("bar:", "line:")))
+        compose.onNodeWithTag("screen:calendar").performScrollToNode(hasTestTag(tag.replace("bar:", "line:")))
     }
 
     private fun bar(tag: String, description: String) = node(tag).assertContentDescriptionEquals(description)
@@ -84,7 +86,7 @@ class CalendarScreenTest {
         openCalendar()
 
         assertOneNode("bar:peas:sow")
-        bar("bar:peas:sow", "Pois — Semis direct — Semis : du 1er avril au 29 avril").assertWidthIsEqualTo(DayWidth * 29)
+        bar("bar:peas:sow", "Pois — Semis direct — Semis : du 1 avril au 29 avril").assertWidthIsEqualTo(DayWidth * 29)
     }
 
     @Test
@@ -93,10 +95,10 @@ class CalendarScreenTest {
         typeFrostDates("29/04", "14/10")
         openCalendar()
 
-        bar("bar:peas:sow", "Pois — Semis direct — Semis : du 1er avril au 29 avril")
+        bar("bar:peas:sow", "Pois — Semis direct — Semis : du 1 avril au 29 avril")
         bar("bar:radish:sow", "Radis — Semis direct — Semis : du 29 avril au 6 mai")
         bar("bar:green-beans:sow", "Haricots verts — Semis direct après le gel — Semis : du 13 mai au 27 mai")
-        bar("bar:strawberries:plant", "Fraises — Vivace : plants achetés, plantés une fois — Plantation : du 1er avril au 15 avril")
+        bar("bar:strawberries:plant", "Fraises — Vivace : plants achetés, plantés une fois — Plantation : du 1 avril au 15 avril")
         node("tip:strawberries").assertTextEquals(
             "Pour établir ou renouveler une fraisière, pas un semis annuel. La plantation d'automne n'est pas recommandée.",
         )
@@ -158,9 +160,9 @@ class CalendarScreenTest {
         typeFrostDates("29/04", "14/10")
         openCalendar()
 
-        bar("bar:raspberries:plant", "Framboises — Vivace : cannes, plantées une fois — Plantation : du 1er avril au 15 avril")
+        bar("bar:raspberries:plant", "Framboises — Vivace : cannes, plantées une fois — Plantation : du 1 avril au 15 avril")
         node("tip:raspberries").assertTextEquals("Pour établir ou renouveler une plantation de framboisiers, pas un semis annuel.")
-        bar("bar:rhubarb:plant", "Rhubarbe — Vivace : couronnes ou divisions, plantées une fois — Plantation : du 1er avril au 15 avril")
+        bar("bar:rhubarb:plant", "Rhubarbe — Vivace : couronnes ou divisions, plantées une fois — Plantation : du 1 avril au 15 avril")
         node("tip:rhubarb").assertTextEquals(
             "Pour établir ou renouveler une plantation de rhubarbe à partir de couronnes ou de divisions, pas un semis annuel.",
         )

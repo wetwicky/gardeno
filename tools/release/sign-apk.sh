@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# US-APP-31, ADR 0011 and 0012: signs the unsigned release APK in the sign job of release.yml (environment release).
+# ADR 0011 and 0012: signs the unsigned release APK in the sign job of release.yml (environment release).
 #   sign-apk.sh <unsigned.apk> <out-dir>
 # Environment: KS_BASE64 (the PKCS12 keystore in base64), KS_PASS, KEY_PASS, BUILD_TOOLS (Android build-tools folder),
 # PREVIOUS_VERSION (X.Y.Z of the highest other v* tag, empty for none), SIGNING_DOC (default docs/release-signing.md),

@@ -4,7 +4,6 @@ import io.cucumber.java.en.Given
 import io.cucumber.java.en.Then
 import io.cucumber.java.en.When
 import io.github.wetwicky.gardeno.core.Coordinates
-import io.github.wetwicky.gardeno.core.FrenchDate
 import io.github.wetwicky.gardeno.core.FrostDate
 import io.github.wetwicky.gardeno.core.FrostStatistic
 import io.github.wetwicky.gardeno.core.FrostSuggestion
@@ -15,7 +14,6 @@ import io.github.wetwicky.gardeno.core.GardenService
 import io.github.wetwicky.gardeno.core.LocationProvider
 import io.github.wetwicky.gardeno.core.NearestStationFrostSource
 import io.github.wetwicky.gardeno.core.Period
-import io.github.wetwicky.gardeno.core.ProvenanceLabel
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
@@ -140,13 +138,13 @@ class FrostSteps {
     @Then("last frost reads {string}")
     fun lastFrostReads(text: String) {
         val lastFrost = suggestion!!.lastFrost
-        "${FrenchDate.format(lastFrost.date)} — ${ProvenanceLabel.of(lastFrost.provenance)}" shouldBe text
+        "${AcceptanceTestLabels.formatFrenchMonthDay(lastFrost.date)} — ${AcceptanceTestLabels.provenanceText(lastFrost.provenance)}" shouldBe text
     }
 
     @Then("first frost reads {string}")
     fun firstFrostReads(text: String) {
         val firstFrost = suggestion!!.firstFrost
-        "${FrenchDate.format(firstFrost.date)} — ${ProvenanceLabel.of(firstFrost.provenance)}" shouldBe text
+        "${AcceptanceTestLabels.formatFrenchMonthDay(firstFrost.date)} — ${AcceptanceTestLabels.provenanceText(firstFrost.provenance)}" shouldBe text
     }
 
     @Then("no date labelled as a median is called a {string} normal")
@@ -154,8 +152,8 @@ class FrostSteps {
         listOf(suggestion!!.lastFrost, suggestion!!.firstFrost)
             .filter { it.provenance.statistic == FrostStatistic.MEDIAN }
             .forEach {
-                ProvenanceLabel.of(it.provenance) shouldNotContain "normale"
-                if (it.provenance.period.firstYear != 1991) ProvenanceLabel.of(it.provenance) shouldNotContain period
+                AcceptanceTestLabels.provenanceText(it.provenance) shouldNotContain "normale"
+                if (it.provenance.period.firstYear != 1991) AcceptanceTestLabels.provenanceText(it.provenance) shouldNotContain period
             }
     }
 }

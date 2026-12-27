@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# US-APP-32: runs commitlint with the repo's commitlint.config.mjs on sample commit messages.
+# Runs commitlint with the repo's commitlint.config.mjs on sample commit messages.
 # Uses the commitlint versions bundled in wagoid/commitlint-github-action v6.2.1 (the CI check). Needs Node and npm;
 # the packages go to a temporary folder, or to COMMITLINT_HOME when it is set (reused between runs).
 set -uo pipefail

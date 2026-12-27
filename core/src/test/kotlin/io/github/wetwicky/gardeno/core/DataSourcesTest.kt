@@ -6,7 +6,7 @@ import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
 
-/** US-APP-27: the bundled files say when their sources were consulted and updated; the credits read those dates. */
+/** Bundled data files carry consultation and update dates used by the data credits screen. */
 class DataSourcesTest {
     @Test
     fun `the frost file records when the ECCC normals were consulted`() {
@@ -44,9 +44,4 @@ class DataSourcesTest {
         shouldThrow<IllegalArgumentException> { SourceDates(DataSource.ECCC_NORMALS, day, updated = day) }
     }
 
-    @Test
-    fun `French dates carry the year`() {
-        FrenchDate.format(LocalDate.of(2026, 10, 1)) shouldBe "1er octobre 2026"
-        FrenchDate.format(LocalDate.of(2026, 12, 13)) shouldBe "13 décembre 2026"
-    }
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# US-APP-32, ADR 0012: fail when the PR title is a Conventional Commit header.
+# ADR 0012: fail when the PR title is a Conventional Commit header.
 # GitHub's default merge message puts the PR title in the merge commit body, and release-please reads a conventional
 # body as one more commit, so a conventional title would count the change twice. Titles start with the story id.
 # Input from the environment (never interpolated into the script): TITLE, HEAD_REF.

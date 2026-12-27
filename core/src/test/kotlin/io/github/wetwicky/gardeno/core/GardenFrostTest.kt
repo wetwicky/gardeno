@@ -7,7 +7,7 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import org.junit.jupiter.api.Test
 import java.time.MonthDay
 
-/** US-APP-03 through GardenService: accept a suggestion, or type dates, which always win. */
+/** Frost date workflows through GardenService: accept a suggestion, or type dates, which always win. */
 class GardenFrostTest {
     private val service = GardenService(frostSource = NearestStationFrostSource(Fixtures.stations()), places = Fixtures.places())
 
@@ -47,7 +47,7 @@ class GardenFrostTest {
 
     @Test
     fun `frost dates and the crop selection are independent`() {
-        val tomatoes = service.catalog().single { it.name == "Tomates" }.id
+        val tomatoes = CropId("tomatoes")
         service.select(tomatoes)
         service.setManualFrost(MonthDay.of(4, 29), MonthDay.of(10, 14))
         service.deselect(tomatoes)
@@ -69,7 +69,7 @@ class GardenFrostTest {
     }
 }
 
-class LocationAndFrenchDateTest {
+class LocationAndTypedMonthDayTest {
     private val service = GardenService(frostSource = NearestStationFrostSource(Fixtures.stations()))
 
     @Test
@@ -87,12 +87,10 @@ class LocationAndFrenchDateTest {
     }
 
     @Test
-    fun `dates read the French way`() {
-        FrenchDate.format(MonthDay.of(4, 29)) shouldBe "29 avril"
-        FrenchDate.format(MonthDay.of(10, 1)) shouldBe "1er octobre"
-        FrenchDate.parse("29/04") shouldBe MonthDay.of(4, 29)
-        FrenchDate.parse(" 1/10 ") shouldBe MonthDay.of(10, 1)
-        FrenchDate.parse("31/02").shouldBeNull()
-        FrenchDate.parse("avril").shouldBeNull()
+    fun `typed month-day parses dd-mm strictly`() {
+        TypedMonthDay.parse("29/04") shouldBe MonthDay.of(4, 29)
+        TypedMonthDay.parse(" 1/10 ") shouldBe MonthDay.of(10, 1)
+        TypedMonthDay.parse("31/02").shouldBeNull()
+        TypedMonthDay.parse("invalid").shouldBeNull()
     }
 }

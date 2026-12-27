@@ -9,7 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** US-APP-31, ADR 0012: version.txt, written only by release-please, gives the app its versionName and versionCode. */
+/** ADR 0012: version.txt, maintained by release-please, provides the app versionName and versionCode. */
 @RunWith(AndroidJUnit4::class)
 class AppVersionTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
