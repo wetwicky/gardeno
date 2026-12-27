@@ -18,6 +18,23 @@
     <string name="garden_map_display_units">Display units</string>
     <string name="garden_map_metric">Metric</string>
     <string name="garden_map_imperial">Imperial</string>
+    <string name="garden_map_growing_area">Growing Area</string>
+    <string name="garden_map_rectangle">Rectangle</string>
+    <string name="garden_map_square">Square</string>
+    <string name="garden_map_triangle">Triangle</string>
+    <string name="garden_map_width">Width (%1$s)</string>
+    <string name="garden_map_height">Height (%1$s)</string>
+    <string name="garden_map_segment">Segment %1$d · %2$s · %3$.1f°</string>
+    <string name="garden_map_length">Length (%1$s)</string>
+    <string name="garden_map_direction">Direction from east (°)</string>
+    <string name="garden_map_apply">Apply</string>
+    <string name="garden_map_add_segment">Add segment</string>
+    <string name="garden_map_beds">Beds (%1$d)</string>
+    <string name="garden_map_bed_named">Bed: %1$s</string>
+    <string name="garden_map_bed_name">Bed name</string>
+    <string name="garden_map_add_bed">Add bed</string>
+    <string name="garden_map_invalid_geometry">This outline is invalid or a Bed would lie outside the Growing Area.</string>
+    <string name="garden_map_preview_description">Scaled outline for %1$s</string>
 
     <string name="frost_used_title">Dates used for your crops</string>
     <string name="frost_last">Last frost: %1$s</string>

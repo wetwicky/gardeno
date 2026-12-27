@@ -111,6 +111,9 @@ class MainActivity : ComponentActivity() {
                                         onCreateMap = viewModel::onGardenMapCreated,
                                         onSelectMap = viewModel::onGardenMapSelected,
                                         onUnitsChanged = viewModel::onGardenMapUnitsChanged,
+                                        onGrowingAreaChanged = viewModel::onGrowingAreaChanged,
+                                        onBedAdded = viewModel::onGardenBedAdded,
+                                        onBedChanged = viewModel::onGardenBedChanged,
                                     )
                                 }
                             },

@@ -85,16 +85,38 @@ private data class GardenMapsFile(
     val maps: List<StoredGardenMap> = emptyList(),
     @Serializable(with = MapsUuidSerializer::class) val selectedMapId: UUID? = null,
 ) {
-    fun toState() = GardenMapsState(
-        maps = maps.map { GardenMap(it.id, it.name, it.displayUnits) },
-        selectedMapId = selectedMapId,
-    )
+    fun toState(): GardenMapsState {
+        val state = GardenMapsState(
+            maps = maps.map { map ->
+                GardenMap(
+                    map.id,
+                    map.name,
+                    map.displayUnits,
+                    map.growingArea,
+                    map.beds.map { GardenBed(it.id, it.name, it.polygon) },
+                )
+            },
+            selectedMapId = selectedMapId,
+        )
+        require(state.maps.all { map ->
+            map.beds.isEmpty() || map.growingArea?.let { area -> map.beds.all { area.contains(it.polygon) } } == true
+        })
+        return state
+    }
 
     companion object {
-        const val SCHEMA_VERSION = 1
+        const val SCHEMA_VERSION = 2
 
         fun of(state: GardenMapsState) = GardenMapsFile(
-            maps = state.maps.map { StoredGardenMap(it.id, it.name, it.displayUnits) },
+            maps = state.maps.map { map ->
+                StoredGardenMap(
+                    map.id,
+                    map.name,
+                    map.displayUnits,
+                    map.growingArea,
+                    map.beds.map { StoredGardenBed(it.id, it.name, it.polygon) },
+                )
+            },
             selectedMapId = state.selectedMapId,
         )
     }
@@ -105,6 +127,15 @@ private data class StoredGardenMap(
     @Serializable(with = MapsUuidSerializer::class) val id: UUID,
     val name: String,
     val displayUnits: GardenMapUnits,
+    val growingArea: GardenPolygon? = null,
+    val beds: List<StoredGardenBed> = emptyList(),
+)
+
+@Serializable
+private data class StoredGardenBed(
+    @Serializable(with = MapsUuidSerializer::class) val id: UUID,
+    val name: String,
+    val polygon: GardenPolygon,
 )
 
 private object MapsUuidSerializer : KSerializer<UUID> {
