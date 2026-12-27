@@ -35,6 +35,19 @@
     <string name="garden_map_add_bed">Add bed</string>
     <string name="garden_map_invalid_geometry">This outline is invalid or a Bed would lie outside the Growing Area.</string>
     <string name="garden_map_preview_description">Scaled outline for %1$s</string>
+    <string name="plantings_title">Individual plantings</string>
+    <string name="planting_bed">Bed: %1$s</string>
+    <string name="planting_choose_crop">Choose crop</string>
+    <string name="planting_custom">Custom / unsourced mature-canopy footprint</string>
+    <string name="planting_coordinates">Center coordinates from the Growing Area origin (east and north). The center must be inside the Bed.</string>
+    <string name="planting_x">East (%1$s)</string>
+    <string name="planting_y">North (%1$s)</string>
+    <string name="planting_add">Place crop</string>
+    <string name="planting_autosave">Placements and edits are saved automatically, even with warnings.</string>
+    <string name="planting_invalid">The center must be inside the selected Bed and dimensions must be valid.</string>
+    <string name="planting_named">%1$s · Bed: %2$s</string>
+    <string name="planting_outside">Warning: physical footprint crosses the Bed. You can still save.</string>
+    <string name="planting_overlap">Warning: physical footprints overlap. You can still save.</string>
 
     <string name="frost_used_title">Dates used for your crops</string>
     <string name="frost_last">Last frost: %1$s</string>

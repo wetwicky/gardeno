@@ -4,10 +4,13 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performScrollToNode
@@ -23,6 +26,47 @@ import org.robolectric.annotation.Config
 class GardenMapsScreenTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun gardenerPlacesCropWithCustomFootprintAndCanSaveDespiteWarning() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Kitchen")
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:area-rectangle"))
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        addBed("North")
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:choose-crop"))
+        compose.onNodeWithTag("action:choose-crop").performClick()
+        compose.onNodeWithTag("menu:crops").performScrollToNode(hasTestTag("crop:tomatoes"))
+        compose.onNodeWithTag("crop:tomatoes").performClick()
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:add-planting"))
+        compose.onNodeWithTag("action:add-planting").assertIsNotEnabled()
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:planting-x"))
+        compose.onNodeWithTag("field:planting-x").performTextInput("0,3")
+        compose.onNodeWithTag("field:planting-y").performTextInput("0,3")
+        compose.onNodeWithTag("field:planting-width").performTextInput("1")
+        compose.onNodeWithTag("field:planting-height").performTextInput("1")
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:add-planting"))
+        compose.onNodeWithTag("action:add-planting").performClick()
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("message:planting-outside"))
+        compose.onNodeWithTag("message:planting-outside").assertIsDisplayed()
+        compose.onAllNodesWithText("Personnalisé / sans source", substring = true).assertCountEquals(2)
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:planting-edit:0-width"))
+        compose.onNodeWithTag("field:planting-edit:0-width").performTextClearance()
+        compose.onNodeWithTag("field:planting-edit:0-width").performTextInput("0,05")
+        compose.onNodeWithTag("field:planting-edit:0-height").performTextClearance()
+        compose.onNodeWithTag("field:planting-edit:0-height").performTextInput("0,05")
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:planting-edit:0:apply"))
+        compose.onNodeWithTag("action:planting-edit:0:apply").performClick()
+        compose.onNodeWithTag("message:planting-outside").assertDoesNotExist()
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:planting-width"))
+        compose.onNodeWithTag("field:planting-width").performTextClearance()
+        compose.onNodeWithTag("field:planting-width").performTextInput("0,05")
+        compose.onNodeWithTag("field:planting-height").performTextClearance()
+        compose.onNodeWithTag("field:planting-height").performTextInput("0,05")
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:add-planting"))
+        compose.onNodeWithTag("action:add-planting").performClick()
+        compose.onAllNodesWithTag("message:planting-overlap").assertCountEquals(2)
+    }
 
     @Test
     fun gardenerCreatesSeveralMapsSwitchesBetweenThemAndSetsUnitsIndependently() {

@@ -33,6 +33,19 @@
     <string name="garden_map_add_bed">Ajouter une planche</string>
     <string name="garden_map_invalid_geometry">Ce contour est invalide ou une planche serait hors de la surface de culture.</string>
     <string name="garden_map_preview_description">Contour à l’échelle de %1$s</string>
+    <string name="plantings_title">Plantations individuelles</string>
+    <string name="planting_bed">Planche : %1$s</string>
+    <string name="planting_choose_crop">Choisir une culture</string>
+    <string name="planting_custom">Personnalisé / sans source : empreinte du feuillage à maturité</string>
+    <string name="planting_coordinates">Coordonnées du centre depuis l’origine de la surface de culture (est et nord). Le centre doit être dans la planche.</string>
+    <string name="planting_x">Est (%1$s)</string>
+    <string name="planting_y">Nord (%1$s)</string>
+    <string name="planting_add">Placer la culture</string>
+    <string name="planting_autosave">Les plantations et modifications sont enregistrées automatiquement, même en présence d’avertissements.</string>
+    <string name="planting_invalid">Le centre doit être dans la planche choisie et les dimensions doivent être valides.</string>
+    <string name="planting_named">%1$s · Planche : %2$s</string>
+    <string name="planting_outside">Attention : l’empreinte physique dépasse la planche. Vous pouvez quand même enregistrer.</string>
+    <string name="planting_overlap">Attention : les empreintes physiques se chevauchent. Vous pouvez quand même enregistrer.</string>
 
     <string name="frost_used_title">Dates utilisées pour vos cultures</string>
     <string name="frost_last">Dernier gel : %1$s</string>

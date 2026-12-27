@@ -11,6 +11,7 @@ import io.github.wetwicky.gardeno.core.GardenMap
 import io.github.wetwicky.gardeno.core.GardenMapUnits
 import io.github.wetwicky.gardeno.core.GardenMapsService
 import io.github.wetwicky.gardeno.core.GardenPolygon
+import io.github.wetwicky.gardeno.core.GardenPoint
 import io.github.wetwicky.gardeno.core.GardenState
 import io.github.wetwicky.gardeno.core.IcsExport
 import io.github.wetwicky.gardeno.core.IcsTextProvider
@@ -126,6 +127,16 @@ class GardenViewModel(
 
     fun onGardenBedChanged(id: UUID, polygon: GardenPolygon) {
         gardenMaps.updateBedGeometry(id, polygon)
+        refresh()
+    }
+
+    fun onPlantingAdded(bed: UUID, crop: CropId, center: GardenPoint, width: Double, height: Double) {
+        gardenMaps.addPlanting(bed, crop, center, width, height)
+        refresh()
+    }
+
+    fun onPlantingChanged(id: UUID, center: GardenPoint, width: Double, height: Double) {
+        gardenMaps.updatePlanting(id, center, width, height)
         refresh()
     }
 

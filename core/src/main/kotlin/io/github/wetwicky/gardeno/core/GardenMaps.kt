@@ -12,13 +12,43 @@ data class GardenBed(
     val polygon: GardenPolygon,
 )
 
+data class Planting(
+    val id: UUID,
+    val bedId: UUID,
+    val cropId: CropId,
+    val center: GardenPoint,
+    val widthMeters: Double,
+    val heightMeters: Double,
+) {
+    init {
+        require(widthMeters.isFinite() && widthMeters > 0.0 && heightMeters.isFinite() && heightMeters > 0.0)
+        val left = center.xMeters - widthMeters / 2
+        val right = center.xMeters + widthMeters / 2
+        val bottom = center.yMeters - heightMeters / 2
+        val top = center.yMeters + heightMeters / 2
+        require(left.isFinite() && right.isFinite() && left < right && bottom.isFinite() && top.isFinite() && bottom < top)
+    }
+}
+
+enum class PlantingWarning { OUTSIDE_BED, OVERLAP }
+
 data class GardenMap(
     val id: UUID,
     val name: String,
     val displayUnits: GardenMapUnits = GardenMapUnits.METRIC,
     val growingArea: GardenPolygon? = null,
     val beds: List<GardenBed> = emptyList(),
-)
+    val plantings: List<Planting> = emptyList(),
+) {
+    fun plantingWarnings(id: UUID): Set<PlantingWarning> {
+        val planting = plantings.first { it.id == id }
+        val bed = beds.first { it.id == planting.bedId }
+        return buildSet {
+            if (!bed.polygon.containsFootprint(planting)) add(PlantingWarning.OUTSIDE_BED)
+            if (plantings.any { it.id != id && planting.overlaps(it) }) add(PlantingWarning.OVERLAP)
+        }
+    }
+}
 
 data class GardenMapsState(
     val maps: List<GardenMap> = emptyList(),
@@ -81,6 +111,24 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
         require(area.contains(polygon)) { "Bed must be inside the Growing Area." }
         require(map.beds.any { it.id == id })
         replaceMap(map.copy(beds = map.beds.map { bed -> if (bed.id == id) bed.copy(polygon = polygon) else bed }))
+    }
+
+    fun addPlanting(bedId: UUID, cropId: CropId, center: GardenPoint, widthMeters: Double, heightMeters: Double): Planting {
+        val map = requireSelectedMap()
+        val bed = requireNotNull(map.beds.firstOrNull { it.id == bedId })
+        require(bed.polygon.contains(center)) { "Planting center must be inside its Bed." }
+        require(CropCatalog.crops.any { it.id == cropId })
+        val planting = Planting(UUID.randomUUID(), bedId, cropId, center, widthMeters, heightMeters)
+        replaceMap(map.copy(plantings = map.plantings + planting))
+        return planting
+    }
+
+    fun updatePlanting(id: UUID, center: GardenPoint, widthMeters: Double, heightMeters: Double) {
+        val map = requireSelectedMap()
+        val old = map.plantings.first { it.id == id }
+        require(map.beds.first { it.id == old.bedId }.polygon.contains(center))
+        val updated = old.copy(center = center, widthMeters = widthMeters, heightMeters = heightMeters)
+        replaceMap(map.copy(plantings = map.plantings.map { if (it.id == id) updated else it }))
     }
 
     fun flush() = repository?.flush() ?: Unit
