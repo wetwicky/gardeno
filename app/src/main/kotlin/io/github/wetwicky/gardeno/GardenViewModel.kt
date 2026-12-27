@@ -17,6 +17,7 @@ import io.github.wetwicky.gardeno.core.IcsExport
 import io.github.wetwicky.gardeno.core.IcsTextProvider
 import io.github.wetwicky.gardeno.core.LocationProvider
 import io.github.wetwicky.gardeno.core.Place
+import io.github.wetwicky.gardeno.core.PlantingGuidance
 import io.github.wetwicky.gardeno.core.SeasonCalendar
 import io.github.wetwicky.gardeno.core.SeasonPreview
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -137,6 +138,11 @@ class GardenViewModel(
 
     fun onPlantingChanged(id: UUID, center: GardenPoint, width: Double, height: Double) {
         gardenMaps.updatePlanting(id, center, width, height)
+        refresh()
+    }
+
+    fun onPlantingGuidanceChanged(id: UUID, guidance: PlantingGuidance?) {
+        gardenMaps.updatePlantingGuidance(id, guidance)
         refresh()
     }
 

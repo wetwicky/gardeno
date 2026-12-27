@@ -12,6 +12,20 @@ data class GardenBed(
     val polygon: GardenPolygon,
 )
 
+@Serializable
+data class PlantingGuidance(
+    val inRowMeters: Double?,
+    val betweenRowsMeters: Double?,
+    val growingMethod: String = "",
+    val harvestStage: String = "",
+    val source: String = "",
+) {
+    init {
+        require(inRowMeters != null || betweenRowsMeters != null)
+        require(listOfNotNull(inRowMeters, betweenRowsMeters).all { it.isFinite() && it > 0.0 })
+    }
+}
+
 data class Planting(
     val id: UUID,
     val bedId: UUID,
@@ -19,6 +33,7 @@ data class Planting(
     val center: GardenPoint,
     val widthMeters: Double,
     val heightMeters: Double,
+    val guidance: PlantingGuidance? = null,
 ) {
     init {
         require(widthMeters.isFinite() && widthMeters > 0.0 && heightMeters.isFinite() && heightMeters > 0.0)
@@ -129,6 +144,12 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
         require(map.beds.first { it.id == old.bedId }.polygon.contains(center))
         val updated = old.copy(center = center, widthMeters = widthMeters, heightMeters = heightMeters)
         replaceMap(map.copy(plantings = map.plantings.map { if (it.id == id) updated else it }))
+    }
+
+    fun updatePlantingGuidance(id: UUID, guidance: PlantingGuidance?) {
+        val map = requireSelectedMap()
+        require(map.plantings.any { it.id == id })
+        replaceMap(map.copy(plantings = map.plantings.map { if (it.id == id) it.copy(guidance = guidance) else it }))
     }
 
     fun flush() = repository?.flush() ?: Unit

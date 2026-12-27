@@ -20,6 +20,50 @@ class GardenMapsPersistenceTest {
         DataStoreGardenMapsRepository(file).use { repository -> GardenMapsService(repository).block() }
 
     @Test
+    fun `custom contextual guidance persists without creating footprint warnings`() {
+        val id = launch {
+            createMap("Kitchen")
+            setGrowingArea(GardenPolygon.square(2.0))
+            val bed = addBed("Main", GardenPolygon.square(2.0))
+            val planting = addPlanting(bed.id, CropId("tomatoes"), GardenPoint(0.2, 0.2), 0.2, 0.2)
+            updatePlantingGuidance(planting.id, PlantingGuidance(1.0, 1.5, "staked", "ripe", "Example source"))
+            selectedMap!!.plantingWarnings(planting.id) shouldBe emptySet()
+            planting.id
+        }
+        launch {
+            val planting = selectedMap!!.plantings.single()
+            planting.id shouldBe id
+            planting.guidance shouldBe PlantingGuidance(1.0, 1.5, "staked", "ripe", "Example source")
+            selectedMap!!.plantingWarnings(id) shouldBe emptySet()
+            updatePlantingGuidance(id, PlantingGuidance(0.5, null, "", "", ""))
+        }
+        launch {
+            selectedMap!!.plantings.single().guidance shouldBe PlantingGuidance(0.5, null, "", "", "")
+            updatePlantingGuidance(id, null)
+        }
+        launch {
+            selectedMap!!.plantings.single().guidance shouldBe null
+        }
+    }
+
+    @Test
+    fun `version three plantings reopen without invented guidance`() {
+        val mapId = "123e4567-e89b-12d3-a456-426614174000"
+        val bedId = "123e4567-e89b-12d3-a456-426614174001"
+        val plantingId = "123e4567-e89b-12d3-a456-426614174002"
+        val polygon = """{"vertices":[{"xMeters":0.0,"yMeters":0.0},{"xMeters":2.0,"yMeters":0.0},{"xMeters":2.0,"yMeters":2.0},{"xMeters":0.0,"yMeters":2.0}]}"""
+        file.parentFile.mkdirs()
+        file.writeText(
+            """{"schemaVersion":3,"maps":[{"id":"$mapId","name":"Old map","displayUnits":"METRIC","growingArea":$polygon,"beds":[{"id":"$bedId","name":"Bed","polygon":$polygon}],"plantings":[{"id":"$plantingId","bedId":"$bedId","cropId":"tomatoes","center":{"xMeters":1.0,"yMeters":1.0},"widthMeters":0.4,"heightMeters":0.5}]}],"selectedMapId":"$mapId"}""",
+        )
+        launch {
+            val planting = selectedMap!!.plantings.single()
+            planting.widthMeters shouldBe 0.4
+            planting.guidance shouldBe null
+        }
+    }
+
+    @Test
     fun `plantings and custom footprint edits survive reopening`() {
         launch {
             createMap("Kitchen")
@@ -62,7 +106,7 @@ class GardenMapsPersistenceTest {
             maps.single { it.name == "Greenhouse" }.displayUnits shouldBe GardenMapUnits.METRIC
         }
 
-        Json.parseToJsonElement(file.readText()).jsonObject["schemaVersion"]!!.jsonPrimitive.content shouldBe "3"
+        Json.parseToJsonElement(file.readText()).jsonObject["schemaVersion"]!!.jsonPrimitive.content shouldBe "4"
     }
 
     @Test
@@ -121,7 +165,7 @@ class GardenMapsPersistenceTest {
             sideGarden.displayUnits shouldBe GardenMapUnits.METRIC
         }
 
-        Json.parseToJsonElement(file.readText()).jsonObject["schemaVersion"]!!.jsonPrimitive.content shouldBe "3"
+        Json.parseToJsonElement(file.readText()).jsonObject["schemaVersion"]!!.jsonPrimitive.content shouldBe "4"
     }
 
     @Test

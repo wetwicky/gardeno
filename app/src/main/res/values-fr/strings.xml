@@ -46,6 +46,17 @@
     <string name="planting_named">%1$s · Planche : %2$s</string>
     <string name="planting_outside">Attention : l’empreinte physique dépasse la planche. Vous pouvez quand même enregistrer.</string>
     <string name="planting_overlap">Attention : les empreintes physiques se chevauchent. Vous pouvez quand même enregistrer.</string>
+    <string name="guidance_title">Conseils de plantation (facultatifs)</string>
+    <string name="guidance_missing">Aucun conseil saisi. Aucune valeur par défaut n’est présumée.</string>
+    <string name="guidance_custom_unsourced">Conseils personnalisés / sans source</string>
+    <string name="guidance_custom_source">Conseils personnalisés / source fournie par le jardinier (non vérifiée)</string>
+    <string name="guidance_in_row">Distance sur le rang (%1$s)</string>
+    <string name="guidance_between_rows">Distance entre les rangs (%1$s)</string>
+    <string name="guidance_method">Méthode de culture (facultative)</string>
+    <string name="guidance_harvest">Stade de récolte (facultatif)</string>
+    <string name="guidance_source">Référence de la source (facultative)</string>
+    <string name="guidance_apply">Enregistrer les conseils (effacer les deux distances pour retirer)</string>
+    <string name="guidance_legend">Lignes pointillées violettes : distances indicatives de centre à centre (horizontal : sur le rang; vertical : entre les rangs). Cadre vert : empreinte physique. Les conseils ne bloquent pas l’enregistrement et n’indiquent pas la compatibilité des cultures.</string>
 
     <string name="frost_used_title">Dates utilisées pour vos cultures</string>
     <string name="frost_last">Dernier gel : %1$s</string>

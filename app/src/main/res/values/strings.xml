@@ -48,6 +48,17 @@
     <string name="planting_named">%1$s · Bed: %2$s</string>
     <string name="planting_outside">Warning: physical footprint crosses the Bed. You can still save.</string>
     <string name="planting_overlap">Warning: physical footprints overlap. You can still save.</string>
+    <string name="guidance_title">Planting guidance (optional)</string>
+    <string name="guidance_missing">No guidance entered. No crop default is assumed.</string>
+    <string name="guidance_custom_unsourced">Custom guidance / unsourced</string>
+    <string name="guidance_custom_source">Custom guidance / source supplied by gardener (not verified)</string>
+    <string name="guidance_in_row">In-row distance (%1$s)</string>
+    <string name="guidance_between_rows">Between-row distance (%1$s)</string>
+    <string name="guidance_method">Growing method (optional)</string>
+    <string name="guidance_harvest">Harvest stage (optional)</string>
+    <string name="guidance_source">Source attribution (optional)</string>
+    <string name="guidance_apply">Save guidance (clear both distances to remove)</string>
+    <string name="guidance_legend">Purple dashed lines: advisory center-to-center distances (horizontal: in-row; vertical: between rows). Green box: physical footprint. Guidance does not block saving or indicate crop compatibility.</string>
 
     <string name="frost_used_title">Dates used for your crops</string>
     <string name="frost_last">Last frost: %1$s</string>

@@ -116,6 +116,7 @@ class MainActivity : ComponentActivity() {
                                         onBedChanged = viewModel::onGardenBedChanged,
                                         onPlantingAdded = viewModel::onPlantingAdded,
                                         onPlantingChanged = viewModel::onPlantingChanged,
+                                        onGuidanceChanged = viewModel::onPlantingGuidanceChanged,
                                     )
                                 }
                             },
