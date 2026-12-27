@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity() {
         viewModelFactory {
             initializer {
                 val container = (application as GardenApp).container
-                GardenViewModel(container.gardenService, container.locationProvider, container.clock)
+                GardenViewModel(container.gardenService, container.locationProvider, container.clock, container.gardenMapsService)
             }
         }
     }
@@ -104,6 +104,15 @@ class MainActivity : ComponentActivity() {
                                     LaunchedEffect(Unit) { viewModel.refreshSeason() }
                                     CalendarRoute(state, viewModel)
                                 }
+                                entry<GardenMaps> {
+                                    GardenMapsScreen(
+                                        maps = state.gardenMaps,
+                                        selectedMapId = state.selectedGardenMapId,
+                                        onCreateMap = viewModel::onGardenMapCreated,
+                                        onSelectMap = viewModel::onGardenMapSelected,
+                                        onUnitsChanged = viewModel::onGardenMapUnitsChanged,
+                                    )
+                                }
                             },
                         )
                     }
@@ -153,6 +162,7 @@ private fun BottomBar(current: NavKey, onSelect: (NavKey) -> Unit) {
             val (tag, label) = when (tab) {
                 Catalog -> "tab:catalog" to R.string.tab_catalog
                 FrostDates -> "tab:frost-dates" to R.string.tab_frost_dates
+                GardenMaps -> "tab:garden-maps" to R.string.tab_garden_maps
                 else -> "tab:calendar" to R.string.tab_calendar
             }
             NavigationBarItem(

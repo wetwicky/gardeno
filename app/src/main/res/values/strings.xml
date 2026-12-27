@@ -7,6 +7,17 @@
     <string name="tab_catalog">Catalog</string>
     <string name="tab_frost_dates">Frost dates</string>
     <string name="tab_calendar">Calendar</string>
+    <string name="tab_garden_maps">Garden maps</string>
+    <string name="garden_maps_title">Garden maps</string>
+    <string name="garden_map_name">Map name</string>
+    <string name="garden_map_create">Create map</string>
+    <string name="garden_maps_saved">Saved maps</string>
+    <string name="garden_maps_empty">Create a map to start planning a garden.</string>
+    <string name="garden_map_selected">Selected</string>
+    <string name="garden_map_selected_named">Selected map: %1$s</string>
+    <string name="garden_map_display_units">Display units</string>
+    <string name="garden_map_metric">Metric</string>
+    <string name="garden_map_imperial">Imperial</string>
 
     <string name="frost_used_title">Dates used for your crops</string>
     <string name="frost_last">Last frost: %1$s</string>
