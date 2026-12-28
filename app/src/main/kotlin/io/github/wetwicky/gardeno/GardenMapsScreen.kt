@@ -7,22 +7,31 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,13 +62,13 @@ import androidx.compose.ui.unit.dp
 import io.github.wetwicky.gardeno.core.GardenMap
 import io.github.wetwicky.gardeno.core.CropCatalog
 import io.github.wetwicky.gardeno.core.CropId
+import io.github.wetwicky.gardeno.core.GardenPoint
 import io.github.wetwicky.gardeno.core.Planting
 import io.github.wetwicky.gardeno.core.PlantingGuidance
 import io.github.wetwicky.gardeno.core.PlantingGroup
 import io.github.wetwicky.gardeno.core.PlantingPlacement
 import io.github.wetwicky.gardeno.core.PlantingWarning
 import io.github.wetwicky.gardeno.core.GardenMapUnits
-import io.github.wetwicky.gardeno.core.GardenPoint
 import io.github.wetwicky.gardeno.core.GardenPolygon
 import io.github.wetwicky.gardeno.core.GardenSegment
 import io.github.wetwicky.gardeno.core.toMeters
@@ -72,13 +81,20 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 fun GardenMapsScreen(
     maps: List<GardenMap>,
     selectedMapId: UUID?,
     viewportSession: SnapshotStateMap<UUID, GardenMapCanvasViewport>,
+    canUndoMapEdit: Boolean,
+    canRedoMapEdit: Boolean,
     onCreateMap: (String) -> Unit,
     onRenameMap: (UUID, String) -> Unit,
     onSelectMap: (UUID) -> Unit,
+    onApplyMapEdit: (UUID, (GardenMap) -> GardenMap) -> Boolean,
+    onApplyGroupEdit: (UUID, PlantingGroup) -> Boolean,
+    onUndoMapEdit: (UUID) -> GardenMap?,
+    onRedoMapEdit: (UUID) -> GardenMap?,
     onUnitsChanged: (GardenMapUnits) -> Unit,
     onGrowingAreaChanged: (GardenPolygon) -> Unit,
     onBedAdded: (String, GardenPolygon) -> Unit,
@@ -97,6 +113,44 @@ fun GardenMapsScreen(
     var selectedObjectKey by rememberSaveable(selectedMapId) { mutableStateOf("") }
     var overlappingCandidates by remember(selectedMapId) { mutableStateOf(emptyList<GardenMapObjectReference>()) }
     var chooserExpanded by rememberSaveable(selectedMapId) { mutableStateOf(false) }
+    var inspectorDraft by remember { mutableStateOf<InspectorDraft?>(null) }
+    var pendingSelection by remember { mutableStateOf<PendingSelection?>(null) }
+
+    fun commitSelection(target: PendingSelection) {
+        if (target.mapId != selectedMapId) {
+            selectedObjectKey = ""
+            overlappingCandidates = emptyList()
+            chooserExpanded = false
+            onSelectMap(target.mapId)
+        } else {
+            selectedObjectKey = target.objectKey
+            overlappingCandidates = target.candidates
+            chooserExpanded = false
+        }
+        target.afterResolution?.invoke()
+    }
+
+    fun requestSelection(target: PendingSelection) {
+        if (inspectorDraft?.isDirty == true) pendingSelection = target else commitSelection(target)
+    }
+
+    fun applyDraft(targetMap: GardenMap, targetObject: GardenMapObjectReference, draft: InspectorDraft): Boolean {
+        val applied = applyInspectorDraft(targetMap, targetObject, draft, onApplyMapEdit, onApplyGroupEdit)
+        if (applied) inspectorDraft = draft.copy(original = draft.values, invalid = false)
+        else inspectorDraft = draft.copy(invalid = true)
+        return applied
+    }
+
+    fun resolvePendingSelection(apply: Boolean) {
+        val target = pendingSelection ?: return
+        val map = maps.firstOrNull { it.id == selectedMapId }
+        val objectReference = map?.selectableObjects()?.firstOrNull { it.key == selectedObjectKey }
+        val draft = inspectorDraft
+        if (apply && map != null && objectReference != null && draft != null && !applyDraft(map, objectReference, draft)) return
+        if (!apply) inspectorDraft = null
+        pendingSelection = null
+        commitSelection(target)
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("screen:garden-maps").padding(16.dp),
@@ -126,7 +180,7 @@ fun GardenMapsScreen(
             maps.forEach { map ->
                 val isSelected = map.id == selectedMapId
                 Card(
-                    onClick = { onSelectMap(map.id) },
+                    onClick = { requestSelection(PendingSelection(map.id, "", emptyList())) },
                     modifier = Modifier.fillMaxWidth().testTag("map:item:${map.name}"),
                     colors = CardDefaults.cardColors(
                         containerColor = if (isSelected) MaterialTheme.colorScheme.secondaryContainer
@@ -146,6 +200,34 @@ fun GardenMapsScreen(
             var renamedMapName by rememberSaveable(map.id, map.name) { mutableStateOf(map.name) }
             val selectableObjects = map.selectableObjects()
             val selectedObject = selectableObjects.firstOrNull { it.key == selectedObjectKey }
+            val selectedObjectSnapshot = selectedObject?.let { map.objectSnapshot(it) }
+            val locale = currentLocale()
+            val currentDraft = inspectorDraft?.takeIf { it.mapId == map.id && it.objectKey == selectedObjectKey }
+            fun reloadInspectorDraft(updated: GardenMap?) {
+                val selection = selectedObject ?: return
+                if (updated?.id == map.id) inspectorDraft = createInspectorDraft(updated, selection, locale)
+            }
+            fun undoMapEdit() = reloadInspectorDraft(onUndoMapEdit(map.id))
+            fun redoMapEdit() = reloadInspectorDraft(onRedoMapEdit(map.id))
+            fun applyVisibleInspectorDraft() {
+                val selection = selectedObject ?: return
+                val draft = currentDraft ?: return
+                applyDraft(map, selection, draft)
+            }
+            fun discardVisibleInspectorDraft() {
+                val selection = selectedObject ?: return
+                inspectorDraft = createInspectorDraft(map, selection, locale)
+            }
+            LaunchedEffect(map.id, selectedObjectKey, selectedObjectSnapshot, map.displayUnits) {
+                if (inspectorDraft?.isDirty != true) {
+                    inspectorDraft = selectedObject?.let { createInspectorDraft(map, it, locale) }
+                }
+            }
+            val wideInspector = LocalConfiguration.current.screenWidthDp >= 600
+            val canvasBringIntoViewRequester = remember(map.id) { BringIntoViewRequester() }
+            LaunchedEffect(selectedObjectKey) {
+                if (selectedObject != null) canvasBringIntoViewRequester.bringIntoView()
+            }
             val currentBounds = map.canvasBounds()
             val viewport = currentBounds?.let { viewports[map.id] ?: GardenMapCanvasViewport(it) }
             var canvasSize by remember { mutableStateOf(Size.Zero) }
@@ -173,7 +255,13 @@ fun GardenMapsScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GardenMapUnits.entries.forEach { units ->
                     Button(
-                        onClick = { onUnitsChanged(units) },
+                        onClick = {
+                            requestSelection(
+                                PendingSelection(map.id, selectedObjectKey, overlappingCandidates) {
+                                    onUnitsChanged(units)
+                                },
+                            )
+                        },
                         enabled = map.displayUnits != units,
                         modifier = Modifier.testTag("map:unit:$units"),
                     ) {
@@ -189,20 +277,54 @@ fun GardenMapsScreen(
                 )
             }
             map.growingArea?.let { area ->
-                GardenMapPreview(
-                    map = map,
-                    viewport = requireNotNull(viewport),
-                    selectedObject = selectedObject,
-                    onCanvasSizeChanged = { canvasSize = it },
-                    onTap = { position, size ->
-                        val hits = requireNotNull(viewport).hitTest(map, position, size, density)
-                        selectedObjectKey = hits.firstOrNull()?.key.orEmpty()
-                        overlappingCandidates = hits
-                        chooserExpanded = false
-                    },
-                    onViewportChanged = { viewports[map.id] = it },
-                    modifier = Modifier.fillMaxWidth().height(220.dp).testTag("map:geometry-preview"),
-                )
+                if (wideInspector && selectedObject != null && currentDraft != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        GardenMapPreview(
+                            map = map,
+                            viewport = requireNotNull(viewport),
+                            selectedObject = selectedObject,
+                            onCanvasSizeChanged = { canvasSize = it },
+                            onTap = { position, size ->
+                                val hits = requireNotNull(viewport).hitTest(map, position, size, density)
+                                requestSelection(PendingSelection(map.id, hits.firstOrNull()?.key.orEmpty(), hits))
+                            },
+                            onViewportChanged = { viewports[map.id] = it },
+                            modifier = Modifier.weight(1f).height(320.dp)
+                                .bringIntoViewRequester(canvasBringIntoViewRequester).testTag("map:geometry-preview"),
+                        )
+                        GardenMapInspectorPanel(
+                            map = map,
+                            maps = maps,
+                            selection = selectedObject,
+                            draft = currentDraft,
+                            canUndo = canUndoMapEdit,
+                            canRedo = canRedoMapEdit,
+                            onDraftChanged = { inspectorDraft = it },
+                            onApply = ::applyVisibleInspectorDraft,
+                            onDiscard = ::discardVisibleInspectorDraft,
+                            onUndo = ::undoMapEdit,
+                            onRedo = ::redoMapEdit,
+                            onSelectObject = { requestSelection(PendingSelection(map.id, it.key, emptyList())) },
+                            onSelectMap = { requestSelection(PendingSelection(it.id, "", emptyList())) },
+                            onClose = { requestSelection(PendingSelection(map.id, "", emptyList())) },
+                            modifier = Modifier.weight(1f).heightIn(max = 380.dp),
+                        )
+                    }
+                } else {
+                    GardenMapPreview(
+                        map = map,
+                        viewport = requireNotNull(viewport),
+                        selectedObject = selectedObject,
+                        onCanvasSizeChanged = { canvasSize = it },
+                        onTap = { position, size ->
+                            val hits = requireNotNull(viewport).hitTest(map, position, size, density)
+                            requestSelection(PendingSelection(map.id, hits.firstOrNull()?.key.orEmpty(), hits))
+                        },
+                        onViewportChanged = { viewports[map.id] = it },
+                        modifier = Modifier.fillMaxWidth().height(220.dp)
+                            .bringIntoViewRequester(canvasBringIntoViewRequester).testTag("map:geometry-preview"),
+                    )
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = { viewports[map.id] = requireNotNull(viewport).fit(requireNotNull(map.canvasBounds())) },
@@ -270,8 +392,7 @@ fun GardenMapsScreen(
                                 DropdownMenuItem(
                                     text = { Text(gardenMapObjectLabel(map, candidate)) },
                                     onClick = {
-                                        selectedObjectKey = candidate.key
-                                        chooserExpanded = false
+                                        requestSelection(PendingSelection(map.id, candidate.key, overlappingCandidates))
                                     },
                                     modifier = Modifier.testTag(
                                         "map:choose-object:${gardenMapObjectTestTag(map, candidate).removePrefix("map:object:")}",
@@ -290,9 +411,7 @@ fun GardenMapsScreen(
                         val isSelected = item.key == selectedObjectKey
                         Button(
                             onClick = {
-                                selectedObjectKey = item.key
-                                overlappingCandidates = emptyList()
-                                chooserExpanded = false
+                                requestSelection(PendingSelection(map.id, item.key, emptyList()))
                             },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer
@@ -337,6 +456,376 @@ fun GardenMapsScreen(
             if (map.beds.isNotEmpty()) {
                 PlantingsEditor(map, onPlantingAdded, onPlantingChanged, onGuidanceChanged, onGroupAdded, onGroupChanged, onGroupGuidanceChanged)
             }
+
+            if (!wideInspector && selectedObject != null && currentDraft != null) {
+                ModalBottomSheet(
+                    onDismissRequest = { requestSelection(PendingSelection(map.id, "", emptyList())) },
+                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
+                    modifier = Modifier.testTag("inspector:sheet"),
+                ) {
+                    GardenMapInspectorPanel(
+                        map = map,
+                        maps = maps,
+                        selection = selectedObject,
+                        draft = currentDraft,
+                        canUndo = canUndoMapEdit,
+                        canRedo = canRedoMapEdit,
+                        onDraftChanged = { inspectorDraft = it },
+                        onApply = ::applyVisibleInspectorDraft,
+                        onDiscard = ::discardVisibleInspectorDraft,
+                        onUndo = ::undoMapEdit,
+                        onRedo = ::redoMapEdit,
+                        onSelectObject = { requestSelection(PendingSelection(map.id, it.key, emptyList())) },
+                        onSelectMap = { requestSelection(PendingSelection(it.id, "", emptyList())) },
+                        onClose = { requestSelection(PendingSelection(map.id, "", emptyList())) },
+                        modifier = Modifier,
+                    )
+                }
+            }
+        }
+
+        pendingSelection?.let {
+            AlertDialog(
+                onDismissRequest = { pendingSelection = null },
+                title = { Text(stringResource(R.string.garden_map_draft_title)) },
+                text = { Text(stringResource(R.string.garden_map_draft_message)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = { resolvePendingSelection(apply = true) },
+                        modifier = Modifier.testTag("dialog:draft:apply"),
+                    ) {
+                        Text(stringResource(R.string.garden_map_draft_apply))
+                    }
+                },
+                dismissButton = {
+                    Row {
+                        TextButton(
+                            onClick = { resolvePendingSelection(apply = false) },
+                            modifier = Modifier.testTag("dialog:draft:discard"),
+                        ) {
+                            Text(stringResource(R.string.garden_map_draft_discard))
+                        }
+                        TextButton(
+                            onClick = { pendingSelection = null },
+                            modifier = Modifier.testTag("dialog:draft:stay"),
+                        ) {
+                            Text(stringResource(R.string.garden_map_draft_stay))
+                        }
+                    }
+                },
+                modifier = Modifier.testTag("dialog:inspector-draft"),
+            )
+        }
+    }
+}
+
+private data class InspectorDraft(
+    val mapId: UUID,
+    val objectKey: String,
+    val original: Map<String, String>,
+    val values: Map<String, String>,
+    val invalid: Boolean = false,
+) {
+    val isDirty: Boolean get() = original != values
+}
+
+private data class PendingSelection(
+    val mapId: UUID,
+    val objectKey: String,
+    val candidates: List<GardenMapObjectReference>,
+    val afterResolution: (() -> Unit)? = null,
+)
+
+private fun GardenMap.objectSnapshot(selection: GardenMapObjectReference): Any? = when (selection.kind) {
+    GardenMapObjectKind.GROWING_AREA -> growingArea
+    GardenMapObjectKind.BED -> beds.firstOrNull { it.id == selection.id }
+    GardenMapObjectKind.PLANTING -> plantings.firstOrNull { it.id == selection.id }
+    GardenMapObjectKind.PLANTING_GROUP -> plantingGroups.firstOrNull { it.id == selection.id }
+}
+
+private fun createInspectorDraft(
+    map: GardenMap,
+    selection: GardenMapObjectReference,
+    locale: Locale,
+): InspectorDraft? {
+    val values = when (selection.kind) {
+        GardenMapObjectKind.GROWING_AREA -> map.growingArea?.let { boundaryValues(it, map.displayUnits, locale) }
+        GardenMapObjectKind.BED -> map.beds.firstOrNull { it.id == selection.id }?.polygon?.let {
+            boundaryValues(it, map.displayUnits, locale)
+        }
+        GardenMapObjectKind.PLANTING -> map.plantings.firstOrNull { it.id == selection.id }?.let {
+            linkedMapOf(
+                "x" to formatMapNumber(it.center.xMeters, map.displayUnits, locale),
+                "y" to formatMapNumber(it.center.yMeters, map.displayUnits, locale),
+                "width" to formatMapNumber(it.widthMeters, map.displayUnits, locale),
+                "height" to formatMapNumber(it.heightMeters, map.displayUnits, locale),
+            )
+        }
+        GardenMapObjectKind.PLANTING_GROUP -> map.plantingGroups.firstOrNull { it.id == selection.id }?.let {
+            linkedMapOf(
+                "x" to formatMapNumber(it.origin.xMeters, map.displayUnits, locale),
+                "y" to formatMapNumber(it.origin.yMeters, map.displayUnits, locale),
+                "count" to it.count.toString(),
+                "columns" to it.columns.toString(),
+                "in-row" to formatMapNumber(it.inRowMeters, map.displayUnits, locale),
+                "between-rows" to formatMapNumber(it.betweenRowsMeters, map.displayUnits, locale),
+                "orientation" to "%.1f".format(locale, it.orientationDegrees),
+                "width" to formatMapNumber(it.widthMeters, map.displayUnits, locale),
+                "height" to formatMapNumber(it.heightMeters, map.displayUnits, locale),
+            )
+        }
+    } ?: return null
+    return InspectorDraft(map.id, selection.key, values, values)
+}
+
+private fun boundaryValues(polygon: GardenPolygon, units: GardenMapUnits, locale: Locale): Map<String, String> {
+    val minX = polygon.vertices.minOf { it.xMeters }
+    val maxX = polygon.vertices.maxOf { it.xMeters }
+    val minY = polygon.vertices.minOf { it.yMeters }
+    val maxY = polygon.vertices.maxOf { it.yMeters }
+    return linkedMapOf(
+        "x" to formatMapNumber(minX, units, locale),
+        "y" to formatMapNumber(minY, units, locale),
+        "width" to formatMapNumber(maxX - minX, units, locale),
+        "height" to formatMapNumber(maxY - minY, units, locale),
+    )
+}
+
+private fun applyInspectorDraft(
+    map: GardenMap,
+    selection: GardenMapObjectReference,
+    draft: InspectorDraft,
+    applyMapEdit: (UUID, (GardenMap) -> GardenMap) -> Boolean,
+    applyGroupEdit: (UUID, PlantingGroup) -> Boolean,
+): Boolean {
+    val numbers = draft.values.mapValues { (_, value) -> parseNumber(value) }
+    fun number(key: String) = requireNotNull(numbers[key]) { "Enter a valid number." }
+    fun meters(key: String) = map.displayUnits.toMeters(number(key))
+    return runCatching {
+        when (selection.kind) {
+            GardenMapObjectKind.GROWING_AREA -> {
+                val polygon = requireNotNull(map.growingArea)
+                val changed = polygon.withInspectorBounds(meters("x"), meters("y"), meters("width"), meters("height"))
+                applyMapEdit(map.id) { it.copy(growingArea = changed) }
+            }
+            GardenMapObjectKind.BED -> {
+                val bed = requireNotNull(map.beds.firstOrNull { it.id == selection.id })
+                val changed = bed.polygon.withInspectorBounds(meters("x"), meters("y"), meters("width"), meters("height"))
+                applyMapEdit(map.id) { current ->
+                    current.copy(beds = current.beds.map { if (it.id == bed.id) it.copy(polygon = changed) else it })
+                }
+            }
+            GardenMapObjectKind.PLANTING -> {
+                val planting = requireNotNull(map.plantings.firstOrNull { it.id == selection.id })
+                val changed = PlantingPlacement(
+                    GardenPoint(meters("x"), meters("y")),
+                    meters("width"),
+                    meters("height"),
+                )
+                applyMapEdit(map.id) { current ->
+                    current.copy(plantings = current.plantings.map {
+                        if (it.id == planting.id) it.copy(
+                            center = changed.center,
+                            widthMeters = changed.widthMeters,
+                            heightMeters = changed.heightMeters,
+                        ) else it
+                    })
+                }
+            }
+            GardenMapObjectKind.PLANTING_GROUP -> {
+                val group = requireNotNull(map.plantingGroups.firstOrNull { it.id == selection.id })
+                val changed = group.copy(
+                    origin = GardenPoint(meters("x"), meters("y")),
+                    count = requireNotNull(draft.values["count"]?.toIntOrNull()),
+                    columns = requireNotNull(draft.values["columns"]?.toIntOrNull()),
+                    inRowMeters = meters("in-row"),
+                    betweenRowsMeters = draft.values["between-rows"]?.takeIf(String::isNotBlank)?.let {
+                        map.displayUnits.toMeters(requireNotNull(parseNumber(it)))
+                    },
+                    orientationDegrees = number("orientation"),
+                    widthMeters = meters("width"),
+                    heightMeters = meters("height"),
+                )
+                applyGroupEdit(map.id, changed)
+            }
+        }
+    }.getOrDefault(false)
+}
+
+private fun GardenPolygon.withInspectorBounds(x: Double, y: Double, width: Double, height: Double): GardenPolygon {
+    require(width.isFinite() && width > 0.0 && height.isFinite() && height > 0.0)
+    val minX = vertices.minOf { it.xMeters }
+    val minY = vertices.minOf { it.yMeters }
+    val oldWidth = vertices.maxOf { it.xMeters } - minX
+    val oldHeight = vertices.maxOf { it.yMeters } - minY
+    require(oldWidth > 0.0 && oldHeight > 0.0)
+    return GardenPolygon(vertices.map { point ->
+        GardenPoint(
+            x + (point.xMeters - minX) / oldWidth * width,
+            y + (point.yMeters - minY) / oldHeight * height,
+        )
+    })
+}
+
+@Composable
+private fun GardenMapInspectorPanel(
+    map: GardenMap,
+    maps: List<GardenMap>,
+    selection: GardenMapObjectReference,
+    draft: InspectorDraft,
+    canUndo: Boolean,
+    canRedo: Boolean,
+    onDraftChanged: (InspectorDraft) -> Unit,
+    onApply: () -> Unit,
+    onDiscard: () -> Unit,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
+    onSelectObject: (GardenMapObjectReference) -> Unit,
+    onSelectMap: (GardenMap) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val units = map.displayUnits
+    var objectsExpanded by remember(map.id, selection.key) { mutableStateOf(false) }
+    var mapsExpanded by remember(map.id) { mutableStateOf(false) }
+    val fields = when (selection.kind) {
+        GardenMapObjectKind.GROWING_AREA, GardenMapObjectKind.BED -> listOf(
+            "x" to stringResource(R.string.planting_x, units.unitLabel()),
+            "y" to stringResource(R.string.planting_y, units.unitLabel()),
+            "width" to stringResource(R.string.garden_map_width, units.unitLabel()),
+            "height" to stringResource(R.string.garden_map_height, units.unitLabel()),
+        )
+        GardenMapObjectKind.PLANTING -> listOf(
+            "x" to stringResource(R.string.planting_x, units.unitLabel()),
+            "y" to stringResource(R.string.planting_y, units.unitLabel()),
+            "width" to stringResource(R.string.garden_map_width, units.unitLabel()),
+            "height" to stringResource(R.string.garden_map_height, units.unitLabel()),
+        )
+        GardenMapObjectKind.PLANTING_GROUP -> listOf(
+            "x" to stringResource(R.string.planting_x, units.unitLabel()),
+            "y" to stringResource(R.string.planting_y, units.unitLabel()),
+            "count" to stringResource(R.string.group_count),
+            "columns" to stringResource(R.string.group_columns),
+            "in-row" to stringResource(R.string.guidance_in_row, units.unitLabel()),
+            "between-rows" to stringResource(R.string.guidance_between_rows, units.unitLabel()),
+            "orientation" to stringResource(R.string.group_orientation),
+            "width" to stringResource(R.string.group_width, units.unitLabel()),
+            "height" to stringResource(R.string.group_height, units.unitLabel()),
+        )
+    }
+    val valid = inspectorDraftIsValid(selection.kind, draft)
+    Column(
+        modifier = modifier.fillMaxWidth().testTag("inspector:panel").padding(16.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            stringResource(R.string.garden_map_inspector_title, gardenMapObjectLabel(map, selection)),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box {
+                Button(
+                    onClick = { objectsExpanded = true },
+                    modifier = Modifier.testTag("action:inspector:choose-object"),
+                ) { Text(stringResource(R.string.garden_map_switch_object)) }
+                DropdownMenu(expanded = objectsExpanded, onDismissRequest = { objectsExpanded = false }) {
+                    map.selectableObjects().filterNot { it.key == selection.key }.forEach { objectChoice ->
+                        DropdownMenuItem(
+                            text = { Text(gardenMapObjectLabel(map, objectChoice)) },
+                            onClick = {
+                                objectsExpanded = false
+                                onSelectObject(objectChoice)
+                            },
+                            modifier = Modifier.testTag("inspector:object:${gardenMapObjectTestTag(map, objectChoice).removePrefix("map:object:")}"),
+                        )
+                    }
+                }
+            }
+            if (maps.size > 1) {
+                Box {
+                    Button(
+                        onClick = { mapsExpanded = true },
+                        modifier = Modifier.testTag("action:inspector:switch-map"),
+                    ) { Text(stringResource(R.string.garden_map_switch_map)) }
+                    DropdownMenu(expanded = mapsExpanded, onDismissRequest = { mapsExpanded = false }) {
+                        maps.filterNot { it.id == map.id }.forEach { mapChoice ->
+                            DropdownMenuItem(
+                                text = { Text(mapChoice.name) },
+                                onClick = {
+                                    mapsExpanded = false
+                                    onSelectMap(mapChoice)
+                                },
+                                modifier = Modifier.testTag("inspector:map:${mapChoice.name}"),
+                            )
+                        }
+                    }
+                }
+            }
+            TextButton(
+                onClick = onClose,
+                modifier = Modifier.testTag("action:inspector:close"),
+            ) { Text(stringResource(R.string.garden_map_close_inspector)) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = onUndo,
+                enabled = canUndo && !draft.isDirty,
+                modifier = Modifier.testTag("action:map-undo"),
+            ) { Text(stringResource(R.string.garden_map_undo)) }
+            Button(
+                onClick = onRedo,
+                enabled = canRedo && !draft.isDirty,
+                modifier = Modifier.testTag("action:map-redo"),
+            ) { Text(stringResource(R.string.garden_map_redo)) }
+        }
+        fields.forEach { (key, label) ->
+            OutlinedTextField(
+                value = draft.values[key].orEmpty(),
+                onValueChange = { value ->
+                    onDraftChanged(draft.copy(values = draft.values + (key to value), invalid = false))
+                },
+                label = { Text(label) },
+                modifier = Modifier.fillMaxWidth().testTag("field:inspector:$key"),
+                singleLine = true,
+            )
+        }
+        if (draft.invalid) {
+            Text(
+                stringResource(R.string.garden_map_invalid_geometry),
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.testTag("message:inspector-invalid"),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = onApply,
+                enabled = draft.isDirty && valid,
+                modifier = Modifier.testTag("action:inspector:apply"),
+            ) { Text(stringResource(R.string.garden_map_apply)) }
+            Button(
+                onClick = onDiscard,
+                enabled = draft.isDirty,
+                modifier = Modifier.testTag("action:inspector:discard"),
+            ) { Text(stringResource(R.string.garden_map_cancel)) }
+        }
+    }
+}
+
+private fun inspectorDraftIsValid(kind: GardenMapObjectKind, draft: InspectorDraft): Boolean {
+    fun number(key: String) = draft.values[key]?.let(::parseNumber)
+    fun positive(key: String) = number(key)?.let { it > 0.0 } == true
+    if (!draft.isDirty || number("x") == null || number("y") == null) return false
+    return when (kind) {
+        GardenMapObjectKind.GROWING_AREA, GardenMapObjectKind.BED, GardenMapObjectKind.PLANTING ->
+            positive("width") && positive("height")
+        GardenMapObjectKind.PLANTING_GROUP -> {
+            val count = draft.values["count"]?.toIntOrNull()
+            val columns = draft.values["columns"]?.toIntOrNull()
+            val betweenRows = draft.values["between-rows"].orEmpty()
+            count != null && count in 1..1000 && columns != null && columns in 1..count &&
+                positive("in-row") && (betweenRows.isBlank() || positive("between-rows")) &&
+                (columns == count || positive("between-rows")) && number("orientation") != null &&
+                positive("width") && positive("height")
         }
     }
 }

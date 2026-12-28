@@ -3,6 +3,7 @@ package io.github.wetwicky.gardeno.bdd
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.assertContentDescriptionEquals
@@ -38,7 +39,7 @@ private object ScreenScenario {
 }
 
 @RunWith(AndroidJUnit4::class)
-@Config(qualifiers = "fr-rCA")
+@Config(qualifiers = "fr-rCA-w360dp-h800dp")
 class ScreenStoriesTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
@@ -60,6 +61,9 @@ class ScreenStoriesTest {
 
     @Test
     fun canvasSelectionScenario() = runScenario("US-APP-41-canvas-selection.feature")
+
+    @Test
+    fun canvasInspectorScenario() = runScenario("US-APP-42-canvas-inspector.feature")
 
     private fun runScenario(feature: String) {
         ScreenScenario.compose = compose
@@ -243,6 +247,228 @@ class GardenCanvasSelectionSteps {
 
         private fun mapNode(tag: String) = compose.onNodeWithTag(tag).also {
             compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag(tag))
+        }
+
+        class GardenCanvasInspectorSteps {
+            private val compose get() = requireNotNull(ScreenScenario.compose)
+
+            private fun mapNode(tag: String) = compose.onNodeWithTag(tag).also {
+                compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag(tag))
+            }
+
+            private fun inspectorNode(tag: String) = compose.onNodeWithTag(tag).also {
+                compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag(tag))
+            }
+
+            @Given("the gardener has a Garden Map named {string} with a Growing Area, Bed, and Planting")
+            fun createsMapWithPlanting(name: String) {
+                compose.onNodeWithTag("tab:garden-maps").performClick()
+                mapNode("field:map-name").performTextInput(name)
+                mapNode("action:create-map").performClick()
+                mapNode("action:area-rectangle").performClick()
+                mapNode("field:bed-name").performTextInput("North")
+                mapNode("action:add-bed").performClick()
+                compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:choose-crop"))
+                compose.onNodeWithTag("action:choose-crop").performClick()
+                compose.onNodeWithTag("menu:crops").performScrollToNode(hasTestTag("crop:tomatoes"))
+                compose.onNodeWithTag("crop:tomatoes").performClick()
+                listOf("x" to "0,5", "y" to "0,5", "width" to "0,2", "height" to "0,2").forEach { (field, value) ->
+                    mapNode("field:planting-$field").performTextInput(value)
+                }
+                mapNode("action:add-planting").performClick()
+                mapNode("map:object:planting:0").performClick()
+            }
+
+            @When("the gardener inspects the selected Planting")
+            fun opensPlantingInspector() {
+                compose.onNodeWithTag("inspector:panel").assertIsDisplayed()
+            }
+
+            @Then("the inspector shows precise fields while the canvas remains visible")
+            fun showsPlantingFieldsAndCanvas() {
+                compose.onNodeWithTag("map:geometry-preview").assertIsDisplayed()
+                compose.onNodeWithTag("field:inspector:x").assertIsDisplayed()
+                compose.onNodeWithTag("field:inspector:width").assertIsDisplayed()
+            }
+
+            @When("the gardener enters an incomplete coordinate draft")
+            fun entersIncompleteCoordinate() {
+                compose.onNodeWithTag("field:inspector:x").performTextClearance()
+            }
+
+            @Then("the saved coordinate remains unchanged and Apply is disabled")
+            fun incompleteDraftDoesNotSave() {
+                mapNode("field:planting-edit:0-x").assertTextContains("0,5")
+                compose.onNodeWithTag("action:inspector:apply").assertIsNotEnabled()
+            }
+
+            @When("the gardener discards the inspector draft")
+            fun discardsDraft() {
+                compose.onNodeWithTag("action:inspector:discard").performClick()
+            }
+
+            @Then("the saved coordinate returns with no unapplied draft")
+            fun draftWasNotSaved() {
+                inspectorNode("field:inspector:x").assertTextContains("0,5")
+                compose.onNodeWithTag("action:inspector:apply").assertIsNotEnabled()
+            }
+
+            @When("the gardener applies an inspector coordinate edit")
+            fun appliesInspectorEdit() {
+                inspectorNode("field:inspector:x").performTextClearance()
+                compose.onNodeWithTag("field:inspector:x").performTextInput("0,7")
+                inspectorNode("action:inspector:apply").performClick()
+            }
+
+            @Then("the edit is committed as one Undo action")
+            fun editCanBeUndone() {
+                inspectorNode("field:inspector:x").assertTextContains("0,7")
+                inspectorNode("action:map-undo").assertIsDisplayed()
+                inspectorNode("action:map-undo").assertIsEnabled()
+            }
+
+            @When("the gardener undoes and redoes the inspector edit")
+            fun undoesAndRedoesEdit() {
+                inspectorNode("action:map-undo").performClick()
+                inspectorNode("field:inspector:x").assertTextContains("0,5")
+                inspectorNode("action:map-redo").performClick()
+            }
+
+            @Then("the inspector shows the redone coordinate")
+            fun redoneCoordinateIsVisible() {
+                inspectorNode("field:inspector:x").assertTextContains("0,7")
+                ScreenScenario.completed = true
+            }
+
+            @Given("the gardener has a Garden Map named {string} with a Planting and a second map")
+            fun createsSecondMap(name: String) {
+                createsMapWithPlanting(name)
+                mapNode("field:map-name").performTextInput("Other map")
+                mapNode("action:create-map").performClick()
+                mapNode("map:item:$name").performClick()
+                mapNode("map:object:planting:0").performClick()
+            }
+
+            @When("the gardener edits the Planting without applying")
+            fun editsWithoutApplying() {
+                inspectorNode("field:inspector:x").performTextClearance()
+                compose.onNodeWithTag("field:inspector:x").performTextInput("0,8")
+            }
+
+            @Then("switching maps offers Apply, Discard, or Stay")
+            fun switchingOffersChoices() {
+                inspectorNode("action:inspector:switch-map").performClick()
+                compose.onNodeWithTag("inspector:map:Other map").performClick()
+                compose.onNodeWithTag("dialog:draft:apply").assertIsDisplayed()
+                compose.onNodeWithTag("dialog:draft:discard").assertIsDisplayed()
+                compose.onNodeWithTag("dialog:draft:stay").assertIsDisplayed()
+            }
+
+            @When("the gardener stays on the current map")
+            fun staysOnCurrentMap() {
+                compose.onNodeWithTag("dialog:draft:stay").performClick()
+            }
+
+            @Then("the Planting draft remains visible on the original map")
+            fun draftRemainsVisible() {
+                mapNode("map:selected").assertTextContains("Map switch garden", substring = true)
+                inspectorNode("field:inspector:x").assertTextContains("0,8")
+            }
+
+            @When("the gardener switches maps and applies the draft")
+            fun switchesAfterApply() {
+                inspectorNode("action:inspector:switch-map").performClick()
+                compose.onNodeWithTag("inspector:map:Other map").performClick()
+                compose.onNodeWithTag("dialog:draft:apply").performClick()
+            }
+
+            @Then("the second map is selected")
+            fun seesSecondMapSelected() {
+                mapNode("map:selected").assertTextContains("Other map", substring = true)
+            }
+
+            @When("the gardener returns to the original map and discards another draft")
+            fun returnsAndDiscards() {
+                mapNode("map:item:Map switch garden").performClick()
+                mapNode("map:object:planting:0").performClick()
+                inspectorNode("field:inspector:x").performTextClearance()
+                compose.onNodeWithTag("field:inspector:x").performTextInput("0,9")
+                inspectorNode("action:inspector:switch-map").performClick()
+                compose.onNodeWithTag("inspector:map:Other map").performClick()
+                compose.onNodeWithTag("dialog:draft:discard").performClick()
+                mapNode("map:item:Map switch garden").performClick()
+                mapNode("map:object:planting:0").performClick()
+            }
+
+            @Then("the first applied value is still saved")
+            fun appliedValueRemains() {
+                inspectorNode("field:inspector:x").assertTextContains("0,8")
+                ScreenScenario.completed = true
+            }
+
+            @Given("the gardener has a Garden Map with a two-member Planting Group")
+            fun createsMapWithGroup() {
+                compose.onNodeWithTag("tab:garden-maps").performClick()
+                mapNode("field:map-name").performTextInput("Group inspector")
+                mapNode("action:create-map").performClick()
+                mapNode("action:area-rectangle").performClick()
+                mapNode("field:bed-name").performTextInput("North")
+                mapNode("action:add-bed").performClick()
+                compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:choose-crop"))
+                compose.onNodeWithTag("action:choose-crop").performClick()
+                compose.onNodeWithTag("menu:crops").performScrollToNode(hasTestTag("crop:tomatoes"))
+                compose.onNodeWithTag("crop:tomatoes").performClick()
+                listOf(
+                    "x" to "0,4",
+                    "y" to "0,4",
+                    "count" to "2",
+                    "in-row" to "0,3",
+                    "orientation" to "0",
+                    "width" to "0,2",
+                    "height" to "0,2",
+                ).forEach { (field, value) -> mapNode("field:group-new:$field").performTextInput(value) }
+                mapNode("action:group-new:apply").performClick()
+                mapNode("map:object:group:0").performClick()
+            }
+
+            @When("the gardener inspects the Planting Group")
+            fun inspectsPlantingGroup() {
+                compose.onNodeWithTag("inspector:panel").assertIsDisplayed()
+            }
+
+            @Then("the inspector shows its count, columns, spacing, and orientation")
+            fun groupLayoutFieldsAreAvailable() {
+                inspectorNode("field:inspector:count").assertIsDisplayed()
+                inspectorNode("field:inspector:columns").fetchSemanticsNode()
+                inspectorNode("field:inspector:in-row").fetchSemanticsNode()
+                inspectorNode("field:inspector:orientation").fetchSemanticsNode()
+            }
+
+            @When("the gardener applies a Group orientation edit")
+            fun appliesGroupOrientation() {
+                inspectorNode("field:inspector:orientation").performTextClearance()
+                compose.onNodeWithTag("field:inspector:orientation").performTextInput("45")
+                inspectorNode("action:inspector:apply").performClick()
+            }
+
+            @Then("the Group edit is available to Undo")
+            fun groupEditHasHistory() {
+                inspectorNode("field:inspector:orientation").assertTextContains("45", substring = true)
+                inspectorNode("action:map-undo").assertIsEnabled()
+            }
+
+            @When("the gardener undoes the Group edit")
+            fun undoesGroupEdit() {
+                inspectorNode("action:map-undo").performClick()
+                inspectorNode("action:map-redo").assertIsEnabled()
+            }
+
+            @Then("the original Group orientation is restored")
+            fun groupOrientationIsRestored() {
+                mapNode("field:group-0:orientation").assertTextContains("0.0")
+                inspectorNode("field:inspector:orientation").assertTextContains("0", substring = true)
+                ScreenScenario.completed = true
+            }
         }
 
         @Given("the gardener has a Garden Map named {string} with a Growing Area and Bed")

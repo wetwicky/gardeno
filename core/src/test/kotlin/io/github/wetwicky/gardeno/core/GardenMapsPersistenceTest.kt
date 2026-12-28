@@ -117,6 +117,38 @@ class GardenMapsPersistenceTest {
     }
 
     @Test
+    fun `undo and redo persist their committed map state while history stays session local`() {
+        val mapId = DataStoreGardenMapsRepository(file).use { repository ->
+            GardenMapsService(repository).let { service ->
+                val map = service.createMap("History")
+                service.setGrowingArea(GardenPolygon.square(3.0))
+                service.setGrowingArea(GardenPolygon.square(4.0))
+                service.undo(map.id) shouldBe true
+                service.selectedMap!!.growingArea shouldBe GardenPolygon.square(3.0)
+                service.flush()
+                map.id
+            }
+        }
+
+        DataStoreGardenMapsRepository(file).use { repository ->
+            GardenMapsService(repository).apply {
+                selectedMap!!.id shouldBe mapId
+                selectedMap!!.growingArea shouldBe GardenPolygon.square(3.0)
+                canUndo(mapId) shouldBe false
+                canRedo(mapId) shouldBe false
+                applyMapEdit(mapId) { it.copy(growingArea = GardenPolygon.square(5.0)) }
+                undo(mapId) shouldBe true
+                redo(mapId) shouldBe true
+                flush()
+            }
+        }
+
+        DataStoreGardenMapsRepository(file).use { repository ->
+            GardenMapsService(repository).selectedMap!!.growingArea shouldBe GardenPolygon.square(5.0)
+        }
+    }
+
+    @Test
     fun `version three plantings reopen without invented guidance`() {
         val mapId = "123e4567-e89b-12d3-a456-426614174000"
         val bedId = "123e4567-e89b-12d3-a456-426614174001"
