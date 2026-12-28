@@ -32,6 +32,11 @@
     <string name="garden_maps_title">Plans de jardin</string>
     <string name="garden_map_name">Nom du plan</string>
     <string name="garden_map_create">Créer un plan</string>
+    <string name="garden_map_duplicate">Dupliquer le plan</string>
+    <string name="garden_map_duplicate_name">Nom du plan copié</string>
+    <string name="garden_map_duplicate_preview">Le plan actuel sert d’aperçu. La copie conserve sa géométrie dans un plan distinct.</string>
+    <string name="garden_map_duplicate_finish">Créer la copie</string>
+    <string name="garden_map_duplicate_redo">Rétablir la copie : %1$s</string>
     <string name="garden_map_rename">Renommer le plan</string>
     <string name="garden_map_rename_action">Renommer</string>
     <string name="garden_maps_saved">Plans enregistrés</string>

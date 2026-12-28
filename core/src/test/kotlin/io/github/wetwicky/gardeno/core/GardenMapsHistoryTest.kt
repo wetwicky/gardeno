@@ -5,6 +5,74 @@ import org.junit.jupiter.api.Test
 
 class GardenMapsHistoryTest {
     @Test
+    fun `duplicate creates independent identities and undo restores only the copied map`() {
+        val service = GardenMapsService()
+        val original = service.createMap("Original")
+        service.setGrowingArea(GardenPolygon.square(5.0))
+        val bed = service.addBed("Bed", GardenPolygon.square(3.0))
+        val group = service.addPlantingGroup(
+            bed.id, CropId("tomatoes"), GardenPoint(1.0, 1.0), 3, 3, 0.4, null, 30.0, 0.2, 0.4,
+        )
+        service.removeGroupMember(original.id, group.memberIds[1])
+        service.updatePlantingGroupGuidance(group.id, PlantingGuidance(0.7, 0.9, "rows", "mature", "guide"))
+        service.applyMapEdit(original.id) { map ->
+            map.copy(plantings = map.plantings.mapIndexed { index, planting ->
+                planting.copy(
+                    center = if (index == 0) GardenPoint(1.2, 1.1) else planting.center,
+                    widthMeters = 0.3, orientationDegrees = 45.0, guidanceOffsetDegrees = 15.0,
+                )
+            })
+        }
+        service.applyMapEdit(original.id) { it.rotatePlantingGroup(group.id, 60.0) }
+        service.setDisplayUnits(GardenMapUnits.IMPERIAL)
+        val before = service.selectedMap!!
+        runCatching { service.duplicateMap(original.id, " ") }.isFailure shouldBe true
+        runCatching { service.duplicateMap(original.id, "original") }.isFailure shouldBe true
+        service.maps shouldBe listOf(before)
+        val copy = service.duplicateMap(original.id, "Copy")
+
+        (copy.id != before.id) shouldBe true
+        copy.growingArea shouldBe before.growingArea
+        copy.displayUnits shouldBe GardenMapUnits.IMPERIAL
+        (copy.beds.single().id != bed.id) shouldBe true
+        copy.plantings.map { it.id }.intersect(before.plantings.map { it.id }.toSet()) shouldBe emptySet()
+        copy.plantings.map { it.bedId }.distinct() shouldBe listOf(copy.beds.single().id)
+        copy.plantingGroups.single().memberPositions shouldBe listOf(0, 2)
+        copy.plantingGroups.single().memberIds shouldBe copy.plantings.map { it.id }
+        copy.beds.single().copy(id = bed.id) shouldBe before.beds.single()
+        copy.plantings.zip(before.plantings).forEach { (actual, source) ->
+            actual.copy(id = source.id, bedId = source.bedId) shouldBe source
+        }
+        copy.plantingGroups.single().copy(
+            id = group.id, bedId = bed.id, memberIds = before.plantingGroups.single().memberIds,
+        ) shouldBe before.plantingGroups.single()
+        copy.plantings.map { it.orientationDegrees } shouldBe listOf(75.0, 75.0)
+        copy.plantings.map { it.guidanceOffsetDegrees } shouldBe listOf(15.0, 15.0)
+        (copy.plantingGroups.single().id != group.id) shouldBe true
+        service.applyMapEdit(copy.id) { it.copy(growingArea = GardenPolygon.square(6.0)) }
+        service.maps.single { it.id == before.id } shouldBe before
+        service.undo(copy.id) shouldBe true
+        service.selectedMap shouldBe copy
+        service.undo(copy.id) shouldBe true
+        service.maps shouldBe listOf(before)
+        service.redoableCopies(before.id) shouldBe listOf(copy)
+        service.redo(copy.id) shouldBe true
+        service.redoableCopies(before.id) shouldBe emptyList()
+        service.maps.single { it.id == copy.id } shouldBe copy
+        service.redo(copy.id) shouldBe true
+        service.maps.single { it.id == copy.id }.growingArea shouldBe GardenPolygon.square(6.0)
+        service.maps.single { it.id == before.id } shouldBe before
+        val editedCopy = service.maps.single { it.id == copy.id }
+        service.applyMapEdit(copy.id) { it.deleteSelection(setOf(GardenMapMoveTarget.GrowingArea)) }
+        service.selectedMap!!.growingArea shouldBe null
+        service.maps.single { it.id == before.id } shouldBe before
+        service.undo(copy.id) shouldBe true
+        service.selectedMap shouldBe editedCopy
+        service.undo(before.id) shouldBe true
+        service.maps.single { it.id == copy.id }.growingArea shouldBe GardenPolygon.square(6.0)
+    }
+
+    @Test
     fun `rotating a grid preserves vacancies and adjustments across later spacing edits`() {
         val service = GardenMapsService()
         val map = service.createMap("Grid")
