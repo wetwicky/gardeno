@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
@@ -198,6 +199,9 @@ class ScreenStoriesTest {
     @Test
     fun measurementGridScenario() = runScenario("US-APP-54-measurement-grid.feature")
 
+    @Test
+    fun immersiveShellScenario() = runScenario("US-APP-57-immersive-shell.feature")
+
     private fun runScenario(feature: String) {
         ScreenScenario.compose = compose
         ScreenScenario.completed = false
@@ -213,6 +217,48 @@ class ScreenStoriesTest {
             ScreenScenario.compose = null
             ScreenScenario.recreate = null
         }
+    }
+}
+
+class ImmersiveWorkspaceSteps {
+    private val compose get() = requireNotNull(ScreenScenario.compose)
+
+    @Given("the gardener enters the immersive Garden Maps workspace")
+    fun enterGardenMaps() {
+        compose.enterGardenMaps()
+        compose.onNodeWithTag("workspace:screen").assertIsDisplayed()
+    }
+
+    @Then("the canvas and recovery controls remain available without navigation tabs")
+    fun fixedWorkspaceControlsRemainAvailable() {
+        listOf(
+            "workspace:canvas",
+            "workspace:return",
+            "workspace:undo",
+            "workspace:redo",
+        ).forEach { compose.onNodeWithTag(it).assertIsDisplayed() }
+        compose.onAllNodesWithTag("tab:calendar").assertCountEquals(0)
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener opens the {string} workspace menu")
+    fun openWorkspaceMenu(menu: String) {
+        compose.openWorkspaceMenu(menu)
+    }
+
+    @Then("an invitation and map-name field are available with the canvas")
+    fun emptyPlanInvitationRemainsWithCanvas() {
+        compose.onNodeWithTag("workspace:empty-invitation").assertIsDisplayed()
+        compose.onNodeWithTag("field:map-name").assertIsDisplayed()
+        compose.onNodeWithTag("workspace:canvas").assertIsDisplayed()
+        ScreenScenario.completed = true
+    }
+
+    @Then("the {string} workspace menu is active")
+    fun workspaceMenuIsActive(menu: String) {
+        compose.onNodeWithTag("workspace:rail:$menu").assertIsSelected()
+        compose.onNodeWithTag("workspace:menu:$menu").assertIsDisplayed()
+        ScreenScenario.completed = true
     }
 }
 
