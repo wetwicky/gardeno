@@ -71,6 +71,7 @@ import io.github.wetwicky.gardeno.core.GardenPoint
 import io.github.wetwicky.gardeno.core.Planting
 import io.github.wetwicky.gardeno.core.PlantingGuidance
 import io.github.wetwicky.gardeno.core.PlantingGroup
+import io.github.wetwicky.gardeno.core.rotatePlantingGroup
 import io.github.wetwicky.gardeno.core.PlantingPlacement
 import io.github.wetwicky.gardeno.core.PlantingWarning
 import io.github.wetwicky.gardeno.core.GardenMapUnits
@@ -230,10 +231,15 @@ fun GardenMapsScreen(
         selectedMap?.let { map ->
             var geometryError by rememberSaveable(map.id) { mutableStateOf(false) }
             var placementKind by remember(map.id) { mutableStateOf<String?>(null) }
+            var lifecycleStarted by remember(map.id) { mutableStateOf(true) }
             val lifecycleOwner = LocalLifecycleOwner.current
             DisposableEffect(lifecycleOwner, map.id) {
                 val observer = LifecycleEventObserver { _, event ->
-                    if (event == Lifecycle.Event.ON_STOP) placementKind = null
+                    if (event == Lifecycle.Event.ON_STOP) {
+                        placementKind = null
+                        movementPreview = null
+                        lifecycleStarted = false
+                    } else if (event == Lifecycle.Event.ON_START) lifecycleStarted = true
                 }
                 lifecycleOwner.lifecycle.addObserver(observer)
                 onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -438,7 +444,7 @@ fun GardenMapsScreen(
                             preview = movementPreview,
                             viewport = requireNotNull(viewport),
                             selectedObject = selectedObject,
-                            movementEnabled = !currentDraft.isDirty,
+                            movementEnabled = lifecycleStarted && !currentDraft.isDirty,
                             onMovementPreview = { movementPreview = it },
                             onMovementCommit = ::commitMovement,
                             onCanopyCommit = ::commitCanopy,
@@ -478,7 +484,7 @@ fun GardenMapsScreen(
                         preview = movementPreview,
                         viewport = requireNotNull(viewport),
                         selectedObject = selectedObject,
-                        movementEnabled = currentDraft?.isDirty != true,
+                        movementEnabled = lifecycleStarted && currentDraft?.isDirty != true,
                         onMovementPreview = { movementPreview = it },
                         onMovementCommit = ::commitMovement,
                         onCanopyCommit = ::commitCanopy,
@@ -1002,7 +1008,7 @@ private fun createInspectorDraft(
                 "columns" to it.columns.toString(),
                 "in-row" to formatMapNumber(it.inRowMeters, map.displayUnits, locale),
                 "between-rows" to formatMapNumber(it.betweenRowsMeters, map.displayUnits, locale),
-                "orientation" to "%.1f".format(locale, it.orientationDegrees),
+                "orientation" to it.orientationDegrees.toString().replace('.', java.text.DecimalFormatSymbols.getInstance(locale).decimalSeparator),
                 "width" to formatMapNumber(it.widthMeters, map.displayUnits, locale),
                 "height" to formatMapNumber(it.heightMeters, map.displayUnits, locale),
             )
@@ -1177,8 +1183,6 @@ private fun GardenMapInspectorPanel(
             "in-row" to stringResource(R.string.guidance_in_row, units.unitLabel()),
             "between-rows" to stringResource(R.string.guidance_between_rows, units.unitLabel()),
             "orientation" to stringResource(R.string.group_orientation),
-            "width" to stringResource(R.string.group_width, units.unitLabel()),
-            "height" to stringResource(R.string.group_height, units.unitLabel()),
         )
     }
     val valid = inspectorDraftIsValid(selection.kind, draft)
@@ -1463,8 +1467,10 @@ private fun GroupFields(
     Field(spacing, { spacing = it }, stringResource(R.string.guidance_in_row, units.unitLabel()), "in-row")
     if (grid) Field(rows, { rows = it }, stringResource(R.string.guidance_between_rows, units.unitLabel()), "between-rows")
     Field(orientation, { orientation = it }, stringResource(R.string.group_orientation), "orientation")
-    Field(width, { width = it }, stringResource(R.string.group_width, units.unitLabel()), "width")
-    Field(height, { height = it }, stringResource(R.string.group_height, units.unitLabel()), "height")
+    if (group == null) {
+        Field(width, { width = it }, stringResource(R.string.group_width, units.unitLabel()), "width")
+        Field(height, { height = it }, stringResource(R.string.group_height, units.unitLabel()), "height")
+    }
     val n = count.toIntOrNull()
     val cols = if (grid) columns.toIntOrNull() else n
     val px = parseNumber(x)
@@ -1472,8 +1478,8 @@ private fun GroupFields(
     val inRowSpacing = parseNumber(spacing)
     val betweenRowSpacing = if (grid) parseNumber(rows) else null
     val angle = parseNumber(orientation)
-    val w = parseNumber(width)
-    val h = parseNumber(height)
+    val w = group?.let { units.toDisplay(it.widthMeters) } ?: parseNumber(width)
+    val h = group?.let { units.toDisplay(it.heightMeters) } ?: parseNumber(height)
     val valid = cropId.isNotBlank() && n != null && n in 1..1000 && cols != null && cols in 1..n &&
         (!grid || (cols < n && betweenRowSpacing != null && betweenRowSpacing > 0.0)) &&
         px != null && py != null && inRowSpacing != null && inRowSpacing > 0.0 && angle != null &&
@@ -1482,9 +1488,16 @@ private fun GroupFields(
         error = !attemptGeometryChange({}) {
             val draft = PlantingGroup(
                 group?.id ?: UUID.randomUUID(), bedId, CropId(cropId),
-                GardenPoint(units.toMeters(px!!), units.toMeters(py!!)), n!!, cols!!,
-                units.toMeters(inRowSpacing!!), betweenRowSpacing?.let(units::toMeters), angle!!,
-                units.toMeters(w!!), units.toMeters(h!!), group?.memberIds ?: emptyList(), group?.guidance,
+                GardenPoint(
+                    if (group != null && x == formatMapNumber(group.origin.xMeters, units, locale)) group.origin.xMeters else units.toMeters(px!!),
+                    if (group != null && y == formatMapNumber(group.origin.yMeters, units, locale)) group.origin.yMeters else units.toMeters(py!!),
+                ), n!!, cols!!,
+                if (group != null && spacing == formatMapNumber(group.inRowMeters, units, locale)) group.inRowMeters else units.toMeters(inRowSpacing!!),
+                if (group != null && ((!grid && group.columns == group.count) ||
+                    (grid && rows == formatMapNumber(group.betweenRowsMeters, units, locale)))) {
+                    group.betweenRowsMeters
+                } else betweenRowSpacing?.let(units::toMeters), angle!!,
+                group?.widthMeters ?: units.toMeters(w!!), group?.heightMeters ?: units.toMeters(h!!), group?.memberIds ?: emptyList(), group?.guidance,
                 group?.memberPositions ?: emptyList(),
             )
             if (group != null && group.memberPositions.any { it >= draft.count }) pending = draft
@@ -1828,7 +1841,7 @@ private fun GardenMapPreview(
         modifier
             .semantics { contentDescription = zoomDescription }
             .onSizeChanged { latestOnCanvasSizeChanged(Size(it.width.toFloat(), it.height.toFloat())) }
-            .pointerInput(map.id, selectedObject?.key) {
+            .pointerInput(map.id, selectedObject?.key, movementEnabled) {
                 awaitEachGesture {
                     val firstDown = awaitFirstDown(requireUnconsumed = false)
                     var changed = false
@@ -1843,6 +1856,10 @@ private fun GardenMapPreview(
                         canopyHandles(planting, gestureViewport, canvasSizeInPx, density)
                             .entries.firstOrNull { (it.value - firstDown.position).getDistance() <= 20f * density }?.key
                     }
+                    val selectedGroup = latestSelection?.takeIf { it.kind == GardenMapObjectKind.PLANTING_GROUP }
+                        ?.let { ref -> startMap.plantingGroups.firstOrNull { it.id == ref.id } }
+                    val groupHandle = selectedGroup != null && allowMovement &&
+                        (groupRotationHandle(selectedGroup, gestureViewport, canvasSizeInPx, density) - firstDown.position).getDistance() <= 24f * density
                     var selection = latestSelection?.takeIf {
                         it in gestureViewport.hitTest(startMap, firstDown.position, canvasSizeInPx, density)
                     }
@@ -1865,9 +1882,23 @@ private fun GardenMapPreview(
                                 val centroid = active.pointerCentroid(previous = false)
                                 val pan = centroid - previousCentroid
                                 accumulatedPan += pan
-                                if (handle != null && active.size > 1) {
+                                if ((handle != null || groupHandle) && active.size > 1) {
                                     interrupted = true
                                     latestOnMovementPreview(null)
+                                } else if (groupHandle && selectedGroup != null && active.size == 1) {
+                                    if (accumulatedPan.getDistance() > viewConfiguration.touchSlop) moveStarted = true
+                                    if (moveStarted && allowMovement) {
+                                        proposedCanopy = runCatching {
+                                            val center = gestureViewport.worldToCanvas(selectedGroup.origin, canvasSizeInPx)
+                                            val startAngle = atan2((center.y - firstDown.position.y).toDouble(), (firstDown.position.x - center.x).toDouble())
+                                            val endAngle = atan2((center.y - centroid.y).toDouble(), (centroid.x - center.x).toDouble())
+                                            startMap.rotatePlantingGroup(selectedGroup.id, selectedGroup.orientationDegrees + Math.toDegrees(endAngle - startAngle))
+                                        }.getOrNull()
+                                        invalidCanopy = proposedCanopy == null
+                                        latestOnCanopyInvalid(invalidCanopy)
+                                        latestOnMovementPreview(proposedCanopy)
+                                        changed = true
+                                    }
                                 } else if (handle != null && selectedPlanting != null && active.size == 1) {
                                     if (accumulatedPan.getDistance() > viewConfiguration.touchSlop) moveStarted = true
                                     if (moveStarted && allowMovement) {
@@ -1944,9 +1975,9 @@ private fun GardenMapPreview(
                                 if (changed) event.changes.forEach { it.consume() }
                             }
                         } while (event.changes.any { it.pressed })
-                        if (!interrupted && moveStarted && handle != null && allowMovement && proposedCanopy != null && !invalidCanopy) latestOnCanopyCommit(startMap, proposedCanopy)
-                        else if (!interrupted && moveStarted && handle == null && selection != null && allowMovement) latestOnMovementCommit(startMap, selection, dx, dy)
-                        else if (!interrupted && !changed && handle == null) latestOnTap(firstDown.position, canvasSizeInPx)
+                        if (!interrupted && moveStarted && (handle != null || groupHandle) && allowMovement && proposedCanopy != null && !invalidCanopy) latestOnCanopyCommit(startMap, proposedCanopy)
+                        else if (!interrupted && moveStarted && handle == null && !groupHandle && selection != null && allowMovement) latestOnMovementCommit(startMap, selection, dx, dy)
+                        else if (!interrupted && !changed && handle == null && !groupHandle) latestOnTap(firstDown.position, canvasSizeInPx)
                     } finally {
                         latestOnMovementPreview(null)
                         latestOnCanopyInvalid(false)
@@ -2056,6 +2087,12 @@ private fun GardenMapPreview(
                         val bottom = centers.maxOf { it.y } + height / 2 + 5f
                         drawRect(Color(0xFF1565C0), Offset(left, top), androidx.compose.ui.geometry.Size(right - left, bottom - top), style = Stroke(width = 5f))
                     }
+                    if (group != null && movementEnabled) {
+                        val origin = viewport.worldToCanvas(group.origin, canvasSize)
+                        val position = groupRotationHandle(group, viewport, canvasSize, density)
+                        drawLine(Color(0xFF1565C0), origin, position, strokeWidth = 2f)
+                        drawCircle(Color(0xFF8A3DBA), radius = 8f * density, center = position)
+                    }
                     val points = placementVertices.map { viewport.worldToCanvas(it, canvasSize) }
                     points.zipWithNext().forEach { (start, end) -> drawLine(Color(0xFF1565C0), start, end, strokeWidth = 5f) }
                     points.forEach { drawCircle(Color(0xFF1565C0), radius = 7f, center = it) }
@@ -2066,6 +2103,12 @@ private fun GardenMapPreview(
 }
 
 private enum class CanopyHandle { WIDTH, HEIGHT, ROTATION }
+
+private fun groupRotationHandle(group: PlantingGroup, viewport: GardenMapCanvasViewport, size: Size, density: Float): Offset {
+    val angle = Math.toRadians(group.orientationDegrees)
+    return viewport.worldToCanvas(group.origin, size) +
+        Offset(-sin(angle).toFloat(), -cos(angle).toFloat()) * (80f * density)
+}
 
 private fun canopyHandles(planting: Planting, viewport: GardenMapCanvasViewport, size: Size, density: Float): Map<CanopyHandle, Offset> {
     val center = viewport.worldToCanvas(planting.center, size)

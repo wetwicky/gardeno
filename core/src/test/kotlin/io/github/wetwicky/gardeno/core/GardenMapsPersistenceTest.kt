@@ -20,6 +20,36 @@ class GardenMapsPersistenceTest {
         DataStoreGardenMapsRepository(file).use { repository -> GardenMapsService(repository).block() }
 
     @Test
+    fun `group rotation and redo persist adjusted members guidance and vacancies`() {
+        val saved = launch {
+            val map = createMap("Rotated group")
+            setGrowingArea(GardenPolygon.square(6.0))
+            val bed = addBed("Bed", GardenPolygon.square(6.0))
+            val group = addPlantingGroup(bed.id, CropId("tomatoes"), GardenPoint(2.0, 2.0), 3, 3, 1.0, null, 0.0, 0.2, 0.4)
+            updatePlantingGroupGuidance(group.id, PlantingGuidance(0.6, 0.8))
+            removeGroupMember(map.id, group.memberIds[1])
+            updatePlanting(group.memberIds[2], PlantingPlacement(GardenPoint(4.0, 2.5), 0.3, 0.4))
+            applyMapEdit(map.id) { m -> m.copy(plantings = m.plantings.map {
+                if (it.id == group.memberIds[2]) it.copy(orientationDegrees = 15.0, guidanceOffsetDegrees = 20.0) else it
+            }) }
+            val before = selectedMap!!
+            applyMapEdit(map.id) { it.rotatePlantingGroup(group.id, 90.0) }
+            val rotated = selectedMap!!
+            val member = rotated.plantings.single { it.id == group.memberIds[2] }
+            member.orientationDegrees shouldBe 105.0
+            member.guidanceOffsetDegrees shouldBe 20.0
+            member.guidance shouldBe PlantingGuidance(0.6, 0.8)
+            rotated.plantingGroups.single().memberPositions shouldBe listOf(0, 2)
+            undo(map.id) shouldBe true
+            selectedMap shouldBe before
+            redo(map.id) shouldBe true
+            flush()
+            rotated
+        }
+        launch { selectedMap shouldBe saved }
+    }
+
+    @Test
     fun `orientation survives reopening without altering calendar data`() {
         val calendar = File(dir, "datastore/garden.json")
         DataStoreGardenRepository(calendar).use { repository ->

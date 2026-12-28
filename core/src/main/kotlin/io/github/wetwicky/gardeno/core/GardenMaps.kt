@@ -327,6 +327,9 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
         val map = this
         val old = map.plantingGroups.first { it.id == group.id }
         require(group.bedId == old.bedId && group.cropId == old.cropId && group.memberIds == old.memberIds && group.memberPositions == old.memberPositions && group.guidance == old.guidance)
+        if (group.copy(orientationDegrees = old.orientationDegrees) == old) {
+            return map.rotatePlantingGroup(group.id, group.orientationDegrees)
+        }
         require(confirmOccupiedRemoval || old.memberPositions.none { it >= group.count }) {
             "Removing occupied layout positions requires confirmation."
         }
@@ -347,8 +350,8 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
                 val dy = previous.center.yMeters - oldBase.yMeters
                 previous.copy(
                     center = GardenPoint(base.xMeters + dx * cos(angle) - dy * sin(angle), base.yMeters + dx * sin(angle) + dy * cos(angle)),
-                    widthMeters = previous.widthMeters * group.widthMeters / old.widthMeters,
-                    heightMeters = previous.heightMeters * group.heightMeters / old.heightMeters,
+                    widthMeters = if (group.widthMeters == old.widthMeters) previous.widthMeters else previous.widthMeters * group.widthMeters / old.widthMeters,
+                    heightMeters = if (group.heightMeters == old.heightMeters) previous.heightMeters else previous.heightMeters * group.heightMeters / old.heightMeters,
                     orientationDegrees = previous.orientationDegrees + group.orientationDegrees - old.orientationDegrees,
                 )
             }

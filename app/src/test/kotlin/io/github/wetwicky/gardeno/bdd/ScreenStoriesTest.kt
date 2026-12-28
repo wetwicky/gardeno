@@ -81,6 +81,9 @@ class ScreenStoriesTest {
     @Test
     fun plantingOrientationScenario() = runScenario("US-APP-46-planting-orientation.feature")
 
+    @Test
+    fun groupRotationScenario() = runScenario("US-APP-48-group-rotation.feature")
+
     private fun runScenario(feature: String) {
         ScreenScenario.compose = compose
         ScreenScenario.completed = false
@@ -96,6 +99,93 @@ class ScreenStoriesTest {
             ScreenScenario.compose = null
             ScreenScenario.recreate = null
         }
+    }
+}
+
+class GroupRotationSteps {
+    private val compose get() = requireNotNull(ScreenScenario.compose)
+
+    private fun turnHandle(interrupt: Boolean) {
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:geometry-preview"))
+        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val size = canvas.fetchSemanticsNode().size
+        val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+        val origin = viewport.worldToCanvas(GardenPoint(0.4, 0.4), Size(size.width.toFloat(), size.height.toFloat()))
+        val density = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources.displayMetrics.density
+        canvas.performTouchInput {
+            down(0, origin + Offset(0f, -80f * density))
+            moveTo(0, origin + Offset(80f * density, 0f))
+            if (interrupt) {
+                down(1, origin + Offset(0f, -40f * density))
+                up(1)
+            }
+            up(0)
+        }
+    }
+
+    @When("the gardener turns the Group rotation handle")
+    fun turnHandle() = turnHandle(false)
+
+    @When("the gardener interrupts Group rotation with a second pointer")
+    fun interrupt() = turnHandle(true)
+
+    @Then("the Group angle changes and Undo restores it")
+    fun angleUndo() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:orientation"))
+        compose.onNodeWithTag("field:inspector:orientation").assertTextContains("-90", substring = true)
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.onNodeWithTag("action:map-undo").performClick()
+        compose.onNodeWithTag("field:inspector:orientation").assertTextContains("0,0", substring = true)
+        compose.onNodeWithTag("action:map-redo").performClick()
+        compose.onNodeWithTag("field:inspector:orientation").assertTextContains("-90", substring = true)
+        ScreenScenario.completed = true
+    }
+
+    @Then("the Group angle remains unchanged without a rotation history entry")
+    fun interrupted() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:orientation"))
+        compose.onNodeWithTag("field:inspector:orientation").assertTextContains("0,0", substring = true)
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.onNodeWithTag("action:map-undo").performClick()
+        compose.onNodeWithTag("map:object:group:0").assertDoesNotExist()
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener applies an exact Group rotation")
+    fun applyAngle() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:orientation"))
+        compose.onNodeWithTag("field:inspector:orientation").performTextClearance()
+        compose.onNodeWithTag("field:inspector:orientation").performTextInput("90")
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:apply"))
+        compose.onNodeWithTag("action:inspector:apply").performClick()
+    }
+
+    @Then("the vacancy survives rotation and one-step Undo and Redo")
+    fun vacancyUndoRedo() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("group:vacancies"))
+        compose.onNodeWithTag("group:vacancies").assertTextContains("2", substring = true)
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.onNodeWithTag("action:map-undo").performClick()
+        compose.onNodeWithTag("field:inspector:orientation").assertTextContains("0,0", substring = true)
+        compose.onNodeWithTag("action:map-redo").performClick()
+        compose.onNodeWithTag("field:inspector:orientation").assertTextContains("90", substring = true)
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("group:vacancies"))
+        compose.onNodeWithTag("group:vacancies").assertTextContains("2", substring = true)
+        ScreenScenario.completed = true
+    }
+
+    @Then("the second member turns around the Group origin")
+    fun memberTurns() {
+        compose.onNodeWithTag("field:inspector:width").assertDoesNotExist()
+        compose.onNodeWithTag("field:inspector:height").assertDoesNotExist()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:choose-object"))
+        compose.onNodeWithTag("action:inspector:choose-object").performClick()
+        compose.onNodeWithTag("inspector:object:planting:1").performClick()
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,4", substring = true)
+        compose.onNodeWithTag("field:inspector:y").assertTextContains("0,7", substring = true)
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:orientation"))
+        compose.onNodeWithTag("field:inspector:orientation").assertTextContains("90", substring = true)
+        ScreenScenario.completed = true
     }
 }
 
