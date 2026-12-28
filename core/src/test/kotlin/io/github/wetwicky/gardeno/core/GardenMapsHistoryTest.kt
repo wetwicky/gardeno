@@ -56,6 +56,60 @@ class GardenMapsHistoryTest {
     }
 
     @Test
+    fun `rotated canopy warnings reflect visible footprint`() {
+        val service = GardenMapsService()
+        val map = service.createMap("Footprint")
+        service.setGrowingArea(GardenPolygon.square(4.0))
+        val bed = service.addBed("Bed", GardenPolygon.square(3.0))
+        val planting = service.addPlanting(bed.id, CropId("tomatoes"), PlantingPlacement(GardenPoint(0.3, 1.0), 0.4, 1.0))
+        service.selectedMap!!.plantingWarnings(planting.id) shouldBe emptySet()
+        service.applyMapEdit(map.id) { m -> m.copy(plantings = m.plantings.map { it.copy(orientationDegrees = 90.0) }) }
+        service.selectedMap!!.plantingWarnings(planting.id) shouldBe setOf(PlantingWarning.OUTSIDE_BED)
+    }
+
+    @Test
+    fun `group rotation carries individual orientation without changing its adjustment`() {
+        val service = GardenMapsService()
+        val map = service.createMap("Group orientation")
+        service.setGrowingArea(GardenPolygon.square(4.0))
+        val bed = service.addBed("Bed", GardenPolygon.square(3.0))
+        val group = service.addPlantingGroup(bed.id, CropId("tomatoes"), GardenPoint(1.0, 1.0), 1, 1, 0.4, null, 30.0, 0.2, 0.4)
+        service.applyMapEdit(map.id) { m -> m.copy(plantings = m.plantings.map { it.copy(orientationDegrees = 15.0) }) }
+        val before = service.selectedMap!!
+        service.updatePlantingGroup(map.id, group.copy(orientationDegrees = 75.0))
+        service.selectedMap!!.plantings.single().orientationDegrees shouldBe 60.0
+        service.selectedMap!!.plantings.single().guidanceOffsetDegrees shouldBe 30.0
+        service.undo(map.id) shouldBe true
+        service.selectedMap shouldBe before
+    }
+
+    @Test
+    fun `planting orientation and size edit is one undoable action`() {
+        val service = GardenMapsService()
+        val map = service.createMap("Orientation")
+        service.setGrowingArea(GardenPolygon.square(4.0))
+        val bed = service.addBed("Bed", GardenPolygon.square(3.0))
+        val planting = service.addPlanting(bed.id, CropId("tomatoes"), PlantingPlacement(GardenPoint(1.0, 1.0), 0.2, 0.4))
+        service.updatePlantingGuidance(planting.id, PlantingGuidance(0.7, 0.9))
+        val before = service.selectedMap!!
+        service.applyMapEdit(map.id) { current ->
+            current.copy(plantings = current.plantings.map {
+                if (it.id == planting.id) it.copy(widthMeters = 0.5, heightMeters = 0.8, orientationDegrees = 45.0) else it
+            })
+        }
+        val after = service.selectedMap!!
+        val edited = after.plantings.single()
+        edited.orientationDegrees shouldBe 45.0
+        edited.guidance shouldBe before.plantings.single().guidance
+        edited.center shouldBe planting.center
+        edited.cropId shouldBe planting.cropId
+        service.undo(map.id) shouldBe true
+        service.selectedMap shouldBe before
+        service.redo(map.id) shouldBe true
+        service.selectedMap shouldBe after
+    }
+
+    @Test
     fun `creating a Growing Area cannot replace an existing one and is one undoable edit`() {
         val service = GardenMapsService()
         val map = service.createMap("Placement")

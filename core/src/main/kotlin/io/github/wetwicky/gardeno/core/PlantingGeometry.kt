@@ -1,20 +1,38 @@
 package io.github.wetwicky.gardeno.core
 
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 
-private val Planting.left get() = center.xMeters - widthMeters / 2
-private val Planting.right get() = center.xMeters + widthMeters / 2
-private val Planting.bottom get() = center.yMeters - heightMeters / 2
-private val Planting.top get() = center.yMeters + heightMeters / 2
+fun Planting.canopyCorners(): List<GardenPoint> {
+    val angle = Math.toRadians(orientationDegrees)
+    val c = cos(angle)
+    val s = sin(angle)
+    return listOf(-1 to -1, 1 to -1, 1 to 1, -1 to 1).map { (sx, sy) ->
+        val x = sx * widthMeters / 2
+        val y = sy * heightMeters / 2
+        GardenPoint(center.xMeters + x * c - y * s, center.yMeters + x * s + y * c)
+    }
+}
 
-internal fun Planting.overlaps(other: Planting): Boolean =
-    left < other.right && right > other.left && bottom < other.top && top > other.bottom
+internal fun Planting.overlaps(other: Planting): Boolean {
+    val a = canopyCorners()
+    val b = other.canopyCorners()
+    return listOf(a, b).all { rectangle ->
+        (0..1).all { i ->
+            val start = rectangle[i]
+            val end = rectangle[i + 1]
+            val nx = -(end.yMeters - start.yMeters)
+            val ny = end.xMeters - start.xMeters
+            val first = a.map { it.xMeters * nx + it.yMeters * ny }
+            val second = b.map { it.xMeters * nx + it.yMeters * ny }
+            first.min() < second.max() && first.max() > second.min()
+        }
+    }
+}
 
 internal fun GardenPolygon.containsFootprint(planting: Planting): Boolean {
-    val corners = listOf(
-        GardenPoint(planting.left, planting.bottom), GardenPoint(planting.right, planting.bottom),
-        GardenPoint(planting.right, planting.top), GardenPoint(planting.left, planting.top),
-    )
+    val corners = planting.canopyCorners()
     if (!corners.all(::contains)) return false
     // Test every interval split by a boundary intersection, including crossings through a concave vertex.
     return corners.indices.all { i ->

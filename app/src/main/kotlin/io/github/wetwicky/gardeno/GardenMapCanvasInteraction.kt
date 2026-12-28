@@ -6,6 +6,7 @@ import io.github.wetwicky.gardeno.core.GardenMap
 import io.github.wetwicky.gardeno.core.GardenMapMoveTarget
 import io.github.wetwicky.gardeno.core.GardenPoint
 import io.github.wetwicky.gardeno.core.GardenPolygon
+import io.github.wetwicky.gardeno.core.canopyCorners
 import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.cos
@@ -153,8 +154,11 @@ internal fun GardenMapCanvasViewport.hitTest(
     val point = canvasToWorld(canvasPoint, size)
     val tolerance = GardenMapCanvasViewport.MINIMUM_PLANTING_HIT_TARGET_DP * density / 2 / pixelsPerMeter(size)
     val hitPlantings = map.plantings.asReversed().filter { planting ->
-        abs(point.xMeters - planting.center.xMeters) <= max(planting.widthMeters / 2, tolerance.toDouble()) &&
-            abs(point.yMeters - planting.center.yMeters) <= max(planting.heightMeters / 2, tolerance.toDouble())
+        val angle = Math.toRadians(planting.orientationDegrees)
+        val x = point.xMeters - planting.center.xMeters
+        val y = point.yMeters - planting.center.yMeters
+        abs(x * cos(angle) + y * sin(angle)) <= max(planting.widthMeters / 2, tolerance.toDouble()) &&
+            abs(-x * sin(angle) + y * cos(angle)) <= max(planting.heightMeters / 2, tolerance.toDouble())
     }
     val hits = buildList {
         hitPlantings.forEach { planting ->
@@ -191,28 +195,18 @@ internal fun GardenMap.boundsForSelection(selection: GardenMapObjectReference): 
         GardenMapObjectKind.GROWING_AREA -> growingArea?.let(GardenMapWorldBounds::of)
         GardenMapObjectKind.BED -> beds.firstOrNull { it.id == selection.id }?.polygon?.let(GardenMapWorldBounds::of)
         GardenMapObjectKind.PLANTING -> plantings.firstOrNull { it.id == selection.id }?.let {
-            GardenMapWorldBounds(
-                it.center.xMeters - it.widthMeters / 2,
-                it.center.yMeters - it.heightMeters / 2,
-                it.center.xMeters + it.widthMeters / 2,
-                it.center.yMeters + it.heightMeters / 2,
-            )
+            GardenMapWorldBounds.of(it.canopyCorners())
         }
         GardenMapObjectKind.PLANTING_GROUP -> {
             val group = plantingGroups.firstOrNull { it.id == selection.id } ?: return null
-            GardenMapWorldBounds.of(plantings.filter { it.id in group.memberIds }.flatMap { planting ->
-                listOf(
-                    GardenPoint(planting.center.xMeters - planting.widthMeters / 2, planting.center.yMeters - planting.heightMeters / 2),
-                    GardenPoint(planting.center.xMeters + planting.widthMeters / 2, planting.center.yMeters + planting.heightMeters / 2),
-                )
-            })
+            GardenMapWorldBounds.of(plantings.filter { it.id in group.memberIds }.flatMap { it.canopyCorners() })
         }
     }
 
 internal fun GardenMap.canvasBounds(): GardenMapWorldBounds? {
     val guidanceCorners = plantings.flatMap { planting ->
         val guidance = planting.guidance
-        val angle = Math.toRadians(plantingGroups.firstOrNull { planting.id in it.memberIds }?.orientationDegrees ?: 0.0)
+        val angle = Math.toRadians(planting.orientationDegrees + planting.guidanceOffsetDegrees)
         val inRow = (guidance?.inRowMeters ?: 0.0) / 2
         val betweenRows = (guidance?.betweenRowsMeters ?: 0.0) / 2
         val halfX = abs(inRow * cos(angle)) + abs(betweenRows * sin(angle))
@@ -224,12 +218,7 @@ internal fun GardenMap.canvasBounds(): GardenMapWorldBounds? {
     }
     val points = listOfNotNull(growingArea).flatMap { it.vertices } +
         beds.flatMap { it.polygon.vertices } +
-        plantings.flatMap {
-            listOf(
-                GardenPoint(it.center.xMeters - it.widthMeters / 2, it.center.yMeters - it.heightMeters / 2),
-                GardenPoint(it.center.xMeters + it.widthMeters / 2, it.center.yMeters + it.heightMeters / 2),
-            )
-        } + guidanceCorners
+        plantings.flatMap { it.canopyCorners() } + guidanceCorners
     return GardenMapWorldBounds.of(points)
 }
 

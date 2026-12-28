@@ -20,6 +20,29 @@ class GardenMapCanvasInteractionTest {
     private val bounds = GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0)
 
     @Test
+    fun rotatedPlantingSelectionAndGuidanceBoundsFollowItsOrientation() {
+        val planting = Planting(
+            UUID.randomUUID(), UUID.randomUUID(), CropId("tomatoes"), GardenPoint(2.0, 1.5),
+            2.0, 1.0, PlantingGuidance(4.0, null), orientationDegrees = 90.0,
+        )
+        val map = GardenMap(UUID.randomUUID(), "Rotated", plantings = listOf(planting))
+        val selection = GardenMapObjectReference(GardenMapObjectKind.PLANTING, planting.id)
+        val footprint = requireNotNull(map.boundsForSelection(selection))
+        assertEquals(1.5, footprint.minX, 1e-9)
+        assertEquals(2.5, footprint.maxX, 1e-9)
+        assertEquals(0.5, footprint.minY, 1e-9)
+        assertEquals(2.5, footprint.maxY, 1e-9)
+        val guidance = requireNotNull(map.canvasBounds())
+        assertEquals(-0.5, guidance.minY, 1e-9)
+        assertEquals(3.5, guidance.maxY, 1e-9)
+        val viewport = GardenMapCanvasViewport(bounds)
+        val inside = viewport.worldToCanvas(GardenPoint(2.0, 2.4), size)
+        val outside = viewport.worldToCanvas(GardenPoint(2.9, 1.5), size)
+        assertTrue(selection in viewport.hitTest(map, inside, size))
+        assertTrue(selection !in viewport.hitTest(map, outside, size))
+    }
+
+    @Test
     fun worldAndCanvasCoordinatesRoundTripAfterPanAndZoom() {
         val mapPoint = GardenPoint(1.25, 0.75)
         val viewport = GardenMapCanvasViewport(bounds)
