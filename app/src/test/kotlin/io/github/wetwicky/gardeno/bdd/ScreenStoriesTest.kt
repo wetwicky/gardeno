@@ -68,6 +68,9 @@ class ScreenStoriesTest {
     @Test
     fun groupVacanciesScenario() = runScenario("US-APP-47-group-vacancies.feature")
 
+    @Test
+    fun canvasMovementScenario() = runScenario("US-APP-43-canvas-movement.feature")
+
     private fun runScenario(feature: String) {
         ScreenScenario.compose = compose
         ScreenScenario.completed = false
@@ -199,6 +202,176 @@ class GroupVacancySteps {
         compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
         compose.onNodeWithTag("action:map-undo").performClick()
         compose.onNodeWithTag("group:active").assertTextContains("0", substring = true)
+        ScreenScenario.completed = true
+    }
+}
+
+class GardenCanvasMovementSteps {
+    private val compose get() = requireNotNull(ScreenScenario.compose)
+
+    private fun drag(cancel: Boolean) {
+        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val size = canvas.fetchSemanticsNode().size
+        val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+        val canvasSize = androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat())
+        val start = viewport.worldToCanvas(io.github.wetwicky.gardeno.core.GardenPoint(0.5, 0.5), canvasSize)
+        val end = viewport.worldToCanvas(io.github.wetwicky.gardeno.core.GardenPoint(0.9, 0.5), canvasSize)
+        canvas.performTouchInput {
+            down(start)
+            moveTo(end)
+            if (cancel) cancel() else up()
+        }
+    }
+
+    @When("the gardener drags the selected Planting from 0.5 to 0.9 metres")
+    fun dragSelectedPlanting() = drag(false)
+
+    @When("the gardener interrupts a Planting drag")
+    fun interruptDrag() = drag(true)
+
+    @Then("the Planting remains at its original location without a movement history entry")
+    fun interruptedMovementIsNotSaved() {
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,5")
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.onNodeWithTag("action:map-undo").performClick()
+        compose.onNodeWithTag("map:object:planting:0").assertDoesNotExist()
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener moves the Bed east using its exact coordinate")
+    fun moveBedPrecisely() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:bed:North"))
+        compose.onNodeWithTag("map:object:bed:North").performClick()
+        compose.onNodeWithTag("field:inspector:x").performTextClearance()
+        compose.onNodeWithTag("field:inspector:x").performTextInput("0,5")
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:apply"))
+        compose.onNodeWithTag("action:inspector:apply").performClick()
+    }
+
+    @Then("the Planting follows and Undo restores both")
+    fun bedContentsMoveAndUndo() {
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,5")
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.onNodeWithTag("action:map-undo").performClick()
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,25")
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-redo"))
+        compose.onNodeWithTag("action:map-redo").performClick()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:planting-edit:0-x"))
+        compose.onNodeWithTag("field:planting-edit:0-x").assertTextContains("0,75")
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener drags the unselected Planting and then taps it")
+    fun dragUnselectedThenTap() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:geometry-preview"))
+        drag(false)
+        compose.onNodeWithTag("map:selection").assertDoesNotExist()
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:fit-map"))
+        compose.onNodeWithTag("action:fit-map").performClick()
+        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val size = canvas.fetchSemanticsNode().size
+        val point = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0)).worldToCanvas(
+            io.github.wetwicky.gardeno.core.GardenPoint(0.5, 0.5),
+            androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat()),
+        )
+        canvas.performTouchInput { down(point); up() }
+    }
+
+    @Then("the Planting has not moved and can be dragged after selection")
+    fun tappedPlantingCanMove() {
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,5")
+        drag(false)
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,9")
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener previews a Planting outside its Bed")
+    fun previewInvalidMovement() {
+        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val size = canvas.fetchSemanticsNode().size
+        val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+        val canvasSize = androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat())
+        val start = viewport.worldToCanvas(io.github.wetwicky.gardeno.core.GardenPoint(0.5, 0.5), canvasSize)
+        val end = viewport.worldToCanvas(io.github.wetwicky.gardeno.core.GardenPoint(1.5, 0.5), canvasSize)
+        canvas.performTouchInput { down(start); moveTo(end) }
+    }
+
+    @Then("the preview is invalid and releasing restores the saved Planting")
+    fun invalidPreviewIsRejected() {
+        compose.onNodeWithTag("message:movement-preview-invalid").assertExists()
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,5")
+        compose.onNodeWithTag("map:geometry-preview").performTouchInput { up() }
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,5")
+        compose.onNodeWithTag("message:map-geometry-error").assertExists()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.onNodeWithTag("action:map-undo").performClick()
+        compose.onNodeWithTag("map:object:planting:0").assertDoesNotExist()
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener zooms in and drags the Planting by 0.4 metres")
+    fun dragAtZoom() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:zoom-in"))
+        compose.onNodeWithTag("action:zoom-in").performClick()
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:planting:0"))
+        compose.onNodeWithTag("map:object:planting:0").performClick()
+        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val size = canvas.fetchSemanticsNode().size
+        val canvasSize = androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat())
+        val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+            .zoomBy(1.25f, Offset(canvasSize.width / 2, canvasSize.height / 2), canvasSize)
+        val start = viewport.worldToCanvas(io.github.wetwicky.gardeno.core.GardenPoint(0.5, 0.5), canvasSize)
+        val end = viewport.worldToCanvas(io.github.wetwicky.gardeno.core.GardenPoint(0.9, 0.5), canvasSize)
+        canvas.performTouchInput { down(start); moveTo(end); up() }
+    }
+
+    @Then("the Planting coordinate is 0.9 metres")
+    fun zoomedMovementUsesMeters() {
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,9")
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener drags the selected Group east")
+    fun dragSelectedGroup() {
+        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val size = canvas.fetchSemanticsNode().size
+        val canvasSize = androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat())
+        val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+        val start = viewport.worldToCanvas(io.github.wetwicky.gardeno.core.GardenPoint(0.4, 0.4), canvasSize)
+        val end = viewport.worldToCanvas(io.github.wetwicky.gardeno.core.GardenPoint(0.8, 0.4), canvasSize)
+        canvas.performTouchInput { down(start); moveTo(end); up() }
+    }
+
+    @Then("both Group members move by the same distance")
+    fun groupMembersMoveTogether() {
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,8")
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:planting-edit:0-x"))
+        compose.onNodeWithTag("field:planting-edit:0-x").assertTextContains("0,8")
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:planting-edit:1-x"))
+        compose.onNodeWithTag("field:planting-edit:1-x").assertTextContains("1,1")
+        ScreenScenario.completed = true
+    }
+
+    @Then("the moved Planting can be undone and redone")
+    fun movementIsReversible() {
+        fun inspector(tag: String) = compose.onNodeWithTag(tag).also {
+            compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag(tag))
+        }
+        inspector("field:inspector:x").assertTextContains("0,9")
+        inspector("action:map-undo").performClick()
+        inspector("field:inspector:x").assertTextContains("0,5")
+        inspector("action:map-redo").performClick()
+        inspector("field:inspector:x").assertTextContains("0,9")
         ScreenScenario.completed = true
     }
 }

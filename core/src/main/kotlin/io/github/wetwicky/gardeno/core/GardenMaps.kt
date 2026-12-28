@@ -2,6 +2,7 @@ package io.github.wetwicky.gardeno.core
 
 import kotlinx.serialization.Serializable
 import java.util.UUID
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -149,11 +150,7 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
     fun applyMapEdit(mapId: UUID, edit: (GardenMap) -> GardenMap): GardenMap {
         val current = state.maps.first { it.id == mapId }
         val updated = edit(current)
-        require(updated.id == mapId) { "An edit cannot change the Garden Map identity." }
-        require(updated.name == current.name && updated.displayUnits == current.displayUnits) {
-            "Map name and display units are managed separately from geometry edits."
-        }
-        validateMap(updated, current)
+        validateEdit(current, updated)
         if (updated == current) return current
         val mapHistory = history.getOrPut(mapId) { MapHistory() }
         mapHistory.undo = (mapHistory.undo + current).takeLast(MAX_HISTORY_PER_MAP)
@@ -161,6 +158,10 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
         persistMap(updated)
         return updated
     }
+
+    fun isValidMapEdit(mapId: UUID, proposed: GardenMap): Boolean = runCatching {
+        validateEdit(state.maps.first { it.id == mapId }, proposed)
+    }.isSuccess
 
     fun undo(mapId: UUID): Boolean {
         val mapHistory = history[mapId] ?: return false
@@ -392,6 +393,7 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
         require(map.growingArea?.let { area -> map.beds.all { area.contains(it.polygon) } } != false) {
             "Growing Area must contain every Bed."
         }
+
         require(map.plantings.all { planting ->
             map.beds.any { it.id == planting.bedId } && CropCatalog.crops.any { it.id == planting.cropId }
         })
@@ -408,11 +410,29 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
             planting.id in groupedPlantingIds ||
                 map.beds.first { it.id == planting.bedId }.polygon.contains(planting.center) ||
                 previous.plantings.firstOrNull { it.id == planting.id }?.let { old ->
-                    old.center == planting.center && old.bedId == planting.bedId &&
-                        (previous.plantingGroups.any { planting.id in it.memberIds } ||
-                            previous.beds.first { it.id == old.bedId }.polygon.contains(old.center).not())
+                    val oldBed = previous.beds.first { it.id == old.bedId }.polygon
+                    val newBed = map.beds.first { it.id == planting.bedId }.polygon
+                    old.bedId == planting.bedId &&
+                        ((old.center == planting.center && previous.plantingGroups.any { planting.id in it.memberIds }) ||
+                            (!oldBed.contains(old.center) && movedWithBed(old.center, planting.center, oldBed, newBed)))
                 } == true
         }) { "Planting center must be inside its Bed." }
+    }
+
+    private fun movedWithBed(old: GardenPoint, updated: GardenPoint, before: GardenPolygon, after: GardenPolygon): Boolean {
+        val dx = updated.xMeters - old.xMeters
+        val dy = updated.yMeters - old.yMeters
+        return before.vertices.size == after.vertices.size && before.vertices.zip(after.vertices).all { (a, b) ->
+            abs((b.xMeters - a.xMeters) - dx) < 1e-9 && abs((b.yMeters - a.yMeters) - dy) < 1e-9
+        }
+    }
+
+    private fun validateEdit(current: GardenMap, updated: GardenMap) {
+        require(updated.id == current.id) { "An edit cannot change the Garden Map identity." }
+        require(updated.name == current.name && updated.displayUnits == current.displayUnits) {
+            "Map name and display units are managed separately from geometry edits."
+        }
+        validateMap(updated, current)
     }
 
     private companion object {

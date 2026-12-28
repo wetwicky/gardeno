@@ -115,6 +115,7 @@ class MainActivity : ComponentActivity() {
                                         onRenameMap = viewModel::onGardenMapRenamed,
                                         onSelectMap = viewModel::onGardenMapSelected,
                                         onApplyMapEdit = viewModel::onGardenMapEdit,
+                                        onValidateMapEdit = viewModel::isGardenMapEditValid,
                                         onApplyGroupEdit = viewModel::onGardenMapGroupEdit,
                                         onGroupMemberEdit = viewModel::onGroupMemberEdit,
                                         onGroupReset = viewModel::onGroupReset,

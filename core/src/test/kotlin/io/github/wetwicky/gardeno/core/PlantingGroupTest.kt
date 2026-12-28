@@ -6,6 +6,22 @@ import org.junit.jupiter.api.assertThrows
 
 class PlantingGroupTest {
     @Test
+    fun `moving a bed carries an outside detached member without changing its vacancy`() {
+        val service = GardenMapsService()
+        val map = service.createMap("Garden")
+        service.setGrowingArea(GardenPolygon.square(8.0))
+        val bed = service.addBed("Bed", GardenPolygon.square(2.0, 1.0, 1.0))
+        val group = service.addPlantingGroup(bed.id, CropId("lettuce"), GardenPoint(2.9, 2.0), 2, 2, 0.5, null, 0.0, 0.2, 0.2)
+        val detached = group.memberIds.last()
+        service.detachGroupMember(map.id, detached)
+        service.applyMapEdit(map.id) { it.translate(GardenMapMoveTarget.Bed(bed.id), 1.0, 0.0) }
+        service.selectedMap!!.plantings.single { it.id == detached }.center shouldBe GardenPoint(4.4, 2.0)
+        service.selectedMap!!.plantingGroups.single().memberPositions shouldBe listOf(0)
+        service.undo(map.id) shouldBe true
+        service.selectedMap!!.plantings.single { it.id == detached }.center shouldBe GardenPoint(3.4, 2.0)
+    }
+
+    @Test
     fun `vacant slots and adjusted member identities survive layout changes and expansion`() {
         val service = GardenMapsService()
         val map = service.createMap("Garden")
