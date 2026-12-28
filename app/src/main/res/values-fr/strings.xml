@@ -12,6 +12,14 @@
     <string name="garden_map_delete_selection">Supprimer la sélection</string>
     <string name="garden_map_delete_title">Confirmer la suppression</string>
     <string name="garden_map_delete_message">Ces objets et leur contenu seront supprimés :</string>
+    <string name="boundary_vertex_x">Sommet %1$d X (%2$s)</string>
+    <string name="boundary_vertex_y">Sommet %1$d Y (%2$s)</string>
+    <string name="boundary_add_vertex">Ajouter après le sommet %1$d</string>
+    <string name="boundary_remove_vertex">Retirer le sommet %1$d</string>
+    <string name="boundary_edge_dx">Déplacement X du côté %1$d (%2$s)</string>
+    <string name="boundary_edge_dy">Déplacement Y du côté %1$d (%2$s)</string>
+    <string name="boundary_move_edge">Déplacer le côté %1$d</string>
+    <string name="boundary_finish_edge_offsets">Déplacez chaque côté saisi ou effacez ses déplacements avant d’appliquer.</string>
     <string name="garden_reset">Les données enregistrées du jardin n\'ont pas pu être lues. Vos cultures et vos dates de gel sont à choisir de nouveau.</string>
 
     <string name="tab_catalog">Catalogue</string>

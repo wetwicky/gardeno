@@ -45,6 +45,14 @@ data class GardenPolygon(val vertices: List<GardenPoint>) {
     val areaSquareMeters: Double
         get() = abs(signedArea(vertices))
 
+    fun moveEdge(index: Int, dx: Double, dy: Double): GardenPolygon {
+        require(index in vertices.indices && dx.isFinite() && dy.isFinite())
+        val next = (index + 1) % vertices.size
+        return GardenPolygon(vertices.mapIndexed { i, point ->
+            if (i == index || i == next) GardenPoint(point.xMeters + dx, point.yMeters + dy) else point
+        })
+    }
+
     fun withEdge(index: Int, lengthMeters: Double, directionDegrees: Double): GardenPolygon {
         require(index in edges.indices)
         require(lengthMeters.isFinite() && lengthMeters > 0.0)

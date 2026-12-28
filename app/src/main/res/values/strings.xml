@@ -12,6 +12,14 @@
     <string name="garden_map_delete_selection">Delete selection</string>
     <string name="garden_map_delete_title">Confirm deletion</string>
     <string name="garden_map_delete_message">These objects and their contents will be deleted:</string>
+    <string name="boundary_vertex_x">Vertex %1$d X (%2$s)</string>
+    <string name="boundary_vertex_y">Vertex %1$d Y (%2$s)</string>
+    <string name="boundary_add_vertex">Add after vertex %1$d</string>
+    <string name="boundary_remove_vertex">Remove vertex %1$d</string>
+    <string name="boundary_edge_dx">Edge %1$d X offset (%2$s)</string>
+    <string name="boundary_edge_dy">Edge %1$d Y offset (%2$s)</string>
+    <string name="boundary_move_edge">Move edge %1$d</string>
+    <string name="boundary_finish_edge_offsets">Move each entered edge or clear its offsets before applying.</string>
     <string name="app_name" translatable="false">Gardeno</string>
 
     <string name="garden_reset">Your saved garden data could not be read. Please select your crops and frost dates again.</string>
