@@ -24,6 +24,13 @@ Feature: Optional measurement grid
     And the gardener turns the rotation handle
     Then the Planting angle changes and Undo restores it
 
+  Scenario: A rotated canopy handle snaps without changing orientation
+    Given the gardener has a Garden Map named "Grid rotated canopy" with a Growing Area, Bed, and Planting
+    When the gardener sets the Planting orientation to 45 degrees
+    And the gardener enables a quarter metre measurement grid
+    And the gardener drags the rotated canopy width handle
+    Then the rotated canopy snaps along its axis and can be undone
+
   Scenario: Snapping a Bed edge is reversible without moving its contents
     Given the gardener has a Garden Map named "Grid boundary" with a Growing Area, Bed, and Planting
     When the gardener enables a quarter metre measurement grid
@@ -35,6 +42,18 @@ Feature: Optional measurement grid
     When the gardener enables a quarter metre measurement grid
     And the gardener drags the Bed vertex east by 0.4 metres
     Then the Bed resize is reversible and its Planting stays fixed
+
+  Scenario: Snapping a polygon vertex uses its world coordinate
+    Given the gardener has a Garden Map named "Grid polygon vertex" with a Growing Area, Bed, and Planting
+    When the gardener enables a quarter metre measurement grid
+    And the gardener drags an added Bed vertex north
+    Then the polygon vertex snaps to half a metre
+
+  Scenario: Snapping a polygon edge translates both vertices together
+    Given the gardener has a Garden Map named "Grid polygon edge" with a Growing Area, Bed, and Planting
+    When the gardener enables a quarter metre measurement grid
+    And the gardener drags an added Bed edge north
+    Then the polygon edge vertices snap to half a metre
 
   Scenario: Snapping a Growing Area carries its contents
     Given the gardener has a Garden Map named "Grid area" with a Growing Area, Bed, and Planting

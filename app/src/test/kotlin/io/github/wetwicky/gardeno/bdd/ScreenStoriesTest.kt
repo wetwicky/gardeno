@@ -806,6 +806,36 @@ class PlantingOrientationSteps {
         compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag(tag))
     }
 
+    @When("the gardener sets the Planting orientation to 45 degrees")
+    fun setGridCanopyOrientation() {
+        field("field:inspector:orientation").performTextClearance()
+        compose.onNodeWithTag("field:inspector:orientation").performTextInput("45")
+        field("action:inspector:apply").performClick()
+    }
+
+    @When("the gardener drags the rotated canopy width handle")
+    fun dragRotatedGridCanopyWidth() {
+        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val size = canvas.fetchSemanticsNode().size
+        val canvasSize = Size(size.width.toFloat(), size.height.toFloat())
+        val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+        val center = viewport.worldToCanvas(GardenPoint(0.5, 0.5), canvasSize)
+        val density = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources.displayMetrics.density
+        val direction = Offset(0.70710677f, -0.70710677f)
+        val start = center + direction * (48f * density)
+        canvas.performTouchInput { down(start); moveTo(start + direction * (viewport.pixelsPerMeter(canvasSize) * 0.3f)); up() }
+    }
+
+    @Then("the rotated canopy snaps along its axis and can be undone")
+    fun rotatedGridCanopyCanBeUndone() {
+        field("field:inspector:width")
+        compose.assertNumericField("field:inspector:width", 0.7071)
+        field("action:map-undo").performClick()
+        compose.assertNumericField("field:inspector:width", 0.2)
+        compose.assertNumericField("field:inspector:orientation", 45.0)
+        ScreenScenario.completed = true
+    }
+
     @When("the gardener drags the canopy width handle by 0.3 metres")
     fun dragGridWidth() {
         val canvas = compose.onNodeWithTag("map:geometry-preview")
@@ -1123,6 +1153,13 @@ class GardenBoundarySteps {
         ScreenScenario.completed = true
     }
 
+    @Then("the polygon vertex snaps to half a metre")
+    fun polygonVertexSnapped() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:vertex-1-y"))
+        compose.assertNumericField("field:inspector:vertex-1-y", 0.5)
+        ScreenScenario.completed = true
+    }
+
     @When("the gardener drags an added Bed edge north")
     fun dragPolygonEdge() = dragPolygonHandle(GardenPoint(1.0, 0.25), GardenPoint(1.0, 0.6))
 
@@ -1132,6 +1169,15 @@ class GardenBoundarySteps {
         compose.onNodeWithTag("field:inspector:vertex-1-y").assertTextContains("0,6")
         compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:vertex-2-y"))
         compose.onNodeWithTag("field:inspector:vertex-2-y").assertTextContains("0,6")
+        ScreenScenario.completed = true
+    }
+
+    @Then("the polygon edge vertices snap to half a metre")
+    fun polygonEdgeSnapped() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:vertex-1-y"))
+        compose.assertNumericField("field:inspector:vertex-1-y", 0.5)
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:vertex-2-y"))
+        compose.assertNumericField("field:inspector:vertex-2-y", 0.5)
         ScreenScenario.completed = true
     }
 
