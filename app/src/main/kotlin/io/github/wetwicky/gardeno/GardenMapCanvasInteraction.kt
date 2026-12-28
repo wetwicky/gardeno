@@ -3,6 +3,7 @@ package io.github.wetwicky.gardeno
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import io.github.wetwicky.gardeno.core.GardenMap
+import io.github.wetwicky.gardeno.core.GardenMapMoveTarget
 import io.github.wetwicky.gardeno.core.GardenPoint
 import io.github.wetwicky.gardeno.core.GardenPolygon
 import java.util.UUID
@@ -19,6 +20,13 @@ internal data class GardenMapObjectReference(
     val id: UUID,
 ) {
     val key: String get() = "${kind.name}:$id"
+}
+
+internal fun GardenMapObjectReference.moveTarget(): GardenMapMoveTarget = when (kind) {
+    GardenMapObjectKind.GROWING_AREA -> GardenMapMoveTarget.GrowingArea
+    GardenMapObjectKind.BED -> GardenMapMoveTarget.Bed(id)
+    GardenMapObjectKind.PLANTING_GROUP -> GardenMapMoveTarget.Group(id)
+    GardenMapObjectKind.PLANTING -> GardenMapMoveTarget.Planting(id)
 }
 
 data class GardenMapWorldBounds(

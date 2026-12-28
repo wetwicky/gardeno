@@ -128,6 +128,8 @@ class GardenViewModel(
         refresh()
     }.isSuccess
 
+    fun isGardenMapEditValid(mapId: UUID, preview: GardenMap): Boolean = gardenMaps.isValidMapEdit(mapId, preview)
+
     fun onGardenMapGroupEdit(mapId: UUID, group: PlantingGroup): Boolean = runCatching {
         gardenMaps.updatePlantingGroup(mapId, group)
         refresh()
