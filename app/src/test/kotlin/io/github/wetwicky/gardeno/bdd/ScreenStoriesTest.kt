@@ -84,6 +84,9 @@ class ScreenStoriesTest {
     @Test
     fun mapDuplicationScenario() = runScenario("US-APP-52-map-duplication.feature")
 
+    @Test
+    fun canvasMultiSelectionScenario() = runScenario("US-APP-49-multi-selection.feature")
+
     private fun runScenario(feature: String) {
         ScreenScenario.compose = compose
         ScreenScenario.completed = false
@@ -178,6 +181,241 @@ class MapDuplicationSteps {
     fun reopenedCopy() {
         node("map:object:planting:0").performClick()
         compose.onNodeWithTag("field:inspector:x").assertTextContains("0,8")
+        ScreenScenario.completed = true
+    }
+}
+
+class GardenCanvasMultiSelectionSteps {
+    private val compose get() = requireNotNull(ScreenScenario.compose)
+    private fun mapNode(tag: String) = compose.onNodeWithTag(tag).also {
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag(tag))
+    }
+
+    @When("the gardener toggles multiple selection membership")
+    fun toggleMembership() {
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        mapNode("action:multi-mode").performClick()
+        mapNode("map:object:bed:North").performClick()
+        mapNode("map:object:planting:0").performClick()
+        mapNode("multi:count").assertTextContains("2", substring = true)
+        mapNode("map:object:planting:0").performClick()
+    }
+
+    @Then("the count changes and Clear removes the selection")
+    fun clearSelection() {
+        mapNode("multi:count").assertTextContains("1", substring = true)
+        mapNode("action:multi-clear").performClick()
+        mapNode("multi:count").assertTextContains("0", substring = true)
+        ScreenScenario.completed = true
+    }
+
+    private fun startMulti() {
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        mapNode("action:multi-mode").performClick()
+    }
+
+    private fun gesture(x1: Double, y1: Double, x2: Double, y2: Double, cancel: Boolean = false) {
+        val canvas = mapNode("map:geometry-preview")
+        val pixels = canvas.fetchSemanticsNode().size
+        val size = androidx.compose.ui.geometry.Size(pixels.width.toFloat(), pixels.height.toFloat())
+        val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+        val from = viewport.worldToCanvas(io.github.wetwicky.gardeno.core.GardenPoint(x1, y1), size)
+        val to = viewport.worldToCanvas(io.github.wetwicky.gardeno.core.GardenPoint(x2, y2), size)
+        canvas.performTouchInput {
+            down(from)
+            moveTo(to)
+            if (cancel) cancel() else up()
+        }
+    }
+
+    @When("the gardener uses the marquee around part and then all of the Planting")
+    fun marquee() {
+        startMulti()
+        gesture(0.3, 0.3, 0.55, 0.7)
+        mapNode("multi:count").assertTextContains("0", substring = true)
+        gesture(0.3, 0.3, 0.7, 0.7)
+    }
+
+    @Then("only the fully enclosed Planting is selected and tapping toggles it")
+    fun marqueeResult() {
+        mapNode("multi:count").assertTextContains("1", substring = true)
+        val canvas = mapNode("map:geometry-preview")
+        val pixels = canvas.fetchSemanticsNode().size
+        val size = androidx.compose.ui.geometry.Size(pixels.width.toFloat(), pixels.height.toFloat())
+        val p = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+            .worldToCanvas(io.github.wetwicky.gardeno.core.GardenPoint(0.5, 0.5), size)
+        canvas.performTouchInput { down(p); up() }
+        mapNode("multi:count").assertTextContains("0", substring = true)
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener moves the Bed, Group and member together numerically")
+    fun moveNested() {
+        startMulti()
+        mapNode("map:object:bed:North").performClick()
+        mapNode("map:object:group:0").performClick()
+        mapNode("map:object:planting:0").performClick()
+        mapNode("multi:count").assertTextContains("3", substring = true)
+        mapNode("field:multi-dx").performTextClearance()
+        compose.onNodeWithTag("field:multi-dx").performTextInput("0,4")
+        mapNode("action:multi-move").performClick()
+    }
+
+    @Then("their movement is one reversible edit")
+    fun verifyNested() {
+        mapNode("action:multi-mode").performClick()
+        mapNode("map:object:group:0").performClick()
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,8")
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:choose-object"))
+        compose.onNodeWithTag("action:inspector:choose-object").performClick()
+        compose.onNodeWithTag("inspector:object:bed:North").performClick()
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,65")
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        mapNode("map:object:planting:0").performClick()
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,8")
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.onNodeWithTag("action:map-undo").performClick()
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,4")
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-redo"))
+        compose.onNodeWithTag("action:map-redo").performClick()
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,8")
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener attempts invalid and interrupted multiple movements")
+    fun invalidAndCancel() {
+        startMulti()
+        mapNode("map:object:planting:0").performClick()
+        gesture(0.5, 0.5, 0.8, 0.5, cancel = true)
+        mapNode("field:multi-dx").performTextClearance()
+        compose.onNodeWithTag("field:multi-dx").performTextInput("5")
+        mapNode("action:multi-move").performClick()
+        mapNode("message:map-geometry-error").assertIsDisplayed()
+    }
+
+    @Then("the Planting retains its original coordinate")
+    fun verifyUnchanged() {
+        mapNode("action:multi-mode").performClick()
+        mapNode("map:object:planting:0").performClick()
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,5")
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener drags the selected Bed and its Planting")
+    fun dragNested() {
+        startMulti()
+        mapNode("map:object:bed:North").performClick()
+        mapNode("map:object:planting:0").performClick()
+        gesture(0.5, 0.5, 0.9, 0.5)
+    }
+
+    @Then("the Planting moved once and can be undone")
+    fun draggedOnce() {
+        mapNode("action:multi-mode").performClick()
+        mapNode("map:object:planting:0").performClick()
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,9")
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.onNodeWithTag("action:map-undo").performClick()
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,5")
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener moves two Plantings where only one would leave the Bed")
+    fun mixedInvalid() {
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        mapNode("field:planting-x").performTextClearance()
+        compose.onNodeWithTag("field:planting-x").performTextInput("1,2")
+        mapNode("action:add-planting").performClick()
+        mapNode("action:multi-mode").performClick()
+        mapNode("map:object:planting:0").performClick()
+        mapNode("map:object:planting:1").performClick()
+        mapNode("field:multi-dx").performTextClearance()
+        compose.onNodeWithTag("field:multi-dx").performTextInput("0,2")
+        mapNode("action:multi-move").performClick()
+        mapNode("message:map-geometry-error").assertIsDisplayed()
+    }
+
+    @Then("both Plantings retain their original coordinates")
+    fun mixedUnchanged() {
+        mapNode("action:multi-mode").performClick()
+        mapNode("map:object:planting:0").performClick()
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,5")
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:choose-object"))
+        compose.onNodeWithTag("action:inspector:choose-object").performClick()
+        compose.onNodeWithTag("inspector:object:planting:1").performClick()
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("1,2")
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener starts and cancels placement from multiple selection")
+    fun switchToPlacement() {
+        startMulti()
+        mapNode("map:object:planting:0").performClick()
+        mapNode("action:placement-planting").performClick()
+        mapNode("action:placement-cancel").performClick()
+    }
+
+    @Then("the original Planting is still available and the temporary selection is cleared")
+    fun selectionClearedAfterPlacement() {
+        mapNode("action:multi-mode").performClick()
+        mapNode("multi:count").assertTextContains("0", substring = true)
+        mapNode("map:object:planting:0").performClick()
+        mapNode("multi:count").assertTextContains("1", substring = true)
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener moves the Bed and Planting one foot east")
+    fun moveInFeet() {
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        mapNode("map:unit:IMPERIAL").performClick()
+        mapNode("action:multi-mode").performClick()
+        mapNode("map:object:bed:North").performClick()
+        mapNode("map:object:planting:0").performClick()
+        mapNode("field:multi-dx").performTextClearance()
+        compose.onNodeWithTag("field:multi-dx").performTextInput("1")
+        mapNode("action:multi-move").performClick()
+        mapNode("map:unit:METRIC").performClick()
+    }
+
+    @Then("the Planting has moved 0.3048 metres")
+    fun verifiesFeetConverted() {
+        mapNode("action:multi-mode").performClick()
+        mapNode("map:object:planting:0").performClick()
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,8048")
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener selects and moves a rotated Planting using a marquee")
+    fun marqueeRotatedPlanting() {
+        compose.onNodeWithTag("field:inspector:width").performTextClearance()
+        compose.onNodeWithTag("field:inspector:width").performTextInput("0,6")
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:orientation"))
+        compose.onNodeWithTag("field:inspector:orientation").performTextClearance()
+        compose.onNodeWithTag("field:inspector:orientation").performTextInput("45")
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:apply"))
+        compose.onNodeWithTag("action:inspector:apply").performClick()
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        mapNode("action:multi-mode").performClick()
+        gesture(0.15, 0.35, 0.85, 0.65)
+        mapNode("multi:count").assertTextContains("0", substring = true)
+        gesture(0.15, 0.15, 0.85, 0.85)
+        mapNode("multi:count").assertTextContains("1", substring = true)
+        mapNode("field:multi-dx").performTextClearance()
+        compose.onNodeWithTag("field:multi-dx").performTextInput("0,2")
+        mapNode("action:multi-move").performClick()
+    }
+
+    @Then("its orientation and the movement remain reversible")
+    fun rotatedMovementUndo() {
+        mapNode("action:multi-mode").performClick()
+        mapNode("map:object:planting:0").performClick()
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,7")
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:orientation"))
+        compose.onNodeWithTag("field:inspector:orientation").assertTextContains("45,0")
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.onNodeWithTag("action:map-undo").performClick()
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,5")
+        compose.onNodeWithTag("field:inspector:orientation").assertTextContains("45,0")
         ScreenScenario.completed = true
     }
 }

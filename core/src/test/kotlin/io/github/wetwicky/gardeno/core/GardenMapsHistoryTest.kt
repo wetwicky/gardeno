@@ -135,6 +135,56 @@ class GardenMapsHistoryTest {
     }
 
     @Test
+    fun `bulk movement carries selected descendants only once and undoes together`() {
+        val service = GardenMapsService()
+        val map = service.createMap("Bulk")
+        service.setGrowingArea(GardenPolygon.square(8.0))
+        val bed = service.addBed("Bed", GardenPolygon.square(3.0, 1.0, 1.0))
+        val group = service.addPlantingGroup(
+            bed.id, CropId("tomatoes"), GardenPoint(2.0, 2.0), 2, 2, 0.4, null, 0.0, 0.2, 0.2,
+        )
+        val before = service.selectedMap!!
+        service.applyMapEdit(map.id) {
+            it.translate(
+                setOf(
+                    GardenMapMoveTarget.Bed(bed.id),
+                    GardenMapMoveTarget.Group(group.id),
+                    GardenMapMoveTarget.Planting(group.memberIds.first()),
+                ),
+                1.0, 1.0,
+            )
+        }
+        val moved = service.selectedMap!!
+        moved.beds.single().polygon shouldBe GardenPolygon.square(3.0, 2.0, 2.0)
+        moved.plantingGroups.single().origin shouldBe GardenPoint(3.0, 3.0)
+        moved.plantings.map { it.center } shouldBe listOf(GardenPoint(3.0, 3.0), GardenPoint(3.4, 3.0))
+        moved.plantings.map { it.bedId } shouldBe before.plantings.map { it.bedId }
+        service.undo(map.id) shouldBe true
+        service.selectedMap shouldBe before
+        service.redo(map.id) shouldBe true
+        service.selectedMap shouldBe moved
+    }
+
+    @Test
+    fun `selected Group and member move only once without their Bed`() {
+        val service = GardenMapsService()
+        val map = service.createMap("Group and member")
+        service.setGrowingArea(GardenPolygon.square(6.0))
+        val bed = service.addBed("Bed", GardenPolygon.square(4.0, 1.0, 1.0))
+        val group = service.addPlantingGroup(
+            bed.id, CropId("tomatoes"), GardenPoint(2.0, 2.0), 2, 2, 0.5, null, 0.0, 0.2, 0.2,
+        )
+        service.applyMapEdit(map.id) {
+            it.translate(setOf(GardenMapMoveTarget.Group(group.id), GardenMapMoveTarget.Planting(group.memberIds[1])), 1.0, 0.0)
+        }
+        val moved = service.selectedMap!!
+        moved.beds.single() shouldBe bed
+        moved.plantingGroups.single().origin shouldBe GardenPoint(3.0, 2.0)
+        moved.plantings.map { it.center } shouldBe listOf(GardenPoint(3.0, 2.0), GardenPoint(3.5, 2.0))
+        moved.plantingGroups.single().memberIds shouldBe group.memberIds
+    }
+
+    @Test
     fun `moving a bed carries adjusted members and undoes as one edit`() {
         val service = GardenMapsService()
         val map = service.createMap("Movement")
