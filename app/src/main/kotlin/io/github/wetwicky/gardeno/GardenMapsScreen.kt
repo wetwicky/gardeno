@@ -84,6 +84,8 @@ import io.github.wetwicky.gardeno.core.duplicateSelection
 import io.github.wetwicky.gardeno.core.transferToBed
 import io.github.wetwicky.gardeno.core.GardenMapMoveTarget
 import io.github.wetwicky.gardeno.core.canopyCorners
+import io.github.wetwicky.gardeno.core.deletionSelection
+import io.github.wetwicky.gardeno.core.deleteSelection
 import java.util.Locale
 import java.util.UUID
 import kotlin.math.abs
@@ -134,6 +136,7 @@ fun GardenMapsScreen(
     var invalidCanopyPreview by remember(selectedMapId) { mutableStateOf(false) }
     var multiMode by remember(selectedMapId) { mutableStateOf(false) }
     var multiKeys by remember(selectedMapId) { mutableStateOf(emptySet<String>()) }
+    var pendingDeletion by remember(selectedMapId) { mutableStateOf<PendingDeletion?>(null) }
     var boundaryPreview by remember(selectedMapId) { mutableStateOf<List<GardenPoint>?>(null) }
 
     fun commitSelection(target: PendingSelection) {
@@ -319,6 +322,10 @@ fun GardenMapsScreen(
             fun editGroupMember(detach: Boolean) {
                 val selection = selectedObject ?: return
                 val group = map.plantingGroups.firstOrNull { selection.id in it.memberIds } ?: return
+                if (!detach) {
+                    pendingDeletion = PendingDeletion(map, setOf(selection), group.id)
+                    return
+                }
                 if (onGroupMemberEdit(map.id, selection.id, detach)) {
                     inspectorDraft = null
                     selectedObjectKey = GardenMapObjectReference(GardenMapObjectKind.PLANTING_GROUP, group.id).key
@@ -468,6 +475,11 @@ fun GardenMapsScreen(
                     Button(onClick = { multiKeys = emptySet() }, modifier = Modifier.testTag("action:multi-clear")) {
                         Text(stringResource(R.string.garden_map_multi_clear))
                     }
+                    Button(
+                        onClick = { pendingDeletion = PendingDeletion(map, multiSelection) },
+                        enabled = multiSelection.isNotEmpty(),
+                        modifier = Modifier.testTag("action:multi-delete"),
+                    ) { Text(stringResource(R.string.garden_map_delete_selection)) }
                     OutlinedTextField(
                         value = moveX, onValueChange = { moveX = it },
                         label = { Text(stringResource(R.string.garden_map_multi_dx, map.displayUnits.unitLabel())) },
@@ -647,6 +659,7 @@ fun GardenMapsScreen(
                             onUndo = ::undoMapEdit,
                             onRedo = ::redoMapEdit,
                             onGroupMemberEdit = ::editGroupMember,
+                            onDelete = { pendingDeletion = PendingDeletion(map, setOf(selectedObject)) },
                             onMoveToBed = ::startTransfer,
                             onGroupReset = { onGroupReset(map.id, selectedObject.id) },
                             onDuplicate = { startDuplicate(setOf(selectedObject)) },
@@ -864,6 +877,7 @@ fun GardenMapsScreen(
                         onUndo = ::undoMapEdit,
                         onRedo = ::redoMapEdit,
                         onGroupMemberEdit = ::editGroupMember,
+                        onDelete = { pendingDeletion = PendingDeletion(map, setOf(selectedObject)) },
                         onMoveToBed = ::startTransfer,
                         onGroupReset = { onGroupReset(map.id, selectedObject.id) },
                         onDuplicate = { startDuplicate(setOf(selectedObject)) },
@@ -873,6 +887,57 @@ fun GardenMapsScreen(
                         modifier = Modifier,
                     )
                 }
+            }
+
+            pendingDeletion?.takeIf { it.map.id == map.id }?.let { pending ->
+                val targets = pending.selection.map { it.moveTarget() }.toSet()
+                val affected = pending.map.deletionSelection(targets)
+                val affectedObjects = pending.map.selectableObjects().filter {
+                    when (it.kind) {
+                        GardenMapObjectKind.GROWING_AREA -> affected.growingArea
+                        GardenMapObjectKind.BED -> it.id in affected.bedIds
+                        GardenMapObjectKind.PLANTING_GROUP -> it.id in affected.groupIds
+                        GardenMapObjectKind.PLANTING -> it.id in affected.plantingIds
+                    }
+                }
+                AlertDialog(
+                    onDismissRequest = { pendingDeletion = null },
+                    title = { Text(stringResource(R.string.garden_map_delete_title)) },
+                    text = {
+                        Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())
+                            .testTag("dialog:delete:contents").semantics(mergeDescendants = true) {}) {
+                            Text(stringResource(R.string.garden_map_delete_message))
+                            affectedObjects.forEach { Text("• ${gardenMapObjectLabel(pending.map, it)}") }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            val applied = onApplyMapEdit(map.id) { current ->
+                                require(current == pending.map)
+                                current.deleteSelection(targets)
+                            }
+                            pendingDeletion = null
+                            geometryError = !applied
+                            if (applied) {
+                                selectedObjectKey = pending.returnGroupId?.let {
+                                    GardenMapObjectReference(GardenMapObjectKind.PLANTING_GROUP, it).key
+                                }.orEmpty()
+                                inspectorDraft = null
+                                multiKeys = emptySet()
+                                overlappingCandidates = emptyList()
+                            }
+                        }, modifier = Modifier.testTag("dialog:delete:confirm")) {
+                            Text(stringResource(R.string.garden_map_delete))
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { pendingDeletion = null },
+                            modifier = Modifier.testTag("dialog:delete:cancel")) {
+                            Text(stringResource(R.string.garden_map_cancel))
+                        }
+                    },
+                    modifier = Modifier.testTag("dialog:delete"),
+                )
             }
         }
 
@@ -1346,6 +1411,12 @@ private data class PendingSelection(
     val afterResolution: (() -> Unit)? = null,
 )
 
+private data class PendingDeletion(
+    val map: GardenMap,
+    val selection: Set<GardenMapObjectReference>,
+    val returnGroupId: UUID? = null,
+)
+
 private fun GardenMap.objectSnapshot(selection: GardenMapObjectReference): Any? = when (selection.kind) {
     GardenMapObjectKind.GROWING_AREA -> growingArea
     GardenMapObjectKind.BED -> beds.firstOrNull { it.id == selection.id }
@@ -1580,6 +1651,7 @@ private fun GardenMapInspectorPanel(
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onGroupMemberEdit: (Boolean) -> Unit,
+    onDelete: () -> Unit,
     onMoveToBed: () -> Unit,
     onGroupReset: () -> Boolean,
     onDuplicate: () -> Unit,
@@ -1639,8 +1711,9 @@ private fun GardenMapInspectorPanel(
                 Text(stringResource(R.string.move_to_bed))
             }
         }
-        if (selection.kind == GardenMapObjectKind.PLANTING &&
-            map.plantingGroups.any { selection.id in it.memberIds }) {
+        val isGroupMember = selection.kind == GardenMapObjectKind.PLANTING &&
+            map.plantingGroups.any { selection.id in it.memberIds }
+        if (isGroupMember) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { onGroupMemberEdit(false) }, enabled = !draft.isDirty,
                     modifier = Modifier.testTag("action:group-member:delete")) {
@@ -1847,6 +1920,12 @@ private fun GardenMapInspectorPanel(
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.testTag("message:inspector-invalid"),
             )
+        }
+        if (!isGroupMember) {
+            Button(onClick = onDelete, enabled = !draft.isDirty,
+                modifier = Modifier.testTag("action:delete-selection")) {
+                Text(stringResource(R.string.garden_map_delete))
+            }
         }
         if ((selection.kind == GardenMapObjectKind.GROWING_AREA || selection.kind == GardenMapObjectKind.BED) &&
             !draft.edgeOffsetsAreClear()) {

@@ -10,21 +10,10 @@ fun GardenMap.duplicateSelection(
 ): GardenMap {
     require(targets.isNotEmpty() && GardenMapMoveTarget.GrowingArea !in targets)
     require(dx.isFinite() && dy.isFinite())
-    targets.forEach {
-        when (it) {
-            GardenMapMoveTarget.GrowingArea -> error("Duplicate the map instead")
-            is GardenMapMoveTarget.Bed -> require(beds.any { bed -> bed.id == it.id })
-            is GardenMapMoveTarget.Group -> require(plantingGroups.any { group -> group.id == it.id })
-            is GardenMapMoveTarget.Planting -> require(plantings.any { planting -> planting.id == it.id })
-        }
-    }
-    val selectedBeds = beds.filter { GardenMapMoveTarget.Bed(it.id) in targets }
-    val bedIds = selectedBeds.map { it.id }.toSet()
-    val selectedGroups = plantingGroups.filter { it.bedId in bedIds || GardenMapMoveTarget.Group(it.id) in targets }
-    val members = selectedGroups.flatMap { it.memberIds }.toSet()
-    val selectedPlantings = plantings.filter {
-        it.bedId in bedIds || it.id in members || GardenMapMoveTarget.Planting(it.id) in targets
-    }
+    val selected = deletionSelection(targets)
+    val selectedBeds = beds.filter { it.id in selected.bedIds }
+    val selectedGroups = plantingGroups.filter { it.id in selected.groupIds }
+    val selectedPlantings = plantings.filter { it.id in selected.plantingIds }
     val bedCopies = selectedBeds.associate { it.id to UUID.randomUUID() }
     val plantingCopies = selectedPlantings.associate { it.id to UUID.randomUUID() }
     val copiedGroupIds = selectedGroups.map { it.id }.toSet()
