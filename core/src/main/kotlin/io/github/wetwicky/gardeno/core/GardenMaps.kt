@@ -126,9 +126,11 @@ interface GardenMapsRepository {
 }
 
 class GardenMapsService(private val repository: GardenMapsRepository? = null) {
+    private data class HistoryEntry(val map: GardenMap?)
     private data class MapHistory(
-        var undo: List<GardenMap> = emptyList(),
-        var redo: List<GardenMap> = emptyList(),
+        var undo: List<HistoryEntry> = emptyList(),
+        var redo: List<HistoryEntry> = emptyList(),
+        val sourceMapId: UUID? = null,
     )
 
     private val history = mutableMapOf<UUID, MapHistory>()
@@ -146,6 +148,11 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
 
     fun canRedo(mapId: UUID): Boolean = history[mapId]?.redo?.isNotEmpty() == true
 
+    fun redoableCopies(sourceMapId: UUID): List<GardenMap> = history.mapNotNull { (id, entries) ->
+        if (entries.sourceMapId == sourceMapId && state.maps.none { it.id == id }) entries.redo.lastOrNull()?.map
+        else null
+    }
+
     /**
      * Commits one validated Garden Map edit. Gestures, bulk operations, and inspector Apply
      * can share this boundary so each completed user action is atomic and undoable.
@@ -156,7 +163,7 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
         validateEdit(current, updated)
         if (updated == current) return current
         val mapHistory = history.getOrPut(mapId) { MapHistory() }
-        mapHistory.undo = (mapHistory.undo + current).takeLast(MAX_HISTORY_PER_MAP)
+        mapHistory.undo = (mapHistory.undo + HistoryEntry(current)).takeLast(MAX_HISTORY_PER_MAP)
         mapHistory.redo = emptyList()
         persistMap(updated)
         return updated
@@ -169,21 +176,58 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
     fun undo(mapId: UUID): Boolean {
         val mapHistory = history[mapId] ?: return false
         val previous = mapHistory.undo.lastOrNull() ?: return false
-        val current = state.maps.first { it.id == mapId }
+        val current = state.maps.firstOrNull { it.id == mapId }
         mapHistory.undo = mapHistory.undo.dropLast(1)
-        mapHistory.redo = (mapHistory.redo + current).takeLast(MAX_HISTORY_PER_MAP)
-        persistMap(previous.copy(name = current.name, displayUnits = current.displayUnits))
+        mapHistory.redo = (mapHistory.redo + HistoryEntry(current)).takeLast(MAX_HISTORY_PER_MAP)
+        restoreHistory(mapId, previous.map, current, mapHistory.sourceMapId)
         return true
     }
 
     fun redo(mapId: UUID): Boolean {
         val mapHistory = history[mapId] ?: return false
         val next = mapHistory.redo.lastOrNull() ?: return false
-        val current = state.maps.first { it.id == mapId }
+        val current = state.maps.firstOrNull { it.id == mapId }
         mapHistory.redo = mapHistory.redo.dropLast(1)
-        mapHistory.undo = (mapHistory.undo + current).takeLast(MAX_HISTORY_PER_MAP)
-        persistMap(next.copy(name = current.name, displayUnits = current.displayUnits))
+        mapHistory.undo = (mapHistory.undo + HistoryEntry(current)).takeLast(MAX_HISTORY_PER_MAP)
+        restoreHistory(mapId, next.map, current, mapHistory.sourceMapId)
         return true
+    }
+
+    private fun restoreHistory(mapId: UUID, snapshot: GardenMap?, current: GardenMap?, sourceMapId: UUID?) {
+        if (snapshot == null) {
+            val maps = state.maps.filterNot { it.id == mapId }
+            val selected = if (state.selectedMapId == mapId) {
+                sourceMapId?.takeIf { id -> maps.any { it.id == id } } ?: maps.firstOrNull()?.id
+            } else state.selectedMapId
+            state = GardenMapsState(maps, selected)
+        } else if (current == null) {
+            state = GardenMapsState(state.maps + snapshot, snapshot.id)
+        } else {
+            persistMap(snapshot.copy(name = current.name, displayUnits = current.displayUnits))
+        }
+    }
+
+    fun duplicateMap(mapId: UUID, name: String): GardenMap {
+        val trimmedName = name.trim().also { require(it.isNotEmpty()) }
+        val source = state.maps.first { it.id == mapId }
+        require(state.maps.none { it.name.equals(trimmedName, ignoreCase = true) })
+        val bedIds = source.beds.associate { it.id to UUID.randomUUID() }
+        val plantingIds = source.plantings.associate { it.id to UUID.randomUUID() }
+        val copy = source.copy(
+            id = UUID.randomUUID(),
+            name = trimmedName,
+            beds = source.beds.map { it.copy(id = bedIds.getValue(it.id)) },
+            plantings = source.plantings.map {
+                it.copy(id = plantingIds.getValue(it.id), bedId = bedIds.getValue(it.bedId))
+            },
+            plantingGroups = source.plantingGroups.map {
+                it.copy(id = UUID.randomUUID(), bedId = bedIds.getValue(it.bedId),
+                    memberIds = it.memberIds.map(plantingIds::getValue))
+            },
+        )
+        history[copy.id] = MapHistory(undo = listOf(HistoryEntry(null)), sourceMapId = source.id)
+        state = GardenMapsState(state.maps + copy, copy.id)
+        return copy
     }
 
     fun createMap(name: String): GardenMap {

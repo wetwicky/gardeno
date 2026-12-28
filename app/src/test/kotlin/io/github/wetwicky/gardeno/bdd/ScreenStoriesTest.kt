@@ -81,6 +81,9 @@ class ScreenStoriesTest {
     @Test
     fun plantingOrientationScenario() = runScenario("US-APP-46-planting-orientation.feature")
 
+    @Test
+    fun mapDuplicationScenario() = runScenario("US-APP-52-map-duplication.feature")
+
     private fun runScenario(feature: String) {
         ScreenScenario.compose = compose
         ScreenScenario.completed = false
@@ -96,6 +99,86 @@ class ScreenStoriesTest {
             ScreenScenario.compose = null
             ScreenScenario.recreate = null
         }
+    }
+}
+
+class MapDuplicationSteps {
+    private val compose get() = requireNotNull(ScreenScenario.compose)
+    private fun node(tag: String) = compose.onNodeWithTag(tag).also {
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag(tag))
+    }
+
+    @When("the gardener cancels map duplication")
+    fun cancel() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        node("action:zoom-in").performClick()
+        node("map:viewport-zoom").assertTextContains("125", substring = true)
+        node("action:duplicate-map").performClick()
+        node("field:duplicate-map-name").performTextInput("Cancelled")
+        node("action:cancel-duplicate-map").performClick()
+    }
+
+    @Then("no copied map is created")
+    fun noCopy() {
+        compose.onNodeWithTag("map:item:Cancelled").assertDoesNotExist()
+    }
+
+    @When("the gardener duplicates the map as {string}")
+    fun duplicate(name: String) {
+        node("action:duplicate-map").performClick()
+        node("field:duplicate-map-name").performTextInput(name)
+        node("action:finish-duplicate-map").performClick()
+    }
+
+    @Then("the copied map contains the original plan")
+    fun copied() {
+        node("map:selected").assertTextContains("Copy", substring = true)
+        node("map:viewport-zoom").assertTextContains("100", substring = true)
+        node("map:object:bed:North").assertExists()
+        node("map:object:planting:0").assertExists()
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener undoes the copied map")
+    fun undo() = node("action:placement-undo").performClick()
+
+    @Then("only the original map remains")
+    fun original() {
+        compose.onNodeWithTag("map:item:Copy").assertDoesNotExist()
+        node("map:selected").assertTextContains("Original", substring = true)
+    }
+
+    @When("the gardener redoes the copied map")
+    fun redo() = node("action:redo-duplicate-map").performClick()
+
+    @When("the gardener edits the copied Planting")
+    fun editCopy() {
+        node("map:object:planting:0").performClick()
+        compose.onNodeWithTag("field:inspector:x").performTextClearance()
+        compose.onNodeWithTag("field:inspector:x").performTextInput("0,8")
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:apply"))
+        compose.onNodeWithTag("action:inspector:apply").performClick()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
+        compose.onNodeWithTag("action:inspector:close").performClick()
+    }
+
+    @Then("the original Planting remains unchanged")
+    fun sourceUnchanged() {
+        node("map:item:Original").performClick()
+        node("map:viewport-zoom").assertTextContains("125", substring = true)
+        node("map:object:planting:0").performClick()
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,5")
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        node("map:item:Copy").performClick()
+    }
+
+    @Then("the copied Planting retains its independent edit")
+    fun reopenedCopy() {
+        node("map:object:planting:0").performClick()
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,8")
+        ScreenScenario.completed = true
     }
 }
 

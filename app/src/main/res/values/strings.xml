@@ -11,6 +11,11 @@
     <string name="garden_maps_title">Garden maps</string>
     <string name="garden_map_name">Map name</string>
     <string name="garden_map_create">Create map</string>
+    <string name="garden_map_duplicate">Duplicate map</string>
+    <string name="garden_map_duplicate_name">Name for the copied map</string>
+    <string name="garden_map_duplicate_preview">The current plan is the preview. The copy keeps its geometry in a separate map.</string>
+    <string name="garden_map_duplicate_finish">Create copy</string>
+    <string name="garden_map_duplicate_redo">Redo copy: %1$s</string>
     <string name="garden_map_rename">Rename map</string>
     <string name="garden_map_rename_action">Rename</string>
     <string name="garden_maps_saved">Saved maps</string>
