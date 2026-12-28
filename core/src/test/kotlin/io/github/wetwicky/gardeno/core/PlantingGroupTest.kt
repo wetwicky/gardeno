@@ -35,7 +35,7 @@ class PlantingGroupTest {
             bed.id, CropId("lettuce"), GardenPoint(0.5, 0.5), 2, 2, 0.5, 1.0, 0.0, 0.6, 0.6,
         )
         val member = service.selectedMap!!.plantings[1]
-        service.updatePlanting(member.id, GardenPoint(1.1, 0.5), 0.6, 0.6)
+        service.updatePlanting(member.id, PlantingPlacement(GardenPoint(1.1, 0.5), 0.6, 0.6))
         service.updatePlantingGroup(group.copy(origin = GardenPoint(2.0, 2.8)))
         val map = service.selectedMap!!
         map.plantings[1].center shouldBe GardenPoint(2.6, 2.8)
@@ -66,7 +66,7 @@ class PlantingGroupTest {
         val bed = service.addBed("Bed", GardenPolygon.square(2.0))
         val group = service.addPlantingGroup(bed.id, CropId("lettuce"), GardenPoint(1.9, 1.0), 2, 2, 0.1, null, 0.0, 0.4, 0.4)
         val id = group.memberIds.last()
-        service.updatePlanting(id, GardenPoint(2.1, 1.0), 0.4, 0.4)
+        service.updatePlanting(id, PlantingPlacement(GardenPoint(2.1, 1.0), 0.4, 0.4))
         service.selectedMap!!.plantingWarnings(id) shouldBe setOf(PlantingWarning.OUTSIDE_BED, PlantingWarning.OVERLAP)
     }
 
@@ -78,7 +78,7 @@ class PlantingGroupTest {
         val bed = service.addBed("Bed", GardenPolygon.square(5.0))
         val group = service.addPlantingGroup(bed.id, CropId("lettuce"), GardenPoint(1.0, 1.0), 2, 2, 0.5, null, 0.0, 0.4, 0.4)
         val id = group.memberIds.last()
-        service.updatePlanting(id, GardenPoint(1.6, 1.2), 0.5, 0.4)
+        service.updatePlanting(id, PlantingPlacement(GardenPoint(1.6, 1.2), 0.5, 0.4))
         service.updatePlantingGroup(group.copy(origin = GardenPoint(2.0, 2.0), count = 3, columns = 3,
             inRowMeters = 1.0, orientationDegrees = 90.0, widthMeters = 0.8))
         val member = service.selectedMap!!.plantings.single { it.id == id }

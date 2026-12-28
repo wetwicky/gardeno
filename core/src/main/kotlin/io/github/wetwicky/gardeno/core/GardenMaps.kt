@@ -28,6 +28,12 @@ data class PlantingGuidance(
     }
 }
 
+data class PlantingPlacement(
+    val center: GardenPoint,
+    val widthMeters: Double,
+    val heightMeters: Double,
+)
+
 data class Planting(
     val id: UUID,
     val bedId: UUID,
@@ -129,6 +135,12 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
         return map
     }
 
+    fun renameMap(id: UUID, name: String) {
+        val trimmedName = name.trim().also { require(it.isNotEmpty()) }
+        val map = state.maps.first { it.id == id }
+        state = state.copy(maps = state.maps.map { if (it.id == id) map.copy(name = trimmedName) else it })
+    }
+
     fun selectMap(id: UUID) {
         if (state.maps.any { it.id == id }) state = state.copy(selectedMapId = id)
     }
@@ -163,12 +175,14 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
         replaceMap(map.copy(beds = map.beds.map { bed -> if (bed.id == id) bed.copy(polygon = polygon) else bed }))
     }
 
-    fun addPlanting(bedId: UUID, cropId: CropId, center: GardenPoint, widthMeters: Double, heightMeters: Double): Planting {
+    fun addPlanting(bedId: UUID, cropId: CropId, placement: PlantingPlacement): Planting {
         val map = requireSelectedMap()
         val bed = requireNotNull(map.beds.firstOrNull { it.id == bedId })
-        require(bed.polygon.contains(center)) { "Planting center must be inside its Bed." }
+        require(bed.polygon.contains(placement.center)) { "Planting center must be inside its Bed." }
         require(CropCatalog.crops.any { it.id == cropId })
-        val planting = Planting(UUID.randomUUID(), bedId, cropId, center, widthMeters, heightMeters)
+        val planting = Planting(
+            UUID.randomUUID(), bedId, cropId, placement.center, placement.widthMeters, placement.heightMeters,
+        )
         replaceMap(map.copy(plantings = map.plantings + planting))
         return planting
     }
@@ -232,11 +246,15 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
         ))
     }
 
-    fun updatePlanting(id: UUID, center: GardenPoint, widthMeters: Double, heightMeters: Double) {
+    fun updatePlanting(id: UUID, placement: PlantingPlacement) {
         val map = requireSelectedMap()
         val old = map.plantings.first { it.id == id }
-        require(map.plantingGroups.any { id in it.memberIds } || map.beds.first { it.id == old.bedId }.polygon.contains(center))
-        val updated = old.copy(center = center, widthMeters = widthMeters, heightMeters = heightMeters)
+        require(map.plantingGroups.any { id in it.memberIds } || map.beds.first { it.id == old.bedId }.polygon.contains(placement.center))
+        val updated = old.copy(
+            center = placement.center,
+            widthMeters = placement.widthMeters,
+            heightMeters = placement.heightMeters,
+        )
         replaceMap(map.copy(plantings = map.plantings.map { if (it.id == id) updated else it }))
     }
 

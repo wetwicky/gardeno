@@ -109,6 +109,7 @@ class MainActivity : ComponentActivity() {
                                         maps = state.gardenMaps,
                                         selectedMapId = state.selectedGardenMapId,
                                         onCreateMap = viewModel::onGardenMapCreated,
+                                        onRenameMap = viewModel::onGardenMapRenamed,
                                         onSelectMap = viewModel::onGardenMapSelected,
                                         onUnitsChanged = viewModel::onGardenMapUnitsChanged,
                                         onGrowingAreaChanged = viewModel::onGrowingAreaChanged,

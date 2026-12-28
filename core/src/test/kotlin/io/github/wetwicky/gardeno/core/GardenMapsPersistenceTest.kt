@@ -20,6 +20,54 @@ class GardenMapsPersistenceTest {
         DataStoreGardenMapsRepository(file).use { repository -> GardenMapsService(repository).block() }
 
     @Test
+    fun `renaming a map preserves its contents selection and separate calendar state after reopening`() {
+        val gardenFile = File(dir, "datastore/garden.json")
+        DataStoreGardenRepository(gardenFile).use { repository ->
+            GardenService(repository = repository).apply {
+                select(CropId("tomatoes"))
+                setManualFrost(java.time.MonthDay.of(4, 29), java.time.MonthDay.of(10, 14))
+                flush()
+            }
+        }
+
+        val mapId = launch {
+            val kitchen = createMap("Kitchen")
+            setGrowingArea(GardenPolygon.square(4.0))
+            val bed = addBed("Main", GardenPolygon.square(2.0, 1.0, 1.0))
+            addPlanting(bed.id, CropId("lettuce"), PlantingPlacement(GardenPoint(1.5, 1.5), 0.4, 0.5))
+            createMap("Greenhouse")
+            selectMap(kitchen.id)
+            kitchen.id
+        }
+
+        launch {
+            renameMap(mapId, "Kitchen garden")
+            state.selectedMapId shouldBe mapId
+            selectedMap!!.name shouldBe "Kitchen garden"
+        }
+
+        launch {
+            state.selectedMapId shouldBe mapId
+            val renamed = selectedMap!!
+            renamed.name shouldBe "Kitchen garden"
+            renamed.growingArea shouldBe GardenPolygon.square(4.0)
+            renamed.beds.single().name shouldBe "Main"
+            renamed.plantings.single().cropId shouldBe CropId("lettuce")
+            renamed.plantings.single().center shouldBe GardenPoint(1.5, 1.5)
+            renamed.plantings.single().widthMeters shouldBe 0.4
+            renamed.plantings.single().heightMeters shouldBe 0.5
+            maps.single { it.name == "Greenhouse" }.name shouldBe "Greenhouse"
+        }
+
+        DataStoreGardenRepository(gardenFile).use { repository ->
+            val garden = GardenService(repository = repository)
+            garden.garden().map { it.id.value } shouldContainExactly listOf("tomatoes")
+            garden.state.lastFrost shouldBe FrostDate.Manual(java.time.MonthDay.of(4, 29))
+            garden.state.firstFrost shouldBe FrostDate.Manual(java.time.MonthDay.of(10, 14))
+        }
+    }
+
+    @Test
     fun `group and member adjustments survive reopening`() {
         val group = launch {
             createMap("Kitchen")
@@ -27,7 +75,7 @@ class GardenMapsPersistenceTest {
             val bed = addBed("Main", GardenPolygon.square(4.0))
             val group = addPlantingGroup(bed.id, CropId("lettuce"), GardenPoint(1.0, 1.0), 2, 2, 0.5, null, 0.0, 0.3, 0.3)
             updatePlantingGroupGuidance(group.id, PlantingGuidance(0.5, null, "row", "", "group source"))
-            updatePlanting(group.memberIds[1], GardenPoint(1.7, 1.0), 0.4, 0.3)
+            updatePlanting(group.memberIds[1], PlantingPlacement(GardenPoint(1.7, 1.0), 0.4, 0.3))
             updatePlantingGuidance(group.memberIds[1], PlantingGuidance(0.7, null, "bed", "leaf", "source"))
             selectedMap!!.plantingGroups.single()
         }
@@ -47,7 +95,7 @@ class GardenMapsPersistenceTest {
             createMap("Kitchen")
             setGrowingArea(GardenPolygon.square(2.0))
             val bed = addBed("Main", GardenPolygon.square(2.0))
-            val planting = addPlanting(bed.id, CropId("tomatoes"), GardenPoint(0.2, 0.2), 0.2, 0.2)
+            val planting = addPlanting(bed.id, CropId("tomatoes"), PlantingPlacement(GardenPoint(0.2, 0.2), 0.2, 0.2))
             updatePlantingGuidance(planting.id, PlantingGuidance(1.0, 1.5, "staked", "ripe", "Example source"))
             selectedMap!!.plantingWarnings(planting.id) shouldBe emptySet()
             planting.id
@@ -91,8 +139,8 @@ class GardenMapsPersistenceTest {
             createMap("Kitchen")
             setGrowingArea(GardenPolygon.square(4.0))
             val bed = addBed("Main", GardenPolygon.square(2.0, 1.0, 1.0))
-            val planting = addPlanting(bed.id, CropId("tomatoes"), GardenPoint(1.1, 1.1), 0.8, 0.7)
-            updatePlanting(planting.id, GardenPoint(1.2, 1.2), 1.2, 0.9)
+            val planting = addPlanting(bed.id, CropId("tomatoes"), PlantingPlacement(GardenPoint(1.1, 1.1), 0.8, 0.7))
+            updatePlanting(planting.id, PlantingPlacement(GardenPoint(1.2, 1.2), 1.2, 0.9))
         }
         launch {
             val saved = selectedMap!!.plantings.single()
@@ -146,8 +194,8 @@ class GardenMapsPersistenceTest {
             createMap("Kitchen garden")
             setGrowingArea(GardenPolygon.square(3.0))
             val bed = addBed("Main", GardenPolygon.square(2.0))
-            val planting = addPlanting(bed.id, CropId("lettuce"), GardenPoint(0.5, 0.5), 1.5, 1.5)
-            updatePlanting(planting.id, GardenPoint(1.0, 1.0), 0.8, 0.7)
+            val planting = addPlanting(bed.id, CropId("lettuce"), PlantingPlacement(GardenPoint(0.5, 0.5), 1.5, 1.5))
+            updatePlanting(planting.id, PlantingPlacement(GardenPoint(1.0, 1.0), 0.8, 0.7))
         }
 
         DataStoreGardenRepository(gardenFile).use { repository ->
