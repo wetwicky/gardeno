@@ -20,6 +20,33 @@ class GardenMapsPersistenceTest {
         DataStoreGardenMapsRepository(file).use { repository -> GardenMapsService(repository).block() }
 
     @Test
+    fun `snapped group translation preserves adjusted members through undo redo and reopening`() {
+        val saved = launch {
+            val map = createMap("Snapped group")
+            setGrowingArea(GardenPolygon.square(6.0))
+            val bed = addBed("Main", GardenPolygon.square(4.0))
+            val group = addPlantingGroup(bed.id, CropId("tomatoes"), GardenPoint(1.13, 1.27), 2, 2, 0.5, null, 0.0, 0.2, 0.2)
+            updatePlanting(group.memberIds[1], PlantingPlacement(GardenPoint(1.87, 1.37), 0.2, 0.2))
+            val before = selectedMap!!
+            val preview = before.translate(GardenMapMoveTarget.Group(group.id), 0.37, -0.02)
+            selectedMap shouldBe before
+            isValidMapEdit(map.id, preview) shouldBe true
+            applyMapEdit(map.id) { preview }
+            val moved = selectedMap!!
+            org.junit.jupiter.api.Assertions.assertEquals(1.5, moved.plantingGroups.single().origin.xMeters, 1e-9)
+            org.junit.jupiter.api.Assertions.assertEquals(2.24, moved.plantings[1].center.xMeters, 1e-9)
+            org.junit.jupiter.api.Assertions.assertEquals(1.35, moved.plantings[1].center.yMeters, 1e-9)
+            undo(map.id) shouldBe true
+            selectedMap shouldBe before
+            redo(map.id) shouldBe true
+            selectedMap shouldBe moved
+            flush()
+            moved
+        }
+        launch { selectedMap shouldBe saved }
+    }
+
+    @Test
     fun `group transfer preserves vacancies adjustments and guidance through undo redo and reopening`() {
         val saved = launch {
             val map = createMap("Transfer")

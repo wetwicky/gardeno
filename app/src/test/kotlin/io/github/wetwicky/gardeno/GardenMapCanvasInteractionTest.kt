@@ -10,6 +10,9 @@ import io.github.wetwicky.gardeno.core.GardenPolygon
 import io.github.wetwicky.gardeno.core.Planting
 import io.github.wetwicky.gardeno.core.PlantingGroup
 import io.github.wetwicky.gardeno.core.PlantingGuidance
+import io.github.wetwicky.gardeno.core.GardenMapUnits
+import io.github.wetwicky.gardeno.core.toDisplay
+import io.github.wetwicky.gardeno.core.toMeters
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -18,6 +21,30 @@ import java.util.UUID
 class GardenMapCanvasInteractionTest {
     private val size = Size(400f, 220f)
     private val bounds = GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0)
+
+    @Test
+    fun gridSnapsAnchorInsteadOfEachMovedObject() {
+        val result = snapTranslation(GardenPoint(0.13, 0.27), 0.34, -0.06, 0.25)
+        assertEquals(0.37, result.first, 1e-9)
+        assertEquals(-0.02, result.second, 1e-9)
+    }
+
+    @Test
+    fun gridUsesPhysicalCoordinatesRegardlessOfPanZoomAndDisplayUnits() {
+        val anchor = GardenPoint(0.13, 0.27)
+        val destination = GardenPoint(0.47, 0.21)
+        val spacing = GardenMapUnits.IMPERIAL.toMeters(GardenMapUnits.IMPERIAL.toDisplay(0.25))
+        for (viewport in listOf(
+            GardenMapCanvasViewport(bounds),
+            GardenMapCanvasViewport(bounds).zoomBy(3f, Offset(110f, 90f), size).panBy(Offset(19f, -23f)),
+        )) {
+            val start = viewport.canvasToWorld(viewport.worldToCanvas(anchor, size), size)
+            val end = viewport.canvasToWorld(viewport.worldToCanvas(destination, size), size)
+            val delta = snapTranslation(start, end.xMeters - start.xMeters, end.yMeters - start.yMeters, spacing)
+            assertEquals(0.5, start.xMeters + delta.first, 1e-6)
+            assertEquals(0.25, start.yMeters + delta.second, 1e-6)
+        }
+    }
 
     @Test
     fun polygonVertexAndEdgeEditsRejectCrossings() {

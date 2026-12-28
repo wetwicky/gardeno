@@ -12,7 +12,18 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.round
 import kotlin.math.sin
+
+internal fun snapTranslation(anchor: GardenPoint, dx: Double, dy: Double, spacing: Double): Pair<Double, Double> {
+    require(spacing.isFinite() && spacing > 0.0)
+    fun snap(value: Double): Double {
+        val ratio = value / spacing
+        if (!ratio.isFinite()) return value
+        return (round(ratio) * spacing).takeIf(Double::isFinite) ?: value
+    }
+    return (snap(anchor.xMeters + dx) - anchor.xMeters) to (snap(anchor.yMeters + dy) - anchor.yMeters)
+}
 
 internal enum class GardenMapObjectKind { GROWING_AREA, BED, PLANTING_GROUP, PLANTING }
 

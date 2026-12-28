@@ -1,0 +1,81 @@
+@US-APP-54
+Feature: Optional measurement grid
+  Scenario: Snapping a Planting drag is reversible
+    Given the gardener has a Garden Map named "Grid garden" with a Growing Area, Bed, and Planting
+    When the gardener enables a quarter metre measurement grid
+    And the gardener drags the selected Planting from 0.5 to 0.9 metres
+    Then the snapped Planting is at one metre and can be undone
+
+  Scenario: Snapping a canopy width handle is reversible
+    Given the gardener has a Garden Map named "Grid canopy" with a Growing Area, Bed, and Planting
+    When the gardener enables a quarter metre measurement grid
+    And the gardener drags the canopy width handle by 0.3 metres
+    Then the canopy width changes and Undo restores it
+
+  Scenario: Snapping a canopy height handle is reversible
+    Given the gardener has a Garden Map named "Grid height" with a Growing Area, Bed, and Planting
+    When the gardener enables a quarter metre measurement grid
+    And the gardener drags the canopy height handle by 0.3 metres
+    Then the canopy height changes and Undo restores it
+
+  Scenario: Snapping a Bed edge is reversible without moving its contents
+    Given the gardener has a Garden Map named "Grid boundary" with a Growing Area, Bed, and Planting
+    When the gardener enables a quarter metre measurement grid
+    And the gardener drags the Bed edge by 0.4 metres
+    Then the Bed resize is reversible and its Planting stays fixed
+
+  Scenario: Snapping a Bed vertex is reversible without moving its contents
+    Given the gardener has a Garden Map named "Grid vertex" with a Growing Area, Bed, and Planting
+    When the gardener enables a quarter metre measurement grid
+    And the gardener drags the Bed vertex east by 0.4 metres
+    Then the Bed resize is reversible and its Planting stays fixed
+
+  Scenario: Snapping a Growing Area carries its contents
+    Given the gardener has a Garden Map named "Grid area" with a Growing Area, Bed, and Planting
+    When the gardener enables a quarter metre measurement grid
+    And the gardener drags the Growing Area east by 0.4 metres
+    Then the snapped Growing Area carries its contents and can be undone
+
+  Scenario: Snapping a Group preserves member offsets
+    Given the gardener has a Garden Map with a two-member Planting Group
+    When the gardener enables a quarter metre measurement grid
+    And the gardener drags the selected Group east
+    Then the snapped Group keeps its member offsets and can be undone
+
+  Scenario: Snapping a Group preserves an adjusted member
+    Given the gardener has a Garden Map with a two-member Planting Group
+    When the gardener adjusts a Group member before snapping
+    And the gardener enables a quarter metre measurement grid
+    And the gardener drags the selected Group east
+    Then the snapped Group retains the adjusted member offset
+
+  Scenario: Snapping an ancestor and descendant moves the selection only once
+    Given the gardener has a Garden Map named "Grid selection" with a Growing Area, Bed, and Planting
+    When the gardener enables a quarter metre measurement grid
+    And the gardener drags the selected Bed and its Planting
+    Then the snapped nested selection moves once and can be undone
+
+  Scenario: Zoom does not change real-world snapping
+    Given the gardener has a Garden Map named "Grid zoom" with a Growing Area, Bed, and Planting
+    When the gardener enables a quarter metre measurement grid
+    And the gardener zooms in and drags the Planting by 0.4 metres
+    Then the snapped Planting is at one metre and can be undone
+
+  Scenario: An interrupted snapped drag is not saved
+    Given the gardener has a Garden Map named "Cancelled grid" with a Growing Area, Bed, and Planting
+    When the gardener enables a quarter metre measurement grid
+    And the gardener interrupts a Planting drag
+    Then the Planting remains at its original location without a movement history entry
+
+  Scenario: A completed snapped drag survives reopening
+    Given the gardener has a Garden Map named "Saved grid" with a Growing Area, Bed, and Planting
+    When the gardener enables a quarter metre measurement grid
+    And the gardener drags the selected Planting from 0.5 to 0.9 metres
+    Then the snapped Planting survives reopening
+
+  Scenario: Changing display units keeps the same physical grid
+    Given the gardener has a Garden Map named "Imperial grid" with a Growing Area, Bed, and Planting
+    When the gardener enables a quarter metre measurement grid
+    And the gardener switches the grid display to feet
+    And the gardener drags the selected Planting from 0.5 to 0.9 metres
+    Then switching back to metres keeps the snapped coordinate
