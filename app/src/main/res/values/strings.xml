@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
     <string name="move_to_bed">Move to Bed</string>
+    <string name="garden_map_multi_mode">Select multiple</string>
+    <string name="garden_map_multi_done">Done selecting multiple</string>
+    <string name="garden_map_multi_count">Selected: %1$d</string>
+    <string name="garden_map_multi_clear">Clear selection</string>
+    <string name="garden_map_multi_dx">East displacement (%1$s)</string>
+    <string name="garden_map_multi_dy">North displacement (%1$s)</string>
+    <string name="garden_map_multi_move">Move selection</string>
     <string name="app_name" translatable="false">Gardeno</string>
 
     <string name="garden_reset">Your saved garden data could not be read. Please select your crops and frost dates again.</string>

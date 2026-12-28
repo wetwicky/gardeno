@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="fr">
     <string name="move_to_bed">Déplacer vers une planche</string>
+    <string name="garden_map_multi_mode">Sélection multiple</string>
+    <string name="garden_map_multi_done">Terminer la sélection multiple</string>
+    <string name="garden_map_multi_count">Sélectionnés : %1$d</string>
+    <string name="garden_map_multi_clear">Effacer la sélection</string>
+    <string name="garden_map_multi_dx">Déplacement est (%1$s)</string>
+    <string name="garden_map_multi_dy">Déplacement nord (%1$s)</string>
+    <string name="garden_map_multi_move">Déplacer la sélection</string>
     <string name="garden_reset">Les données enregistrées du jardin n\'ont pas pu être lues. Vos cultures et vos dates de gel sont à choisir de nouveau.</string>
 
     <string name="tab_catalog">Catalogue</string>
