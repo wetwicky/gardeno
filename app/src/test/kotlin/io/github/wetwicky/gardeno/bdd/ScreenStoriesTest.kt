@@ -88,6 +88,9 @@ class ScreenStoriesTest {
     fun canvasMultiSelectionScenario() = runScenario("US-APP-49-multi-selection.feature")
 
     @Test
+    fun safeDeletionScenario() = runScenario("US-APP-50-safe-deletion.feature")
+
+    @Test
     fun boundaryHandlesScenario() = runScenario("US-APP-45-boundary-handles.feature")
 
     @Test
@@ -111,6 +114,117 @@ class ScreenStoriesTest {
             ScreenScenario.compose = null
             ScreenScenario.recreate = null
         }
+    }
+}
+
+class GardenCanvasDeletionSteps {
+    private val compose get() = requireNotNull(ScreenScenario.compose)
+    private fun mapNode(tag: String) = compose.onNodeWithTag(tag).also {
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag(tag))
+    }
+
+    @When("the gardener cancels and confirms deletion of a nested selection")
+    fun deleteNested() {
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        mapNode("action:multi-mode").performClick()
+        mapNode("map:object:bed:North").performClick()
+        mapNode("map:object:group:0").performClick()
+        mapNode("map:object:planting:0").performClick()
+        mapNode("action:multi-delete").performClick()
+        compose.onNodeWithTag("dialog:delete:contents").assertTextContains("North", substring = true)
+        compose.onNodeWithTag("dialog:delete:contents").assertTextContains("Tomate", substring = true)
+        compose.onNodeWithTag("dialog:delete:cancel").performClick()
+        mapNode("multi:count").assertTextContains("3", substring = true)
+        mapNode("action:multi-delete").performClick()
+        compose.onNodeWithTag("dialog:delete:confirm").performClick()
+    }
+
+    @Then("the complete Bed graph can be undone and redone")
+    fun undoRedo() {
+        mapNode("map:objects")
+        compose.onNodeWithTag("map:object:bed:North").assertDoesNotExist()
+        compose.onNodeWithTag("map:object:group:0").assertDoesNotExist()
+        compose.onNodeWithTag("map:object:planting:0").assertDoesNotExist()
+        mapNode("action:multi-undo").performClick()
+        mapNode("map:object:bed:North").assertIsDisplayed()
+        mapNode("map:object:group:0").assertIsDisplayed()
+        mapNode("map:object:planting:1").assertIsDisplayed()
+        mapNode("action:multi-redo").performClick()
+        compose.onNodeWithTag("map:object:bed:North").assertDoesNotExist()
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener confirms deletion of one Group member")
+    fun deleteMember() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:choose-object"))
+        compose.onNodeWithTag("action:inspector:choose-object").performClick()
+        compose.onNodeWithTag("inspector:object:planting:1").performClick()
+        compose.onNodeWithTag("action:group-member:delete").performClick()
+        compose.onNodeWithTag("dialog:delete:cancel").performClick()
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,7")
+        compose.onNodeWithTag("action:group-member:delete").performClick()
+        compose.onNodeWithTag("dialog:delete:confirm").performClick()
+    }
+
+    @Then("the vacancy and surviving member can be undone, redone, and reopened")
+    fun memberHistoryAndPersistence() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("group:vacancies"))
+        compose.onNodeWithTag("group:vacancies").assertTextContains("2", substring = true)
+        compose.onNodeWithTag("group:active").assertTextContains("1", substring = true)
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.onNodeWithTag("action:map-undo").performClick()
+        compose.onNodeWithTag("group:active").assertTextContains("2", substring = true)
+        compose.onNodeWithTag("action:map-redo").performClick()
+        compose.onNodeWithTag("group:active").assertTextContains("1", substring = true)
+        requireNotNull(ScreenScenario.recreate).invoke()
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        mapNode("map:object:group:0").performClick()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("group:vacancies"))
+        compose.onNodeWithTag("group:vacancies").assertTextContains("2", substring = true)
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:choose-object"))
+        compose.onNodeWithTag("action:inspector:choose-object").performClick()
+        compose.onNodeWithTag("inspector:object:planting:0").performClick()
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,4")
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener confirms deletion of the Growing Area")
+    fun deleteArea() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:choose-object"))
+        compose.onNodeWithTag("action:inspector:choose-object").performClick()
+        compose.onNodeWithTag("inspector:object:area").performClick()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:delete-selection"))
+        compose.onNodeWithTag("action:delete-selection").performClick()
+        compose.onNodeWithTag("dialog:delete:contents").assertTextContains("North", substring = true)
+        compose.onNodeWithTag("dialog:delete:confirm").performClick()
+    }
+
+    @Then("the complete Growing Area graph can be undone and redone")
+    fun areaHistory() {
+        compose.onNodeWithTag("map:geometry-preview").assertDoesNotExist()
+        mapNode("action:placement-undo").performClick()
+        mapNode("map:object:group:0").assertIsDisplayed()
+        mapNode("map:object:planting:1").assertIsDisplayed()
+        mapNode("action:placement-redo").performClick()
+        compose.onNodeWithTag("map:geometry-preview").assertDoesNotExist()
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener confirms deletion of the standalone Planting")
+    fun deleteStandalone() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:delete-selection"))
+        compose.onNodeWithTag("action:delete-selection").performClick()
+        compose.onNodeWithTag("dialog:delete:confirm").performClick()
+    }
+
+    @Then("the Planting deletion can be undone and redone")
+    fun plantingHistory() {
+        compose.onNodeWithTag("map:object:planting:0").assertDoesNotExist()
+        mapNode("action:placement-undo").performClick()
+        mapNode("map:object:planting:0").assertIsDisplayed()
+        mapNode("action:placement-redo").performClick()
+        compose.onNodeWithTag("map:object:planting:0").assertDoesNotExist()
+        ScreenScenario.completed = true
     }
 }
 
@@ -950,6 +1064,7 @@ class GroupVacancySteps {
         compose.onNodeWithTag("inspector:object:planting:1").performClick()
         compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:group-member:delete"))
         compose.onNodeWithTag("action:group-member:delete").performClick()
+        compose.onNodeWithTag("dialog:delete:confirm").performClick()
     }
 
     @Then("the Group has one active member and the original capacity")
@@ -1033,10 +1148,12 @@ class GroupVacancySteps {
     @When("the gardener deletes every Group member")
     fun deleteEveryMember() {
         compose.onNodeWithTag("action:group-member:delete").performClick()
+        compose.onNodeWithTag("dialog:delete:confirm").performClick()
         compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:choose-object"))
         compose.onNodeWithTag("action:inspector:choose-object").performClick()
         compose.onNodeWithTag("inspector:object:planting:0").performClick()
         compose.onNodeWithTag("action:group-member:delete").performClick()
+        compose.onNodeWithTag("dialog:delete:confirm").performClick()
     }
 
     @Then("the empty Group can be reset and undone")
@@ -1059,6 +1176,7 @@ class GroupVacancySteps {
         compose.onNodeWithTag("action:inspector:choose-object").performClick()
         compose.onNodeWithTag("inspector:object:planting:0").performClick()
         compose.onNodeWithTag("action:group-member:delete").performClick()
+        compose.onNodeWithTag("dialog:delete:confirm").performClick()
         compose.onNodeWithTag("group:vacancies").assertTextContains("1", substring = true)
         compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:in-row"))
         compose.onNodeWithTag("field:inspector:in-row").performTextClearance()
