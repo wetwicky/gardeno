@@ -38,3 +38,11 @@ Feature: Duplicate a Garden Map
     When the gardener previews moving the Planting to the second Bed
     And the gardener duplicates the map as "After transfer"
     Then the copied map named "After transfer" contains the original untransferred Planting
+
+  Scenario: Switching between map and selection copies cancels unfinished drafts
+    Given the gardener has a Garden Map named "Original" with a Growing Area, Bed, and Planting
+    When the gardener starts a map duplication draft
+    And the gardener starts a selection copy instead
+    Then the map copy draft is cancelled before the selection copy
+    When the gardener duplicates the map as "After selection preview"
+    Then the map copy contains only the original Planting
