@@ -1,6 +1,6 @@
 # gardeno
 
-Quebec garden app: an Android app that is the gardener's calendar.
+Québec garden app: an Android app with a planting calendar and independent, locally saved garden maps.
 
 ## Problem
 
@@ -13,7 +13,7 @@ A Quebec home gardener needs to know *what to sow or plant, and when*, for a sho
 
 ## Vision
 
-An Android app that is the gardener's calendar. The gardener picks the crops they want to plant. The app resolves a last-frost date (and a first-frost date) from the device location or from a place the gardener chooses, and shows sowing and planting dates relative to that date. Methods follow the agronomic research: indoor start, direct sow, transplant, bulb/tuber, perennial planted once, and fall planting for garlic. The calendar lives in the app; the gardener can also export an ICS file for an external calendar.
+The gardener picks the crops they want to plant. The app resolves a last-frost date (and a first-frost date) from the device location or from a place the gardener chooses, and shows sowing and planting dates relative to that date. Methods follow the agronomic research: indoor start, direct sow, transplant, bulb/tuber, perennial planted once, and fall planting for garlic. The calendar lives in the app; the gardener can also export an ICS file for an external calendar. Garden Maps are a separate locally saved feature for scaled Growing Areas and Beds; they do not change calendar crops or frost dates.
 
 ## Scope
 
@@ -26,7 +26,11 @@ Keep it simple, with a clean interface that is easy to test automatically.
 - Use a last-frost date (and first-frost date) from location, a chosen place, or a date the gardener enters.
 - See personalized sowing and planting windows for those crops.
 - Export those dates as ICS.
-- Every MVP story has automated BDD acceptance tests and TDD unit coverage.
+- Create named Garden Maps with real-world Growing Areas and separate editable Beds.
+- Place individual catalog crops by center coordinates inside a Bed. Enter custom, unsourced mature-canopy width and height; the scaled map shows physical-footprint warnings without preventing automatic saving. Map plantings remain independent of calendar selections.
+- Create rows or grids with a crop, first-plant coordinates, count, directional spacing and orientation. Edit a group together or adjust individual members; custom or source-attributed guidance is advisory, and group guidance can be applied to all members. No crop-pair compatibility is inferred.
+- Optionally enter per-planting in-row and between-row guidance, its growing method, harvest stage, and source attribution. Purple dashed advisory distances are distinct from the physical footprint and do not imply crop compatibility. Entries are custom and any source is gardener-supplied, not verified; no crop defaults are supplied.
+- Calendar workflows use BDD scenarios and TDD unit coverage; Garden Maps use focused domain, persistence, and Compose tests.
 
 The in-app language for the pilot is French.
 

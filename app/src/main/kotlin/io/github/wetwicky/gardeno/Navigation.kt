@@ -14,13 +14,16 @@ data object FrostDates : NavKey
 @Serializable
 data object Calendar : NavKey
 
+@Serializable
+data object GardenMaps : NavKey
+
 /** ADR 0010: pushed from the top bar, not a tab. */
 @Serializable
 data object About : NavKey
 
 /** ADR 0010: choosing a tab replaces the stack; back from another tab returns to the start destination. */
 object TopLevel {
-    val tabs: List<NavKey> = listOf(Catalog, FrostDates, Calendar)
+    val tabs: List<NavKey> = listOf(Catalog, FrostDates, GardenMaps, Calendar)
 
     fun select(stack: MutableList<NavKey>, tab: NavKey) {
         val start = stack.first()

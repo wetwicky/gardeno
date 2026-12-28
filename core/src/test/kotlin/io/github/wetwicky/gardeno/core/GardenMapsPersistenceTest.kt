@@ -1,0 +1,272 @@
+package io.github.wetwicky.gardeno.core
+
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.shouldBe
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
+import java.util.UUID
+
+class GardenMapsPersistenceTest {
+    @TempDir
+    lateinit var dir: File
+
+    private val file get() = File(dir, "datastore/garden-maps.json")
+
+    private fun <T> launch(block: GardenMapsService.() -> T): T =
+        DataStoreGardenMapsRepository(file).use { repository -> GardenMapsService(repository).block() }
+
+    @Test
+    fun `renaming a map preserves its contents selection and separate calendar state after reopening`() {
+        val gardenFile = File(dir, "datastore/garden.json")
+        DataStoreGardenRepository(gardenFile).use { repository ->
+            GardenService(repository = repository).apply {
+                select(CropId("tomatoes"))
+                setManualFrost(java.time.MonthDay.of(4, 29), java.time.MonthDay.of(10, 14))
+                flush()
+            }
+        }
+
+        val mapId = launch {
+            val kitchen = createMap("Kitchen")
+            setGrowingArea(GardenPolygon.square(4.0))
+            val bed = addBed("Main", GardenPolygon.square(2.0, 1.0, 1.0))
+            addPlanting(bed.id, CropId("lettuce"), PlantingPlacement(GardenPoint(1.5, 1.5), 0.4, 0.5))
+            createMap("Greenhouse")
+            selectMap(kitchen.id)
+            kitchen.id
+        }
+
+        launch {
+            renameMap(mapId, "Kitchen garden")
+            state.selectedMapId shouldBe mapId
+            selectedMap!!.name shouldBe "Kitchen garden"
+        }
+
+        launch {
+            state.selectedMapId shouldBe mapId
+            val renamed = selectedMap!!
+            renamed.name shouldBe "Kitchen garden"
+            renamed.growingArea shouldBe GardenPolygon.square(4.0)
+            renamed.beds.single().name shouldBe "Main"
+            renamed.plantings.single().cropId shouldBe CropId("lettuce")
+            renamed.plantings.single().center shouldBe GardenPoint(1.5, 1.5)
+            renamed.plantings.single().widthMeters shouldBe 0.4
+            renamed.plantings.single().heightMeters shouldBe 0.5
+            maps.single { it.name == "Greenhouse" }.name shouldBe "Greenhouse"
+        }
+
+        DataStoreGardenRepository(gardenFile).use { repository ->
+            val garden = GardenService(repository = repository)
+            garden.garden().map { it.id.value } shouldContainExactly listOf("tomatoes")
+            garden.state.lastFrost shouldBe FrostDate.Manual(java.time.MonthDay.of(4, 29))
+            garden.state.firstFrost shouldBe FrostDate.Manual(java.time.MonthDay.of(10, 14))
+        }
+    }
+
+    @Test
+    fun `group and member adjustments survive reopening`() {
+        val group = launch {
+            createMap("Kitchen")
+            setGrowingArea(GardenPolygon.square(4.0))
+            val bed = addBed("Main", GardenPolygon.square(4.0))
+            val group = addPlantingGroup(bed.id, CropId("lettuce"), GardenPoint(1.0, 1.0), 2, 2, 0.5, null, 0.0, 0.3, 0.3)
+            updatePlantingGroupGuidance(group.id, PlantingGuidance(0.5, null, "row", "", "group source"))
+            updatePlanting(group.memberIds[1], PlantingPlacement(GardenPoint(1.7, 1.0), 0.4, 0.3))
+            updatePlantingGuidance(group.memberIds[1], PlantingGuidance(0.7, null, "bed", "leaf", "source"))
+            selectedMap!!.plantingGroups.single()
+        }
+        launch {
+            selectedMap!!.plantingGroups.single() shouldBe group
+            val member = selectedMap!!.plantings.single { it.id == group.memberIds[1] }
+            member.center shouldBe GardenPoint(1.7, 1.0)
+            member.widthMeters shouldBe 0.4
+            member.guidance shouldBe PlantingGuidance(0.7, null, "bed", "leaf", "source")
+            selectedMap!!.plantings.first().guidance shouldBe PlantingGuidance(0.5, null, "row", "", "group source")
+        }
+    }
+
+    @Test
+    fun `custom contextual guidance persists without creating footprint warnings`() {
+        val id = launch {
+            createMap("Kitchen")
+            setGrowingArea(GardenPolygon.square(2.0))
+            val bed = addBed("Main", GardenPolygon.square(2.0))
+            val planting = addPlanting(bed.id, CropId("tomatoes"), PlantingPlacement(GardenPoint(0.2, 0.2), 0.2, 0.2))
+            updatePlantingGuidance(planting.id, PlantingGuidance(1.0, 1.5, "staked", "ripe", "Example source"))
+            selectedMap!!.plantingWarnings(planting.id) shouldBe emptySet()
+            planting.id
+        }
+        launch {
+            val planting = selectedMap!!.plantings.single()
+            planting.id shouldBe id
+            planting.guidance shouldBe PlantingGuidance(1.0, 1.5, "staked", "ripe", "Example source")
+            selectedMap!!.plantingWarnings(id) shouldBe emptySet()
+            updatePlantingGuidance(id, PlantingGuidance(0.5, null, "", "", ""))
+        }
+        launch {
+            selectedMap!!.plantings.single().guidance shouldBe PlantingGuidance(0.5, null, "", "", "")
+            updatePlantingGuidance(id, null)
+        }
+        launch {
+            selectedMap!!.plantings.single().guidance shouldBe null
+        }
+    }
+
+    @Test
+    fun `version three plantings reopen without invented guidance`() {
+        val mapId = "123e4567-e89b-12d3-a456-426614174000"
+        val bedId = "123e4567-e89b-12d3-a456-426614174001"
+        val plantingId = "123e4567-e89b-12d3-a456-426614174002"
+        val polygon = """{"vertices":[{"xMeters":0.0,"yMeters":0.0},{"xMeters":2.0,"yMeters":0.0},{"xMeters":2.0,"yMeters":2.0},{"xMeters":0.0,"yMeters":2.0}]}"""
+        file.parentFile.mkdirs()
+        file.writeText(
+            """{"schemaVersion":3,"maps":[{"id":"$mapId","name":"Old map","displayUnits":"METRIC","growingArea":$polygon,"beds":[{"id":"$bedId","name":"Bed","polygon":$polygon}],"plantings":[{"id":"$plantingId","bedId":"$bedId","cropId":"tomatoes","center":{"xMeters":1.0,"yMeters":1.0},"widthMeters":0.4,"heightMeters":0.5}]}],"selectedMapId":"$mapId"}""",
+        )
+        launch {
+            val planting = selectedMap!!.plantings.single()
+            planting.widthMeters shouldBe 0.4
+            planting.guidance shouldBe null
+        }
+    }
+
+    @Test
+    fun `plantings and custom footprint edits survive reopening`() {
+        launch {
+            createMap("Kitchen")
+            setGrowingArea(GardenPolygon.square(4.0))
+            val bed = addBed("Main", GardenPolygon.square(2.0, 1.0, 1.0))
+            val planting = addPlanting(bed.id, CropId("tomatoes"), PlantingPlacement(GardenPoint(1.1, 1.1), 0.8, 0.7))
+            updatePlanting(planting.id, PlantingPlacement(GardenPoint(1.2, 1.2), 1.2, 0.9))
+        }
+        launch {
+            val saved = selectedMap!!.plantings.single()
+            saved.cropId shouldBe CropId("tomatoes")
+            saved.center shouldBe GardenPoint(1.2, 1.2)
+            saved.widthMeters shouldBe 1.2
+            saved.heightMeters shouldBe 0.9
+            selectedMap!!.plantingWarnings(saved.id) shouldBe setOf(PlantingWarning.OUTSIDE_BED)
+        }
+    }
+
+    @Test
+    fun `multiple named maps and their display units survive reopening independently`() {
+        val initial = launch {
+            createMap("Back yard")
+            createMap("Greenhouse")
+            state
+        }
+
+        initial.maps.map { it.name } shouldContainExactly listOf("Back yard", "Greenhouse")
+        initial.selectedMap?.name shouldBe "Greenhouse"
+
+        launch {
+            val savedBackYard = maps.single { it.name == "Back yard" }
+            selectMap(savedBackYard.id)
+            setDisplayUnits(GardenMapUnits.IMPERIAL)
+        }
+
+        launch {
+            maps.map { it.name } shouldContainExactly listOf("Back yard", "Greenhouse")
+            selectedMap?.name shouldBe "Back yard"
+            selectedMap?.displayUnits shouldBe GardenMapUnits.IMPERIAL
+            maps.single { it.name == "Greenhouse" }.displayUnits shouldBe GardenMapUnits.METRIC
+        }
+
+        Json.parseToJsonElement(file.readText()).jsonObject["schemaVersion"]!!.jsonPrimitive.content shouldBe "5"
+    }
+
+    @Test
+    fun `saving garden maps does not change the separately persisted calendar garden`() {
+        val gardenFile = File(dir, "datastore/garden.json")
+        DataStoreGardenRepository(gardenFile).use { repository ->
+            GardenService(repository = repository).apply {
+                select(CropId("tomatoes"))
+                setManualFrost(java.time.MonthDay.of(4, 29), java.time.MonthDay.of(10, 14))
+                flush()
+            }
+        }
+
+        launch {
+            createMap("Kitchen garden")
+            setGrowingArea(GardenPolygon.square(3.0))
+            val bed = addBed("Main", GardenPolygon.square(2.0))
+            val planting = addPlanting(bed.id, CropId("lettuce"), PlantingPlacement(GardenPoint(0.5, 0.5), 1.5, 1.5))
+            updatePlanting(planting.id, PlantingPlacement(GardenPoint(1.0, 1.0), 0.8, 0.7))
+        }
+
+        DataStoreGardenRepository(gardenFile).use { repository ->
+            val garden = GardenService(repository = repository)
+            garden.garden().map { it.id.value } shouldContainExactly listOf("tomatoes")
+            garden.state.lastFrost shouldBe FrostDate.Manual(java.time.MonthDay.of(4, 29))
+            garden.state.firstFrost shouldBe FrostDate.Manual(java.time.MonthDay.of(10, 14))
+        }
+    }
+
+    @Test
+    fun `growing area and separate bed outlines survive reopening in physical metres`() {
+        val area = GardenPolygon.rectangle(widthMeters = 5.0, heightMeters = 4.0)
+        val northBed = GardenPolygon.rectangle(widthMeters = 1.5, heightMeters = 1.0, xMeters = 0.5, yMeters = 0.5)
+        val southBed = GardenPolygon.triangle(widthMeters = 1.0, heightMeters = 1.5, xMeters = 3.0, yMeters = 1.0)
+        launch {
+            createMap("Kitchen garden")
+            setGrowingArea(area)
+            addBed("North", northBed)
+            addBed("South", southBed)
+            setDisplayUnits(GardenMapUnits.IMPERIAL)
+            createMap("Side garden")
+            setGrowingArea(GardenPolygon.square(2.0))
+            addBed("Herb bed", GardenPolygon.rectangle(0.75, 0.5, 0.25, 0.25))
+        }
+
+        launch {
+            selectedMap?.name shouldBe "Side garden"
+            val kitchen = maps.single { it.name == "Kitchen garden" }
+            kitchen.growingArea shouldBe area
+            kitchen.beds.map { it.name } shouldContainExactly listOf("North", "South")
+            kitchen.beds.map { it.polygon } shouldContainExactly listOf(northBed, southBed)
+            kitchen.displayUnits shouldBe GardenMapUnits.IMPERIAL
+            val sideGarden = maps.single { it.name == "Side garden" }
+            sideGarden.growingArea shouldBe GardenPolygon.square(2.0)
+            sideGarden.beds.single().polygon shouldBe GardenPolygon.rectangle(0.75, 0.5, 0.25, 0.25)
+            sideGarden.displayUnits shouldBe GardenMapUnits.METRIC
+        }
+
+        Json.parseToJsonElement(file.readText()).jsonObject["schemaVersion"]!!.jsonPrimitive.content shouldBe "5"
+    }
+
+    @Test
+    fun `version one named maps reopen without geometry`() {
+        val id = UUID.fromString("123e4567-e89b-12d3-a456-426614174000")
+        file.parentFile.mkdirs()
+        file.writeText(
+            """{"schemaVersion":1,"maps":[{"id":"$id","name":"Old map","displayUnits":"METRIC"}],"selectedMapId":"$id"}""",
+        )
+
+        DataStoreGardenMapsRepository(file).use { repository ->
+            val map = GardenMapsService(repository).selectedMap
+
+            map?.name shouldBe "Old map"
+            map?.growingArea shouldBe null
+            map?.beds shouldBe emptyList()
+        }
+
+        @Test
+        fun `version two geometry reopens without plantings`() {
+            val id = UUID.fromString("123e4567-e89b-12d3-a456-426614174000")
+            val bedId = UUID.fromString("123e4567-e89b-12d3-a456-426614174001")
+            val polygon = """{"vertices":[{"xMeters":0.0,"yMeters":0.0},{"xMeters":2.0,"yMeters":0.0},{"xMeters":2.0,"yMeters":2.0},{"xMeters":0.0,"yMeters":2.0}]}"""
+            file.parentFile.mkdirs()
+            file.writeText(
+                """{"schemaVersion":2,"maps":[{"id":"$id","name":"Old map","displayUnits":"METRIC","growingArea":$polygon,"beds":[{"id":"$bedId","name":"Bed","polygon":$polygon}]}],"selectedMapId":"$id"}""",
+            )
+            launch {
+                selectedMap!!.beds.single().name shouldBe "Bed"
+                selectedMap!!.plantings shouldBe emptyList()
+            }
+        }
+    }
+}

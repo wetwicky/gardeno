@@ -7,17 +7,26 @@ import io.github.wetwicky.gardeno.core.CropId
 import io.github.wetwicky.gardeno.core.FrostDate
 import io.github.wetwicky.gardeno.core.FrostSuggestion
 import io.github.wetwicky.gardeno.core.GardenService
+import io.github.wetwicky.gardeno.core.GardenMap
+import io.github.wetwicky.gardeno.core.GardenMapUnits
+import io.github.wetwicky.gardeno.core.GardenMapsService
+import io.github.wetwicky.gardeno.core.GardenPolygon
+import io.github.wetwicky.gardeno.core.GardenPoint
 import io.github.wetwicky.gardeno.core.GardenState
 import io.github.wetwicky.gardeno.core.IcsExport
 import io.github.wetwicky.gardeno.core.IcsTextProvider
 import io.github.wetwicky.gardeno.core.LocationProvider
 import io.github.wetwicky.gardeno.core.Place
+import io.github.wetwicky.gardeno.core.PlantingGuidance
+import io.github.wetwicky.gardeno.core.PlantingGroup
+import io.github.wetwicky.gardeno.core.PlantingPlacement
 import io.github.wetwicky.gardeno.core.SeasonCalendar
 import io.github.wetwicky.gardeno.core.SeasonPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import java.time.MonthDay
+import java.util.UUID
 
 /**
  * What the screens show (ADR 0010). [suggestion] and [places] are the Frost dates screen's pending choices.
@@ -35,6 +44,8 @@ data class GardenUiState(
     val places: List<Place> = emptyList(),
     val locationUnavailable: Boolean = false,
     val gardenWasReset: Boolean = false,
+    val gardenMaps: List<GardenMap> = emptyList(),
+    val selectedGardenMapId: UUID? = null,
 )
 
 /** One per Activity. Screens are stateless: they read [state] and call the handlers. */
@@ -42,6 +53,7 @@ class GardenViewModel(
     private val service: GardenService,
     private val location: LocationProvider,
     private val clock: Clock,
+    private val gardenMaps: GardenMapsService = GardenMapsService(),
 ) : ViewModel() {
     private val season = SeasonPreview(clock)
     private val _state = MutableStateFlow(
@@ -85,7 +97,78 @@ class GardenViewModel(
     }
 
     /** Writes the garden to garden.json now; the Activity calls it when it stops, as the process may be killed after that. */
-    fun flush() = service.flush()
+    fun flush() {
+        service.flush()
+        gardenMaps.flush()
+    }
+
+    fun onGardenMapCreated(name: String) {
+        if (name.isBlank()) return
+        gardenMaps.createMap(name)
+        refresh()
+    }
+
+    fun onGardenMapRenamed(id: UUID, name: String) {
+        if (name.isBlank()) return
+        gardenMaps.renameMap(id, name)
+        refresh()
+    }
+
+    fun onGardenMapSelected(id: UUID) {
+        gardenMaps.selectMap(id)
+        refresh()
+    }
+
+    fun onGardenMapUnitsChanged(units: GardenMapUnits) {
+        gardenMaps.setDisplayUnits(units)
+        refresh()
+    }
+
+    fun onGrowingAreaChanged(polygon: GardenPolygon) {
+        gardenMaps.setGrowingArea(polygon)
+        refresh()
+    }
+
+    fun onGardenBedAdded(name: String, polygon: GardenPolygon) {
+        gardenMaps.addBed(name, polygon)
+        refresh()
+    }
+
+    fun onGardenBedChanged(id: UUID, polygon: GardenPolygon) {
+        gardenMaps.updateBedGeometry(id, polygon)
+        refresh()
+    }
+
+    fun onPlantingAdded(bed: UUID, crop: CropId, placement: PlantingPlacement) {
+        gardenMaps.addPlanting(bed, crop, placement)
+        refresh()
+    }
+
+    fun onPlantingChanged(id: UUID, placement: PlantingPlacement) {
+        gardenMaps.updatePlanting(id, placement)
+        refresh()
+    }
+
+    fun onPlantingGuidanceChanged(id: UUID, guidance: PlantingGuidance?) {
+        gardenMaps.updatePlantingGuidance(id, guidance)
+        refresh()
+    }
+
+    fun onPlantingGroupAdded(group: PlantingGroup) {
+        gardenMaps.addPlantingGroup(group.bedId, group.cropId, group.origin, group.count, group.columns,
+            group.inRowMeters, group.betweenRowsMeters, group.orientationDegrees, group.widthMeters, group.heightMeters)
+        refresh()
+    }
+
+    fun onPlantingGroupChanged(group: PlantingGroup) {
+        gardenMaps.updatePlantingGroup(group)
+        refresh()
+    }
+
+    fun onPlantingGroupGuidanceChanged(id: UUID, guidance: PlantingGuidance?) {
+        gardenMaps.updatePlantingGroupGuidance(id, guidance)
+        refresh()
+    }
 
     fun onUseMyLocation() = service.suggestFromLocation(location) { suggestion ->
         _state.update { it.copy(suggestion = suggestion, locationUnavailable = suggestion == null) }
@@ -122,6 +205,8 @@ class GardenViewModel(
             firstFrost = service.state.firstFrost,
             calendar = service.seasonCalendar(season.season),
             previewingNextSeason = season.isNext,
+            gardenMaps = gardenMaps.maps,
+            selectedGardenMapId = gardenMaps.selectedMap?.id,
         )
     }
 }
