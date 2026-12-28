@@ -67,6 +67,109 @@ class GardenMapsPersistenceTest {
     }
 
     @Test
+    fun `detached member and vacancy survive reopen and reset undo is persisted`() {
+        val saved = launch {
+            val map = createMap("Garden")
+            setGrowingArea(GardenPolygon.square(5.0))
+            val bed = addBed("Bed", GardenPolygon.square(5.0))
+            val group = addPlantingGroup(bed.id, CropId("lettuce"), GardenPoint(1.0, 1.0), 2, 2, 0.5, null, 0.0, 0.2, 0.2)
+            detachGroupMember(map.id, group.memberIds.last())
+            flush()
+            selectedMap!!
+        }
+        launch {
+            selectedMap shouldBe saved
+            val group = selectedMap!!.plantingGroups.single()
+            group.memberPositions shouldBe listOf(0)
+            resetGroupLayout(saved.id, group.id)
+            selectedMap!!.plantings.size shouldBe 3
+            undo(saved.id) shouldBe true
+            selectedMap shouldBe saved
+            flush()
+        }
+        launch { selectedMap shouldBe saved }
+    }
+
+    @Test
+    fun `version five fully occupied groups migrate without moving members`() {
+        val original = launch {
+            createMap("Legacy")
+            setGrowingArea(GardenPolygon.square(5.0))
+            val bed = addBed("Bed", GardenPolygon.square(5.0))
+            val group = addPlantingGroup(bed.id, CropId("lettuce"), GardenPoint(1.0, 1.0), 3, 3, 0.5, null, 0.0, 0.2, 0.2)
+            updatePlanting(group.memberIds[1], PlantingPlacement(GardenPoint(1.6, 1.1), 0.3, 0.2))
+            flush()
+            selectedMap!!
+        }
+        file.writeText(file.readText().replace("\"schemaVersion\":7", "\"schemaVersion\":5")
+            .replace(Regex(",\"memberPositions\":\\[[^]]*]"), "")
+            .replace(Regex(",\"guidanceOffsetDegrees\":[^,}]+"), "")
+            .replace(Regex(",\"orientationDegrees\":0\\.0(?=})"), ""))
+        launch {
+            selectedMap shouldBe original
+            selectedMap!!.plantingGroups.single().memberPositions shouldBe listOf(0, 1, 2)
+            val group = selectedMap!!.plantingGroups.single()
+            updatePlantingGroup(group.copy(inRowMeters = 1.0))
+            selectedMap!!.plantings.single { it.id == group.memberIds[1] }.center shouldBe GardenPoint(2.1, 1.1)
+            selectedMap!!.plantings.size shouldBe 3
+            flush()
+        }
+        Json.parseToJsonElement(file.readText()).jsonObject["schemaVersion"]!!.jsonPrimitive.content shouldBe "7"
+    }
+
+    @Test
+    fun `vacancies and surviving layout positions reopen without regeneration`() {
+        val group = launch {
+            val map = createMap("Garden")
+            setGrowingArea(GardenPolygon.square(5.0))
+            val bed = addBed("Bed", GardenPolygon.square(5.0))
+            val created = addPlantingGroup(bed.id, CropId("lettuce"), GardenPoint(1.0, 1.0), 3, 3, 0.5, null, 0.0, 0.2, 0.2)
+            removeGroupMember(map.id, created.memberIds[1])
+            flush()
+            selectedMap!!.plantingGroups.single()
+        }
+        launch {
+            selectedMap!!.plantingGroups.single() shouldBe group
+            updatePlantingGroup(group.copy(inRowMeters = 1.0))
+            selectedMap!!.plantings.single { it.id == group.memberIds.last() }.center shouldBe GardenPoint(3.0, 1.0)
+            selectedMap!!.plantings.size shouldBe 2
+        }
+    }
+
+    @Test
+    fun `version six vacancies and guidance survive orientation edit and group rotation`() {
+        val saved = launch {
+            val map = createMap("Legacy vacancies")
+            setGrowingArea(GardenPolygon.square(5.0))
+            val bed = addBed("Bed", GardenPolygon.square(5.0))
+            val group = addPlantingGroup(bed.id, CropId("lettuce"), GardenPoint(1.0, 1.0), 3, 3, 0.5, null, 45.0, 0.2, 0.4)
+            updatePlantingGroupGuidance(group.id, PlantingGuidance(0.6, 0.8))
+            removeGroupMember(map.id, group.memberIds[1])
+            flush()
+            selectedMap!!
+        }
+        file.writeText(file.readText().replace("\"schemaVersion\":7", "\"schemaVersion\":6")
+            .replace(Regex(",\"orientationDegrees\":[^,}]+,\"guidanceOffsetDegrees\":[^,}]+"), ""))
+        val changed = launch {
+            selectedMap shouldBe saved
+            val group = selectedMap!!.plantingGroups.single()
+            group.memberPositions shouldBe listOf(0, 2)
+            val id = group.memberIds.last()
+            applyMapEdit(saved.id) { map ->
+                map.copy(plantings = map.plantings.map { if (it.id == id) it.copy(orientationDegrees = 30.0) else it })
+            }
+            updatePlantingGroup(group.copy(orientationDegrees = 90.0))
+            val member = selectedMap!!.plantings.single { it.id == id }
+            member.orientationDegrees shouldBe 75.0
+            member.guidanceOffsetDegrees shouldBe 45.0
+            selectedMap!!.plantingGroups.single().memberPositions shouldBe listOf(0, 2)
+            flush()
+            selectedMap!!
+        }
+        launch { selectedMap shouldBe changed }
+    }
+
+    @Test
     fun `moving a growing area persists all descendants and redo after reopening`() {
         val moved = launch {
             val map = createMap("Move")

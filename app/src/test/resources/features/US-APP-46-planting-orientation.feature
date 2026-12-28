@@ -9,6 +9,8 @@ Feature: Planting canopy orientation
     Given the gardener has a Garden Map named "Handle garden" with a Growing Area, Bed, and Planting
     When the gardener drags the canopy width handle
     Then the canopy width changes and Undo restores it
+    When the gardener drags the canopy height handle
+    Then the canopy height changes and Undo restores it
 
   Scenario: Rotation handle creates one undoable change
     Given the gardener has a Garden Map named "Rotation garden" with a Growing Area, Bed, and Planting

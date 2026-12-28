@@ -2,6 +2,7 @@ package io.github.wetwicky.gardeno.core
 
 import kotlinx.serialization.Serializable
 import java.util.UUID
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -72,6 +73,7 @@ data class PlantingGroup(
     val heightMeters: Double,
     val memberIds: List<UUID>,
     val guidance: PlantingGuidance? = null,
+    val memberPositions: List<Int> = memberIds.indices.toList(),
 ) {
     init {
         require(count in 1..1000 && columns in 1..count)
@@ -80,6 +82,7 @@ data class PlantingGroup(
         require(count <= columns || betweenRowsMeters != null)
         require(orientationDegrees.isFinite())
         require(widthMeters.isFinite() && widthMeters > 0.0 && heightMeters.isFinite() && heightMeters > 0.0)
+        require(memberPositions.size == memberIds.size && memberPositions.distinct().size == memberPositions.size)
     }
 
     fun position(index: Int): GardenPoint {
@@ -267,18 +270,65 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
         updatePlantingGroup(requireSelectedMap().id, group)
     }
 
-    fun updatePlantingGroup(mapId: UUID, group: PlantingGroup) {
-        applyMapEdit(mapId) { map -> map.withUpdatedPlantingGroup(group) }
+    fun updatePlantingGroup(mapId: UUID, group: PlantingGroup, confirmOccupiedRemoval: Boolean = false) {
+        applyMapEdit(mapId) { map -> map.withUpdatedPlantingGroup(group, confirmOccupiedRemoval) }
     }
 
-    private fun GardenMap.withUpdatedPlantingGroup(group: PlantingGroup): GardenMap {
+    fun removeGroupMember(mapId: UUID, memberId: UUID) {
+        leaveGroup(mapId, memberId, delete = true)
+    }
+
+    fun detachGroupMember(mapId: UUID, memberId: UUID) {
+        leaveGroup(mapId, memberId, delete = false)
+    }
+
+    private fun leaveGroup(mapId: UUID, memberId: UUID, delete: Boolean) {
+        applyMapEdit(mapId) { map ->
+            val group = map.plantingGroups.first { memberId in it.memberIds }
+            val index = group.memberIds.indexOf(memberId)
+            map.copy(
+                plantings = if (delete) map.plantings.filterNot { it.id == memberId } else map.plantings,
+                plantingGroups = map.plantingGroups.map {
+                    if (it.id == group.id) it.copy(
+                        memberIds = it.memberIds.filterIndexed { i, _ -> i != index },
+                        memberPositions = it.memberPositions.filterIndexed { i, _ -> i != index },
+                    ) else it
+                },
+            )
+        }
+    }
+
+    fun resetGroupLayout(mapId: UUID, groupId: UUID) {
+        applyMapEdit(mapId) { map ->
+            val group = map.plantingGroups.first { it.id == groupId }
+            val existing = group.memberPositions.zip(group.memberIds).toMap()
+            val ids = (0 until group.count).map { existing[it] ?: UUID.randomUUID() }
+            val members = ids.mapIndexed { index, id ->
+                Planting(id, group.bedId, group.cropId, group.position(index), group.widthMeters, group.heightMeters, group.guidance,
+                    guidanceOffsetDegrees = group.orientationDegrees)
+            }
+            map.copy(
+                plantings = map.plantings.filterNot { it.id in group.memberIds } + members,
+                plantingGroups = map.plantingGroups.map {
+                    if (it.id == groupId) it.copy(memberIds = ids, memberPositions = ids.indices.toList()) else it
+                },
+            )
+        }
+    }
+
+    private fun GardenMap.withUpdatedPlantingGroup(group: PlantingGroup, confirmOccupiedRemoval: Boolean): GardenMap {
         val map = this
         val old = map.plantingGroups.first { it.id == group.id }
-        require(group.bedId == old.bedId && group.cropId == old.cropId && group.memberIds == old.memberIds && group.guidance == old.guidance)
-        val ids = old.memberIds.take(group.count) + (old.memberIds.size until group.count).map { UUID.randomUUID() }
-        val updated = group.copy(memberIds = ids)
+        require(group.bedId == old.bedId && group.cropId == old.cropId && group.memberIds == old.memberIds && group.memberPositions == old.memberPositions && group.guidance == old.guidance)
+        require(confirmOccupiedRemoval || old.memberPositions.none { it >= group.count }) {
+            "Removing occupied layout positions requires confirmation."
+        }
+        val kept = old.memberIds.zip(old.memberPositions).filter { it.second < group.count }
+        val added = (old.count until group.count).map { UUID.randomUUID() to it }
+        val entries = kept + added
+        val updated = group.copy(memberIds = entries.map { it.first }, memberPositions = entries.map { it.second })
         val angle = Math.toRadians(group.orientationDegrees - old.orientationDegrees)
-        val members = ids.mapIndexed { index, id ->
+        val members = entries.map { (id, index) ->
             val base = updated.position(index)
             val previous = map.plantings.firstOrNull { it.id == id }
             if (previous == null) {
@@ -342,7 +392,7 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
         state = state.copy(maps = state.maps.map { map -> if (map.id == updated.id) updated else map })
     }
 
-    private fun validateMap(map: GardenMap) {
+    private fun validateMap(map: GardenMap, previous: GardenMap) {
         require(map.growingArea != null || map.beds.isEmpty()) { "Create a Growing Area before adding Beds." }
         require(map.beds.map { it.id }.distinct().size == map.beds.size)
         require(map.plantings.map { it.id }.distinct().size == map.plantings.size)
@@ -357,7 +407,7 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
         val groupedPlantingIds = map.plantingGroups.flatMap { it.memberIds }
         require(groupedPlantingIds.distinct().size == groupedPlantingIds.size)
         require(map.plantingGroups.all { group ->
-            group.memberIds.size == group.count && group.memberIds.all { memberId ->
+            group.memberPositions.all { it in 0 until group.count } && group.memberIds.all { memberId ->
                 map.plantings.count {
                     it.id == memberId && it.bedId == group.bedId && it.cropId == group.cropId
                 } == 1
@@ -365,8 +415,23 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
         })
         require(map.plantings.all { planting ->
             planting.id in groupedPlantingIds ||
-                map.beds.first { it.id == planting.bedId }.polygon.contains(planting.center)
+                map.beds.first { it.id == planting.bedId }.polygon.contains(planting.center) ||
+                previous.plantings.firstOrNull { it.id == planting.id }?.let { old ->
+                    val oldBed = previous.beds.first { it.id == old.bedId }.polygon
+                    val newBed = map.beds.first { it.id == planting.bedId }.polygon
+                    old.bedId == planting.bedId &&
+                        ((old.center == planting.center && previous.plantingGroups.any { planting.id in it.memberIds }) ||
+                            (!oldBed.contains(old.center) && movedWithBed(old.center, planting.center, oldBed, newBed)))
+                } == true
         }) { "Planting center must be inside its Bed." }
+    }
+
+    private fun movedWithBed(old: GardenPoint, updated: GardenPoint, before: GardenPolygon, after: GardenPolygon): Boolean {
+        val dx = updated.xMeters - old.xMeters
+        val dy = updated.yMeters - old.yMeters
+        return before.vertices.size == after.vertices.size && before.vertices.zip(after.vertices).all { (a, b) ->
+            abs((b.xMeters - a.xMeters) - dx) < 1e-9 && abs((b.yMeters - a.yMeters) - dy) < 1e-9
+        }
     }
 
     private fun validateEdit(current: GardenMap, updated: GardenMap) {
@@ -374,7 +439,7 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
         require(updated.name == current.name && updated.displayUnits == current.displayUnits) {
             "Map name and display units are managed separately from geometry edits."
         }
-        validateMap(updated)
+        validateMap(updated, current)
     }
 
     private companion object {
