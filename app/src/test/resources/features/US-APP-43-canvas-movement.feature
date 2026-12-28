@@ -27,6 +27,7 @@ Feature: Move selected Garden Map objects
 
   Scenario: Dragging at a different zoom uses real-world coordinates
     Given the gardener has a Garden Map named "Zoom movement garden" with a Growing Area, Bed, and Planting
+    And the Planting is positioned at one metre north
     When the gardener zooms in and drags the Planting by 0.4 metres
     Then the Planting coordinate is 0.9 metres
 

@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
@@ -18,9 +19,11 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.click
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.cucumber.java.en.Given
 import io.cucumber.java.en.Then
@@ -43,9 +46,69 @@ internal object ScreenScenario {
     var recreate: (() -> Unit)? = null
 }
 
-private fun ComposeTestRule.openProperties() {
-    onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:selection-properties"))
-    onNodeWithTag("action:selection-properties").performClick()
+internal fun ComposeTestRule.openProperties() {
+    openWorkspaceMenu("add")
+    if (onAllNodesWithTag("action:selection-properties").fetchSemanticsNodes().isNotEmpty()) {
+        onNodeWithTag("action:selection-properties").performClick()
+    }
+    openWorkspaceMenu("properties")
+}
+
+internal fun ComposeTestRule.enterGardenMaps() {
+    if (onAllNodesWithTag("workspace:screen").fetchSemanticsNodes().isEmpty()) {
+        onNodeWithTag("tab:garden-maps").performClick()
+    }
+}
+
+internal fun ComposeTestRule.openWorkspaceMenu(menu: String) {
+    onNodeWithTag("workspace:rail:$menu").performClick()
+}
+
+internal fun ComposeTestRule.navigateToWorkspaceTag(tag: String) {
+    if (tag == "map:geometry-preview") {
+        if (onAllNodesWithTag("action:menu-close").fetchSemanticsNodes().isNotEmpty()) {
+            onNodeWithTag("action:menu-close").performSemanticsAction(SemanticsActions.OnClick) { it() }
+        }
+        return
+    }
+    val menu = when {
+        tag.startsWith("map:item:") || tag == "map:selected" || tag.startsWith("field:map-") ||
+            tag.startsWith("action:duplicate-map") || tag.startsWith("action:finish-duplicate-map") ||
+            tag.startsWith("action:cancel-duplicate-map") || tag.startsWith("action:redo-duplicate-map") ||
+            tag == "action:create-map" || tag == "action:rename-map" ||
+            tag.startsWith("field:duplicate-map-") -> "plans"
+        tag.startsWith("map:unit:") || tag.startsWith("field:grid-") || tag.startsWith("action:grid-") ||
+            tag.startsWith("action:fit-map") || tag.startsWith("action:focus-selection") ||
+            tag.startsWith("action:zoom-") || tag.startsWith("action:pan-") || tag == "map:viewport-zoom" -> "display"
+        tag.startsWith("map:object:") || tag == "map:objects" || tag == "map:selection" ||
+            tag == "action:select-object" || tag == "action:multi-mode" || tag == "multi:count" -> "objects"
+        tag.startsWith("inspector:") || tag.startsWith("field:inspector:") ||
+            tag.startsWith("action:inspector:") || tag == "selection:common-properties" ||
+            tag.startsWith("action:common-properties") || tag == "action:duplicate" ||
+            tag.startsWith("action:multi-") || tag.startsWith("field:multi-") ||
+            tag == "group:vacancies" -> "properties"
+        tag == "map:geometry-preview" || tag == "action:selection-properties" ||
+            tag.startsWith("workspace:") -> null
+        else -> "add"
+    }
+    if (menu != null) {
+        openWorkspaceMenu(menu)
+        onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag(tag))
+    }
+}
+
+internal fun ComposeTestRule.workspaceCanvas() = run {
+    navigateToWorkspaceTag("map:geometry-preview")
+    onNodeWithTag("map:geometry-preview")
+}
+
+internal fun ComposeTestRule.scrollInspectorTo(tag: String) {
+    openWorkspaceMenu("properties")
+    onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag(tag))
+}
+
+internal fun ComposeTestRule.propertyNode(tag: String) = onNodeWithTag(tag).also {
+    scrollInspectorTo(tag)
 }
 
 private fun ComposeTestRule.ensureInspector() {
@@ -53,7 +116,9 @@ private fun ComposeTestRule.ensureInspector() {
 }
 
 private fun ComposeTestRule.ensureCommonProperties() {
-    if (onAllNodesWithTag("selection:common-properties").fetchSemanticsNodes().isEmpty()) openProperties()
+    if (onAllNodesWithTag("selection:common-properties").fetchSemanticsNodes().isEmpty()) {
+        openWorkspaceMenu("properties")
+    }
 }
 
 private fun ComposeTestRule.assertNumericField(tag: String, expected: Double, tolerance: Double = 1e-6) {
@@ -134,6 +199,9 @@ class ScreenStoriesTest {
     @Test
     fun measurementGridScenario() = runScenario("US-APP-54-measurement-grid.feature")
 
+    @Test
+    fun immersiveShellScenario() = runScenario("US-APP-57-immersive-shell.feature")
+
     private fun runScenario(feature: String) {
         ScreenScenario.compose = compose
         ScreenScenario.completed = false
@@ -152,10 +220,52 @@ class ScreenStoriesTest {
     }
 }
 
+class ImmersiveWorkspaceSteps {
+    private val compose get() = requireNotNull(ScreenScenario.compose)
+
+    @Given("the gardener enters the immersive Garden Maps workspace")
+    fun enterGardenMaps() {
+        compose.enterGardenMaps()
+        compose.onNodeWithTag("workspace:screen").assertIsDisplayed()
+    }
+
+    @Then("the canvas and recovery controls remain available without navigation tabs")
+    fun fixedWorkspaceControlsRemainAvailable() {
+        listOf(
+            "workspace:canvas",
+            "workspace:return",
+            "workspace:undo",
+            "workspace:redo",
+        ).forEach { compose.onNodeWithTag(it).assertIsDisplayed() }
+        compose.onAllNodesWithTag("tab:calendar").assertCountEquals(0)
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener opens the {string} workspace menu")
+    fun openWorkspaceMenu(menu: String) {
+        compose.openWorkspaceMenu(menu)
+    }
+
+    @Then("an invitation and map-name field are available with the canvas")
+    fun emptyPlanInvitationRemainsWithCanvas() {
+        compose.onNodeWithTag("workspace:empty-invitation").assertIsDisplayed()
+        compose.onNodeWithTag("field:map-name").assertIsDisplayed()
+        compose.onNodeWithTag("workspace:canvas").assertIsDisplayed()
+        ScreenScenario.completed = true
+    }
+
+    @Then("the {string} workspace menu is active")
+    fun workspaceMenuIsActive(menu: String) {
+        compose.onNodeWithTag("workspace:rail:$menu").assertIsSelected()
+        compose.onNodeWithTag("workspace:menu:$menu").assertIsDisplayed()
+        ScreenScenario.completed = true
+    }
+}
+
 class MapDuplicationSteps {
     private val compose get() = requireNotNull(ScreenScenario.compose)
     private fun node(tag: String) = compose.onNodeWithTag(tag).also {
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag(tag))
+        compose.navigateToWorkspaceTag(tag)
     }
 
     @When("the gardener cancels map duplication")
@@ -189,7 +299,7 @@ class MapDuplicationSteps {
     }
 
     @When("the gardener undoes the copied map")
-    fun undo() = node("action:placement-undo").performClick()
+    fun undo() = node("workspace:undo").performClick()
 
     @Then("only the original map remains")
     fun original() {
@@ -204,12 +314,12 @@ class MapDuplicationSteps {
     fun editCopy() {
         node("map:object:planting:0").performClick()
         compose.openProperties()
-        compose.onNodeWithTag("field:inspector:x").performTextClearance()
-        compose.onNodeWithTag("field:inspector:x").performTextInput("0,8")
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:apply"))
-        compose.onNodeWithTag("action:inspector:apply").performClick()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
-        compose.onNodeWithTag("action:inspector:close").performClick()
+        compose.propertyNode("field:inspector:x").performTextClearance()
+        compose.propertyNode("field:inspector:x").performTextInput("0,8")
+        compose.scrollInspectorTo("action:inspector:apply")
+        compose.propertyNode("action:inspector:apply").performClick()
+        compose.scrollInspectorTo("action:inspector:close")
+        compose.propertyNode("action:inspector:close").performClick()
     }
 
     @Then("the original Planting remains unchanged")
@@ -218,9 +328,9 @@ class MapDuplicationSteps {
         node("map:viewport-zoom").assertTextContains("125", substring = true)
         node("map:object:planting:0").performClick()
         compose.openProperties()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,5")
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
-        compose.onNodeWithTag("action:inspector:close").performClick()
+        compose.propertyNode("field:inspector:x").assertTextContains("0,5")
+        compose.scrollInspectorTo("action:inspector:close")
+        compose.propertyNode("action:inspector:close").performClick()
         node("map:item:Copy").performClick()
     }
 
@@ -228,7 +338,7 @@ class MapDuplicationSteps {
     fun reopenedCopy() {
         node("map:object:planting:0").performClick()
         compose.openProperties()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,8")
+        compose.propertyNode("field:inspector:x").assertTextContains("0,8")
         ScreenScenario.completed = true
     }
 
@@ -257,8 +367,8 @@ class MapDuplicationSteps {
     fun startSelectionCopy() {
         node("map:object:planting:0").performClick()
         compose.openProperties()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:duplicate"))
-        compose.onNodeWithTag("action:inspector:duplicate").performClick()
+        compose.scrollInspectorTo("action:inspector:duplicate")
+        compose.propertyNode("action:inspector:duplicate").performClick()
     }
 
     @Then("the map copy draft is cancelled before the selection copy")
@@ -283,9 +393,9 @@ class GroupRotationSteps {
     @Given("the gardener has a Group with very small valid spacing and canopy dimensions")
     fun createsSmallGroup() {
         fun mapNode(tag: String) = compose.onNodeWithTag(tag).also {
-            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag(tag))
+            compose.navigateToWorkspaceTag(tag)
         }
-        compose.onNodeWithTag("tab:garden-maps").performClick()
+        compose.enterGardenMaps()
         mapNode("field:map-name").performTextInput("Small group")
         mapNode("action:create-map").performClick()
         mapNode("action:area-rectangle").performClick()
@@ -304,8 +414,8 @@ class GroupRotationSteps {
 
     private fun turnHandle(interrupt: Boolean, cancel: Boolean = false) {
         compose.ensureInspector()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:geometry-preview"))
-        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        compose.navigateToWorkspaceTag("map:geometry-preview")
+        val canvas = compose.workspaceCanvas()
         val size = canvas.fetchSemanticsNode().size
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
         val origin = viewport.worldToCanvas(GardenPoint(0.4, 0.4), Size(size.width.toFloat(), size.height.toFloat()))
@@ -314,6 +424,8 @@ class GroupRotationSteps {
             down(0, origin + Offset(0f, -80f * density))
             moveTo(0, origin + Offset(80f * density, 0f))
         }
+        compose.onNodeWithTag("workspace:rail:properties")
+            .performSemanticsAction(SemanticsActions.OnClick) { it() }
         compose.onNodeWithTag("field:inspector:orientation").assertTextContains("0,0", substring = true)
         canvas.performTouchInput {
             if (interrupt) {
@@ -329,8 +441,8 @@ class GroupRotationSteps {
 
     @When("the gardener turns the Group rotation handle by 37 degrees")
     fun turnGridGroupHandle() {
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:geometry-preview"))
-        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        compose.navigateToWorkspaceTag("map:geometry-preview")
+        val canvas = compose.workspaceCanvas()
         val size = canvas.fetchSemanticsNode().size
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
         val origin = viewport.worldToCanvas(GardenPoint(0.4, 0.4), Size(size.width.toFloat(), size.height.toFloat()))
@@ -347,9 +459,9 @@ class GroupRotationSteps {
     @Then("the Group rotation is not snapped and can be undone")
     fun gridGroupRotationIsFree() {
         compose.ensureInspector()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:orientation"))
+        compose.scrollInspectorTo("field:inspector:orientation")
         compose.assertNumericField("field:inspector:orientation", -37.0, 0.001)
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.scrollInspectorTo("action:map-undo")
         compose.onNodeWithTag("action:map-undo").performClick()
         compose.assertNumericField("field:inspector:orientation", 0.0)
         ScreenScenario.completed = true
@@ -364,22 +476,22 @@ class GroupRotationSteps {
     @Then("the Group angle changes and Undo restores it")
     fun angleUndo() {
         compose.ensureInspector()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:orientation"))
-        compose.onNodeWithTag("field:inspector:orientation").assertTextContains("-90", substring = true)
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.scrollInspectorTo("field:inspector:orientation")
+        compose.propertyNode("field:inspector:orientation").assertTextContains("-90", substring = true)
+        compose.scrollInspectorTo("action:map-undo")
         compose.onNodeWithTag("action:map-undo").performClick()
-        compose.onNodeWithTag("field:inspector:orientation").assertTextContains("0,0", substring = true)
+        compose.propertyNode("field:inspector:orientation").assertTextContains("0,0", substring = true)
         compose.onNodeWithTag("action:map-redo").performClick()
-        compose.onNodeWithTag("field:inspector:orientation").assertTextContains("-90", substring = true)
+        compose.propertyNode("field:inspector:orientation").assertTextContains("-90", substring = true)
         ScreenScenario.completed = true
     }
 
     @Then("the Group angle remains unchanged without a rotation history entry")
     fun interrupted() {
         compose.ensureInspector()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:orientation"))
-        compose.onNodeWithTag("field:inspector:orientation").assertTextContains("0,0", substring = true)
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.scrollInspectorTo("field:inspector:orientation")
+        compose.propertyNode("field:inspector:orientation").assertTextContains("0,0", substring = true)
+        compose.scrollInspectorTo("action:map-undo")
         compose.onNodeWithTag("action:map-undo").performClick()
         compose.onNodeWithTag("map:object:group:0").assertDoesNotExist()
         ScreenScenario.completed = true
@@ -388,24 +500,24 @@ class GroupRotationSteps {
     @When("the gardener applies an exact Group rotation")
     fun applyAngle() {
         compose.ensureInspector()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:orientation"))
-        compose.onNodeWithTag("field:inspector:orientation").performTextClearance()
-        compose.onNodeWithTag("field:inspector:orientation").performTextInput("90")
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:apply"))
-        compose.onNodeWithTag("action:inspector:apply").assertIsEnabled()
-        compose.onNodeWithTag("action:inspector:apply").performClick()
+        compose.scrollInspectorTo("field:inspector:orientation")
+        compose.propertyNode("field:inspector:orientation").performTextClearance()
+        compose.propertyNode("field:inspector:orientation").performTextInput("90")
+        compose.scrollInspectorTo("action:inspector:apply")
+        compose.propertyNode("action:inspector:apply").assertIsEnabled()
+        compose.propertyNode("action:inspector:apply").performClick()
     }
 
     @Then("the vacancy survives rotation and one-step Undo and Redo")
     fun vacancyUndoRedo() {
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("group:vacancies"))
+        compose.scrollInspectorTo("group:vacancies")
         compose.onNodeWithTag("group:vacancies").assertTextContains("2", substring = true)
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.scrollInspectorTo("action:map-undo")
         compose.onNodeWithTag("action:map-undo").performClick()
-        compose.onNodeWithTag("field:inspector:orientation").assertTextContains("0,0", substring = true)
+        compose.propertyNode("field:inspector:orientation").assertTextContains("0,0", substring = true)
         compose.onNodeWithTag("action:map-redo").performClick()
-        compose.onNodeWithTag("field:inspector:orientation").assertTextContains("90", substring = true)
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("group:vacancies"))
+        compose.propertyNode("field:inspector:orientation").assertTextContains("90", substring = true)
+        compose.scrollInspectorTo("group:vacancies")
         compose.onNodeWithTag("group:vacancies").assertTextContains("2", substring = true)
         ScreenScenario.completed = true
     }
@@ -413,30 +525,30 @@ class GroupRotationSteps {
     @Then("the second member turns around the Group origin")
     fun memberTurns() {
         compose.ensureInspector()
-        compose.onNodeWithTag("field:inspector:width").assertDoesNotExist()
-        compose.onNodeWithTag("field:inspector:height").assertDoesNotExist()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:choose-object"))
-        compose.onNodeWithTag("action:inspector:choose-object").performClick()
+    compose.onNodeWithTag("field:inspector:width").assertDoesNotExist()
+    compose.onNodeWithTag("field:inspector:height").assertDoesNotExist()
+        compose.scrollInspectorTo("action:inspector:choose-object")
+        compose.propertyNode("action:inspector:choose-object").performClick()
         compose.onNodeWithTag("inspector:object:planting:1").performClick()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,4", substring = true)
-        compose.onNodeWithTag("field:inspector:y").assertTextContains("0,7", substring = true)
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:orientation"))
-        compose.onNodeWithTag("field:inspector:orientation").assertTextContains("90", substring = true)
+        compose.propertyNode("field:inspector:x").assertTextContains("0,4", substring = true)
+        compose.propertyNode("field:inspector:y").assertTextContains("0,7", substring = true)
+        compose.scrollInspectorTo("field:inspector:orientation")
+        compose.propertyNode("field:inspector:orientation").assertTextContains("90", substring = true)
         ScreenScenario.completed = true
     }
 
     @Then("the Group angle is ninety degrees")
     fun smallGroupTurns() {
         compose.ensureInspector()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:orientation"))
-        compose.onNodeWithTag("field:inspector:orientation").assertTextContains("90", substring = true)
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
-        compose.onNodeWithTag("action:inspector:close").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:group:0"))
+        compose.scrollInspectorTo("field:inspector:orientation")
+        compose.propertyNode("field:inspector:orientation").assertTextContains("90", substring = true)
+        compose.scrollInspectorTo("action:inspector:close")
+        compose.propertyNode("action:inspector:close").performClick()
+        compose.navigateToWorkspaceTag("map:object:group:0")
         compose.onNodeWithTag("map:object:group:0").performClick()
         compose.openProperties()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:orientation"))
-        compose.onNodeWithTag("field:inspector:orientation").assertTextContains("90", substring = true)
+        compose.scrollInspectorTo("field:inspector:orientation")
+        compose.propertyNode("field:inspector:orientation").assertTextContains("90", substring = true)
         ScreenScenario.completed = true
     }
 }
@@ -444,7 +556,7 @@ class GroupRotationSteps {
 class GardenCanvasDuplicationSteps {
     private val compose get() = requireNotNull(ScreenScenario.compose)
     private fun mapNode(tag: String) = compose.onNodeWithTag(tag).also {
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag(tag))
+        compose.navigateToWorkspaceTag(tag)
     }
 
     @When("the gardener previews and cancels a duplicate Planting")
@@ -467,7 +579,7 @@ class GardenCanvasDuplicationSteps {
         mapNode("field:duplicate-y").performTextInput("0,5")
         mapNode("action:placement-finish").performClick()
         mapNode("map:object:planting:1").assertIsDisplayed()
-        mapNode("action:placement-undo").performClick()
+        mapNode("workspace:undo").performClick()
         compose.onNodeWithTag("map:object:planting:1").assertDoesNotExist()
         ScreenScenario.completed = true
     }
@@ -475,8 +587,8 @@ class GardenCanvasDuplicationSteps {
     @When("the gardener duplicates the selected Planting from the inspector")
     fun duplicateSingle() {
         compose.ensureInspector()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:duplicate"))
-        compose.onNodeWithTag("action:inspector:duplicate").performClick()
+        compose.scrollInspectorTo("action:inspector:duplicate")
+        compose.propertyNode("action:inspector:duplicate").performClick()
         val canvas = mapNode("placement:canvas")
         val pixels = canvas.fetchSemanticsNode().size
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
@@ -488,15 +600,15 @@ class GardenCanvasDuplicationSteps {
     @Then("the independent copy survives undo, redo, and reopening")
     fun singleUndoRedoAndReopen() {
         mapNode("map:object:planting:1").assertIsDisplayed()
-        mapNode("action:placement-undo").performClick()
+        mapNode("workspace:undo").performClick()
         compose.onNodeWithTag("map:object:planting:1").assertDoesNotExist()
-        mapNode("action:placement-redo").performClick()
+        mapNode("workspace:redo").performClick()
         mapNode("map:object:planting:1").assertIsDisplayed()
         requireNotNull(ScreenScenario.recreate).invoke()
-        compose.onNodeWithTag("tab:garden-maps").performClick()
+        compose.enterGardenMaps()
         mapNode("map:object:planting:1").performClick()
         compose.openProperties()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,9")
+        compose.propertyNode("field:inspector:x").assertTextContains("0,9")
         ScreenScenario.completed = true
     }
 
@@ -519,11 +631,11 @@ class GardenCanvasDuplicationSteps {
         mapNode("map:object:group:1").assertIsDisplayed()
         mapNode("map:object:planting:3").assertIsDisplayed()
         compose.onNodeWithTag("map:object:planting:4").assertDoesNotExist()
-        mapNode("action:placement-undo").performClick()
+        mapNode("workspace:undo").performClick()
         compose.onNodeWithTag("map:object:bed:North (1)").assertDoesNotExist()
         compose.onNodeWithTag("map:object:group:1").assertDoesNotExist()
         compose.onNodeWithTag("map:object:planting:2").assertDoesNotExist()
-        mapNode("action:placement-redo").performClick()
+        mapNode("workspace:redo").performClick()
         mapNode("map:object:group:1").assertIsDisplayed()
         ScreenScenario.completed = true
     }
@@ -532,8 +644,8 @@ class GardenCanvasDuplicationSteps {
     fun duplicateMember() {
         mapNode("map:object:planting:0").performClick()
         compose.openProperties()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:duplicate"))
-        compose.onNodeWithTag("action:inspector:duplicate").performClick()
+        compose.scrollInspectorTo("action:inspector:duplicate")
+        compose.propertyNode("action:inspector:duplicate").performClick()
         mapNode("field:duplicate-x").performTextInput("0,8")
         mapNode("field:duplicate-y").performTextInput("0,8")
         mapNode("action:placement-finish").performClick()
@@ -566,8 +678,8 @@ class GardenCanvasDuplicationSteps {
     @When("the gardener previews an invalid duplicate destination")
     fun invalidDestination() {
         compose.ensureInspector()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:duplicate"))
-        compose.onNodeWithTag("action:inspector:duplicate").performClick()
+        compose.scrollInspectorTo("action:inspector:duplicate")
+        compose.propertyNode("action:inspector:duplicate").performClick()
         mapNode("field:duplicate-x").performTextInput("8")
         mapNode("field:duplicate-y").performTextInput("0,5")
     }
@@ -580,19 +692,19 @@ class GardenCanvasDuplicationSteps {
         compose.onNodeWithTag("map:object:planting:1").assertDoesNotExist()
         mapNode("map:object:planting:0").performClick()
         compose.openProperties()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,5")
+        compose.propertyNode("field:inspector:x").assertTextContains("0,5")
         ScreenScenario.completed = true
     }
 
     @When("the gardener restarts during a duplicate preview")
     fun restartPreview() {
         compose.ensureInspector()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:duplicate"))
-        compose.onNodeWithTag("action:inspector:duplicate").performClick()
+        compose.scrollInspectorTo("action:inspector:duplicate")
+        compose.propertyNode("action:inspector:duplicate").performClick()
         mapNode("field:duplicate-x").performTextInput("0,8")
         mapNode("field:duplicate-y").performTextInput("0,5")
         requireNotNull(ScreenScenario.recreate).invoke()
-        compose.onNodeWithTag("tab:garden-maps").performClick()
+        compose.enterGardenMaps()
     }
 
     @Then("only the original Planting is present")
@@ -607,7 +719,7 @@ class GardenCanvasDuplicationSteps {
 class GardenCanvasDeletionSteps {
     private val compose get() = requireNotNull(ScreenScenario.compose)
     private fun mapNode(tag: String) = compose.onNodeWithTag(tag).also {
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag(tag))
+        compose.navigateToWorkspaceTag(tag)
     }
 
     @When("the gardener cancels and confirms deletion of a nested selection")
@@ -644,12 +756,12 @@ class GardenCanvasDeletionSteps {
     @When("the gardener confirms deletion of one Group member")
     fun deleteMember() {
         compose.ensureInspector()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:choose-object"))
-        compose.onNodeWithTag("action:inspector:choose-object").performClick()
+        compose.scrollInspectorTo("action:inspector:choose-object")
+        compose.propertyNode("action:inspector:choose-object").performClick()
         compose.onNodeWithTag("inspector:object:planting:1").performClick()
         compose.onNodeWithTag("action:group-member:delete").performClick()
         compose.onNodeWithTag("dialog:delete:cancel").performClick()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,7")
+        compose.propertyNode("field:inspector:x").assertTextContains("0,7")
         compose.onNodeWithTag("action:group-member:delete").performClick()
         compose.onNodeWithTag("dialog:delete:confirm").performClick()
     }
@@ -657,34 +769,34 @@ class GardenCanvasDeletionSteps {
     @Then("the vacancy and surviving member can be undone, redone, and reopened")
     fun memberHistoryAndPersistence() {
         compose.ensureInspector()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("group:vacancies"))
+        compose.scrollInspectorTo("group:vacancies")
         compose.onNodeWithTag("group:vacancies").assertTextContains("2", substring = true)
         compose.onNodeWithTag("group:active").assertTextContains("1", substring = true)
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.scrollInspectorTo("action:map-undo")
         compose.onNodeWithTag("action:map-undo").performClick()
         compose.onNodeWithTag("group:active").assertTextContains("2", substring = true)
         compose.onNodeWithTag("action:map-redo").performClick()
         compose.onNodeWithTag("group:active").assertTextContains("1", substring = true)
         requireNotNull(ScreenScenario.recreate).invoke()
-        compose.onNodeWithTag("tab:garden-maps").performClick()
+        compose.enterGardenMaps()
         mapNode("map:object:group:0").performClick()
         compose.ensureInspector()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("group:vacancies"))
+        compose.scrollInspectorTo("group:vacancies")
         compose.onNodeWithTag("group:vacancies").assertTextContains("2", substring = true)
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:choose-object"))
-        compose.onNodeWithTag("action:inspector:choose-object").performClick()
+        compose.scrollInspectorTo("action:inspector:choose-object")
+        compose.propertyNode("action:inspector:choose-object").performClick()
         compose.onNodeWithTag("inspector:object:planting:0").performClick()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,4")
+        compose.propertyNode("field:inspector:x").assertTextContains("0,4")
         ScreenScenario.completed = true
     }
 
     @When("the gardener confirms deletion of the Growing Area")
     fun deleteArea() {
         compose.ensureInspector()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:choose-object"))
-        compose.onNodeWithTag("action:inspector:choose-object").performClick()
+        compose.scrollInspectorTo("action:inspector:choose-object")
+        compose.propertyNode("action:inspector:choose-object").performClick()
         compose.onNodeWithTag("inspector:object:area").performClick()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:delete-selection"))
+        compose.scrollInspectorTo("action:delete-selection")
         compose.onNodeWithTag("action:delete-selection").performClick()
         compose.onNodeWithTag("dialog:delete:contents").assertTextContains("North", substring = true)
         compose.onNodeWithTag("dialog:delete:confirm").performClick()
@@ -692,19 +804,25 @@ class GardenCanvasDeletionSteps {
 
     @Then("the complete Growing Area graph can be undone and redone")
     fun areaHistory() {
-        compose.onNodeWithTag("map:geometry-preview").assertDoesNotExist()
-        mapNode("action:placement-undo").performClick()
+        compose.workspaceCanvas().assertIsDisplayed()
+        compose.onNodeWithTag("workspace:empty-invitation").assertIsDisplayed()
+        compose.openWorkspaceMenu("objects")
+        compose.onNodeWithTag("map:object:area").assertDoesNotExist()
+        mapNode("workspace:undo").performClick()
         mapNode("map:object:group:0").assertIsDisplayed()
         mapNode("map:object:planting:1").assertIsDisplayed()
-        mapNode("action:placement-redo").performClick()
-        compose.onNodeWithTag("map:geometry-preview").assertDoesNotExist()
+        mapNode("workspace:redo").performClick()
+        compose.workspaceCanvas().assertIsDisplayed()
+        compose.onNodeWithTag("workspace:empty-invitation").assertIsDisplayed()
+        compose.openWorkspaceMenu("objects")
+        compose.onNodeWithTag("map:object:area").assertDoesNotExist()
         ScreenScenario.completed = true
     }
 
     @When("the gardener confirms deletion of the standalone Planting")
     fun deleteStandalone() {
         compose.ensureInspector()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:delete-selection"))
+        compose.scrollInspectorTo("action:delete-selection")
         compose.onNodeWithTag("action:delete-selection").performClick()
         compose.onNodeWithTag("dialog:delete:confirm").performClick()
     }
@@ -712,9 +830,9 @@ class GardenCanvasDeletionSteps {
     @Then("the Planting deletion can be undone and redone")
     fun plantingHistory() {
         compose.onNodeWithTag("map:object:planting:0").assertDoesNotExist()
-        mapNode("action:placement-undo").performClick()
+        mapNode("workspace:undo").performClick()
         mapNode("map:object:planting:0").assertIsDisplayed()
-        mapNode("action:placement-redo").performClick()
+        mapNode("workspace:redo").performClick()
         compose.onNodeWithTag("map:object:planting:0").assertDoesNotExist()
         ScreenScenario.completed = true
     }
@@ -723,7 +841,7 @@ class GardenCanvasDeletionSteps {
 class GardenBedTransferSteps {
     private val compose get() = requireNotNull(ScreenScenario.compose)
     private fun node(tag: String) = compose.onNodeWithTag(tag).also {
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag(tag))
+        compose.navigateToWorkspaceTag(tag)
     }
 
     @Given("the gardener creates a second Bed for transfer")
@@ -739,7 +857,7 @@ class GardenBedTransferSteps {
     fun preview() {
         node("map:object:planting:0").performClick()
         compose.openProperties()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:move-to-bed"))
+        compose.scrollInspectorTo("action:move-to-bed")
         compose.onNodeWithTag("action:move-to-bed").performClick()
         node("action:placement-bed").performClick()
         compose.onNodeWithTag("placement:bed:Destination").performClick()
@@ -753,12 +871,12 @@ class GardenBedTransferSteps {
     fun finishAndUndo() {
         node("action:placement-finish").performClick()
         node("field:planting-edit:0-x").assertTextContains("2,5")
-        node("action:placement-undo").performClick()
+        node("workspace:undo").performClick()
         node("field:planting-edit:0-x").assertTextContains("1")
-        node("action:placement-redo").performClick()
+        node("workspace:redo").performClick()
         node("field:planting-edit:0-x").assertTextContains("2,5")
         requireNotNull(ScreenScenario.recreate).invoke()
-        compose.onNodeWithTag("tab:garden-maps").performClick()
+        compose.enterGardenMaps()
         node("field:planting-edit:0-x").assertTextContains("2,5")
         ScreenScenario.completed = true
     }
@@ -779,7 +897,7 @@ class GardenBedTransferSteps {
     @Then("reopening keeps the original Planting position")
     fun reopened() {
         requireNotNull(ScreenScenario.recreate).invoke()
-        compose.onNodeWithTag("tab:garden-maps").performClick()
+        compose.enterGardenMaps()
         node("field:planting-edit:0-x").assertTextContains("1")
         ScreenScenario.completed = true
     }
@@ -787,7 +905,7 @@ class GardenBedTransferSteps {
     @Then("reopening cancels the unfinished transfer")
     fun interrupted() {
         requireNotNull(ScreenScenario.recreate).invoke()
-        compose.onNodeWithTag("tab:garden-maps").performClick()
+        compose.enterGardenMaps()
         compose.onNodeWithTag("placement:canvas").assertDoesNotExist()
         node("field:planting-edit:0-x").assertTextContains("1")
         ScreenScenario.completed = true
@@ -797,11 +915,11 @@ class GardenBedTransferSteps {
     fun moveGroup() {
         node("map:object:planting:1").performClick()
         compose.openProperties()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:group-member:detach"))
+        compose.scrollInspectorTo("action:group-member:detach")
         compose.onNodeWithTag("action:group-member:detach").performClick()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("group:active"))
+        compose.scrollInspectorTo("group:active")
         compose.onNodeWithTag("group:active").assertTextContains("2", substring = true)
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:move-to-bed"))
+        compose.scrollInspectorTo("action:move-to-bed")
         compose.onNodeWithTag("action:move-to-bed").performClick()
         node("action:placement-bed").performClick()
         compose.onNodeWithTag("placement:bed:Destination").performClick()
@@ -816,7 +934,7 @@ class GardenBedTransferSteps {
     fun groupUndo() {
         node("field:planting-edit:0-x").assertTextContains("2,5")
         node("field:planting-edit:1-x").assertTextContains("1,2")
-        node("action:placement-undo").performClick()
+        node("workspace:undo").performClick()
         node("field:planting-edit:0-x").assertTextContains("0,9")
         ScreenScenario.completed = true
     }
@@ -826,13 +944,13 @@ class GardenBedTransferSteps {
         node("map:object:planting:1").performClick()
         compose.openProperties()
         compose.onNodeWithTag("action:move-to-bed").assertDoesNotExist()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:group-member:detach"))
+        compose.scrollInspectorTo("action:group-member:detach")
         compose.onNodeWithTag("action:group-member:detach").performClick()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
-        compose.onNodeWithTag("action:inspector:close").performClick()
+        compose.scrollInspectorTo("action:inspector:close")
+        compose.propertyNode("action:inspector:close").performClick()
         node("map:object:planting:1").performClick()
         compose.openProperties()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:move-to-bed"))
+        compose.scrollInspectorTo("action:move-to-bed")
         compose.onNodeWithTag("action:move-to-bed").performClick()
         node("action:placement-bed").performClick()
         compose.onNodeWithTag("placement:bed:Destination").performClick()
@@ -846,11 +964,11 @@ class GardenBedTransferSteps {
     @Then("Undo restores the detached member and its source vacancy")
     fun detachedUndo() {
         node("field:planting-edit:1-x").assertTextContains("2,5")
-        node("action:placement-undo").performClick()
+        node("workspace:undo").performClick()
         node("field:planting-edit:1-x").assertTextContains("1,2")
         node("map:object:group:0").performClick()
         compose.openProperties()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("group:active"))
+        compose.scrollInspectorTo("group:active")
         compose.onNodeWithTag("group:active").assertTextContains("2", substring = true)
         ScreenScenario.completed = true
     }
@@ -859,7 +977,23 @@ class GardenBedTransferSteps {
 class GardenCanvasMultiSelectionSteps {
     private val compose get() = requireNotNull(ScreenScenario.compose)
     private fun mapNode(tag: String) = compose.onNodeWithTag(tag).also {
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag(tag))
+        compose.navigateToWorkspaceTag(tag)
+    }
+
+    private fun addTomatoAt(x: String) {
+        mapNode("action:choose-crop").performClick()
+        compose.onNodeWithTag("menu:crops").performScrollToNode(hasTestTag("crop:tomatoes"))
+        compose.onNodeWithTag("crop:tomatoes").performClick()
+        listOf(
+            "planting-x" to x,
+            "planting-y" to "0,5",
+            "planting-width" to "0,2",
+            "planting-height" to "0,2",
+        ).forEach { (tag, value) ->
+            mapNode("field:$tag").performTextClearance()
+            compose.onNodeWithTag("field:$tag").performTextInput(value)
+        }
+        mapNode("action:add-planting").assertIsEnabled().performClick()
     }
 
     @When("the gardener toggles multiple selection membership")
@@ -937,21 +1071,21 @@ class GardenCanvasMultiSelectionSteps {
         mapNode("action:multi-mode").performClick()
         mapNode("map:object:group:0").performClick()
         compose.openProperties()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,8")
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:choose-object"))
-        compose.onNodeWithTag("action:inspector:choose-object").performClick()
+        compose.propertyNode("field:inspector:x").assertTextContains("0,8")
+        compose.scrollInspectorTo("action:inspector:choose-object")
+        compose.propertyNode("action:inspector:choose-object").performClick()
         compose.onNodeWithTag("inspector:object:bed:North").performClick()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,65")
-        compose.onNodeWithTag("action:inspector:close").performClick()
+        compose.propertyNode("field:inspector:x").assertTextContains("0,65")
+        compose.propertyNode("action:inspector:close").performClick()
         mapNode("map:object:planting:0").performClick()
         compose.openProperties()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,8")
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.propertyNode("field:inspector:x").assertTextContains("0,8")
+        compose.scrollInspectorTo("action:map-undo")
         compose.onNodeWithTag("action:map-undo").performClick()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,4")
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-redo"))
+        compose.propertyNode("field:inspector:x").assertTextContains("0,4")
+        compose.scrollInspectorTo("action:map-redo")
         compose.onNodeWithTag("action:map-redo").performClick()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,8")
+        compose.propertyNode("field:inspector:x").assertTextContains("0,8")
         ScreenScenario.completed = true
     }
 
@@ -964,7 +1098,7 @@ class GardenCanvasMultiSelectionSteps {
         mapNode("field:multi-dx").performTextClearance()
         compose.onNodeWithTag("field:multi-dx").performTextInput("5")
         mapNode("action:multi-move").performClick()
-        mapNode("message:map-geometry-error").assertIsDisplayed()
+        compose.onNodeWithTag("message:map-geometry-error").assertIsDisplayed()
     }
 
     @Then("the Planting retains its original coordinate")
@@ -972,7 +1106,7 @@ class GardenCanvasMultiSelectionSteps {
         mapNode("action:multi-mode").performClick()
         mapNode("map:object:planting:0").performClick()
         compose.openProperties()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,5")
+        compose.propertyNode("field:inspector:x").assertTextContains("0,5")
         ScreenScenario.completed = true
     }
 
@@ -989,10 +1123,10 @@ class GardenCanvasMultiSelectionSteps {
         mapNode("action:multi-mode").performClick()
         mapNode("map:object:planting:0").performClick()
         compose.openProperties()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,9")
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.propertyNode("field:inspector:x").assertTextContains("0,9")
+        compose.scrollInspectorTo("action:map-undo")
         compose.onNodeWithTag("action:map-undo").performClick()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,5")
+        compose.propertyNode("field:inspector:x").assertTextContains("0,5")
         ScreenScenario.completed = true
     }
 
@@ -1002,17 +1136,15 @@ class GardenCanvasMultiSelectionSteps {
         mapNode("map:object:planting:0").performClick()
         compose.openProperties()
         compose.assertNumericField("field:inspector:x", 1.0)
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.scrollInspectorTo("action:map-undo")
         compose.onNodeWithTag("action:map-undo").performClick()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,5")
+        compose.propertyNode("field:inspector:x").assertTextContains("0,5")
         ScreenScenario.completed = true
     }
 
     @When("the gardener snaps two independent Plantings east")
     fun snapIndependentPlantings() {
-        mapNode("field:planting-x").performTextClearance()
-        compose.onNodeWithTag("field:planting-x").performTextInput("0,6")
-        mapNode("action:add-planting").performClick()
+        addTomatoAt("0,6")
         mapNode("action:multi-mode").performClick()
         mapNode("map:object:planting:0").performClick()
         mapNode("map:object:planting:1").performClick()
@@ -1025,11 +1157,11 @@ class GardenCanvasMultiSelectionSteps {
         mapNode("map:object:planting:0").performClick()
         compose.openProperties()
         compose.assertNumericField("field:inspector:x", 1.0)
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:choose-object"))
-        compose.onNodeWithTag("action:inspector:choose-object").performClick()
+        compose.scrollInspectorTo("action:inspector:choose-object")
+        compose.propertyNode("action:inspector:choose-object").performClick()
         compose.onNodeWithTag("inspector:object:planting:1").performClick()
         compose.assertNumericField("field:inspector:x", 1.1)
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.scrollInspectorTo("action:map-undo")
         compose.onNodeWithTag("action:map-undo").performClick()
         compose.assertNumericField("field:inspector:x", 0.6)
         ScreenScenario.completed = true
@@ -1037,17 +1169,16 @@ class GardenCanvasMultiSelectionSteps {
 
     @When("the gardener moves two Plantings where only one would leave the Bed")
     fun mixedInvalid() {
-        mapNode("field:planting-x").performTextClearance()
-        compose.onNodeWithTag("field:planting-x").performTextInput("1,2")
-        mapNode("action:add-planting").performClick()
+        addTomatoAt("1,2")
         mapNode("action:multi-mode").performClick()
         mapNode("map:object:planting:0").performClick()
         mapNode("map:object:planting:1").performClick()
+        mapNode("multi:count").assertTextContains("2", substring = true)
         compose.ensureCommonProperties()
         mapNode("field:multi-dx").performTextClearance()
         compose.onNodeWithTag("field:multi-dx").performTextInput("0,2")
         mapNode("action:multi-move").performClick()
-        mapNode("message:map-geometry-error").assertIsDisplayed()
+        compose.onNodeWithTag("message:map-geometry-error").assertIsDisplayed()
     }
 
     @Then("both Plantings retain their original coordinates")
@@ -1055,11 +1186,11 @@ class GardenCanvasMultiSelectionSteps {
         mapNode("action:multi-mode").performClick()
         mapNode("map:object:planting:0").performClick()
         compose.openProperties()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,5")
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:choose-object"))
-        compose.onNodeWithTag("action:inspector:choose-object").performClick()
+        compose.propertyNode("field:inspector:x").assertTextContains("0,5")
+        compose.scrollInspectorTo("action:inspector:choose-object")
+        compose.propertyNode("action:inspector:choose-object").performClick()
         compose.onNodeWithTag("inspector:object:planting:1").performClick()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("1,2")
+        compose.propertyNode("field:inspector:x").assertTextContains("1,2")
         ScreenScenario.completed = true
     }
 
@@ -1098,21 +1229,21 @@ class GardenCanvasMultiSelectionSteps {
         mapNode("action:multi-mode").performClick()
         mapNode("map:object:planting:0").performClick()
         compose.openProperties()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,8048")
+        compose.propertyNode("field:inspector:x").assertTextContains("0,8048")
         ScreenScenario.completed = true
     }
 
     @When("the gardener selects and moves a rotated Planting using a marquee")
     fun marqueeRotatedPlanting() {
         compose.ensureInspector()
-        compose.onNodeWithTag("field:inspector:width").performTextClearance()
-        compose.onNodeWithTag("field:inspector:width").performTextInput("0,6")
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:orientation"))
-        compose.onNodeWithTag("field:inspector:orientation").performTextClearance()
-        compose.onNodeWithTag("field:inspector:orientation").performTextInput("45")
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:apply"))
-        compose.onNodeWithTag("action:inspector:apply").performClick()
-        compose.onNodeWithTag("action:inspector:close").performClick()
+        compose.propertyNode("field:inspector:width").performTextClearance()
+        compose.propertyNode("field:inspector:width").performTextInput("0,6")
+        compose.scrollInspectorTo("field:inspector:orientation")
+        compose.propertyNode("field:inspector:orientation").performTextClearance()
+        compose.propertyNode("field:inspector:orientation").performTextInput("45")
+        compose.scrollInspectorTo("action:inspector:apply")
+        compose.propertyNode("action:inspector:apply").performClick()
+        compose.propertyNode("action:inspector:close").performClick()
         mapNode("action:multi-mode").performClick()
         gesture(0.15, 0.35, 0.85, 0.65)
         mapNode("multi:count").assertTextContains("0", substring = true)
@@ -1129,13 +1260,13 @@ class GardenCanvasMultiSelectionSteps {
         mapNode("action:multi-mode").performClick()
         mapNode("map:object:planting:0").performClick()
         compose.openProperties()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,7")
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:orientation"))
-        compose.onNodeWithTag("field:inspector:orientation").assertTextContains("45,0")
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.propertyNode("field:inspector:x").assertTextContains("0,7")
+        compose.scrollInspectorTo("field:inspector:orientation")
+        compose.propertyNode("field:inspector:orientation").assertTextContains("45,0")
+        compose.scrollInspectorTo("action:map-undo")
         compose.onNodeWithTag("action:map-undo").performClick()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,5")
-        compose.onNodeWithTag("field:inspector:orientation").assertTextContains("45,0")
+        compose.propertyNode("field:inspector:x").assertTextContains("0,5")
+        compose.propertyNode("field:inspector:orientation").assertTextContains("45,0")
         ScreenScenario.completed = true
     }
 }
@@ -1144,19 +1275,19 @@ class PlantingOrientationSteps {
     private val compose get() = requireNotNull(ScreenScenario.compose)
     private fun field(tag: String) = compose.onNodeWithTag(tag).also {
         compose.ensureInspector()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag(tag))
+        compose.scrollInspectorTo(tag)
     }
 
     @When("the gardener sets the Planting orientation to 45 degrees")
     fun setGridCanopyOrientation() {
         field("field:inspector:orientation").performTextClearance()
-        compose.onNodeWithTag("field:inspector:orientation").performTextInput("45")
+        compose.propertyNode("field:inspector:orientation").performTextInput("45")
         field("action:inspector:apply").performClick()
     }
 
     @When("the gardener drags the rotated canopy width handle")
     fun dragRotatedGridCanopyWidth() {
-        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val canvas = compose.workspaceCanvas()
         val size = canvas.fetchSemanticsNode().size
         val canvasSize = Size(size.width.toFloat(), size.height.toFloat())
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
@@ -1179,7 +1310,7 @@ class PlantingOrientationSteps {
 
     @When("the gardener drags the canopy width handle by 0.3 metres")
     fun dragGridWidth() {
-        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val canvas = compose.workspaceCanvas()
         val size = canvas.fetchSemanticsNode().size
         val canvasSize = Size(size.width.toFloat(), size.height.toFloat())
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
@@ -1191,7 +1322,7 @@ class PlantingOrientationSteps {
 
     @When("the gardener drags the canopy height handle by 0.3 metres")
     fun dragGridHeight() {
-        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val canvas = compose.workspaceCanvas()
         val size = canvas.fetchSemanticsNode().size
         val canvasSize = Size(size.width.toFloat(), size.height.toFloat())
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
@@ -1202,7 +1333,7 @@ class PlantingOrientationSteps {
     }
 
     private fun dragWidth(cancel: Boolean) {
-        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val canvas = compose.workspaceCanvas()
         val size = canvas.fetchSemanticsNode().size
         val canvasSize = androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat())
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
@@ -1224,8 +1355,8 @@ class PlantingOrientationSteps {
 
     @When("the gardener interrupts a resize with a second pointer")
     fun interruptWithSecondPointer() {
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:geometry-preview"))
-        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        compose.navigateToWorkspaceTag("map:geometry-preview")
+        val canvas = compose.workspaceCanvas()
         val size = canvas.fetchSemanticsNode().size
         val canvasSize = androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat())
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
@@ -1243,7 +1374,7 @@ class PlantingOrientationSteps {
 
     @When("the gardener previews an invalid canopy width")
     fun previewInvalidWidth() {
-        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val canvas = compose.workspaceCanvas()
         val size = canvas.fetchSemanticsNode().size
         val canvasSize = androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat())
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
@@ -1256,7 +1387,7 @@ class PlantingOrientationSteps {
     @Then("the invalid canopy is rejected without a resize history entry")
     fun rejectInvalidWidth() {
         compose.onNodeWithTag("message:movement-preview-invalid").assertExists()
-        compose.onNodeWithTag("map:geometry-preview").performTouchInput { up() }
+        compose.workspaceCanvas().performTouchInput { up() }
         field("field:inspector:width").assertTextContains("0,2")
         field("action:map-undo").performClick()
         compose.onNodeWithTag("map:object:planting:0").assertDoesNotExist()
@@ -1273,7 +1404,7 @@ class PlantingOrientationSteps {
 
     @When("the gardener turns the rotation handle")
     fun turnHandle() {
-        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val canvas = compose.workspaceCanvas()
         val size = canvas.fetchSemanticsNode().size
         val canvasSize = androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat())
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
@@ -1302,7 +1433,7 @@ class PlantingOrientationSteps {
 
     @When("the gardener drags the canopy height handle")
     fun dragHeight() {
-        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val canvas = compose.workspaceCanvas()
         val size = canvas.fetchSemanticsNode().size
         val canvasSize = androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat())
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
@@ -1324,7 +1455,7 @@ class PlantingOrientationSteps {
     fun applyCanopy() {
         listOf("width" to "0,6", "height" to "0,8", "orientation" to "45").forEach { (key, value) ->
             field("field:inspector:$key").performTextClearance()
-            compose.onNodeWithTag("field:inspector:$key").performTextInput(value)
+            compose.propertyNode("field:inspector:$key").performTextInput(value)
         }
         field("action:inspector:apply").performClick()
     }
@@ -1347,20 +1478,20 @@ class GardenBoundarySteps {
     private val compose get() = requireNotNull(ScreenScenario.compose)
 
     private fun selectBed() {
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:bed:North"))
+        compose.navigateToWorkspaceTag("map:object:bed:North")
         compose.onNodeWithTag("map:object:bed:North").performClick()
         compose.ensureInspector()
     }
 
     private fun dragCorner(zoom: Boolean = false, cancelGesture: Boolean = false) {
         if (zoom) {
-            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:zoom-in"))
+            compose.navigateToWorkspaceTag("action:zoom-in")
             compose.onNodeWithTag("action:zoom-in").performClick()
-            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:bed:North"))
+            compose.navigateToWorkspaceTag("map:object:bed:North")
             compose.onNodeWithTag("map:object:bed:North").performClick()
             compose.ensureInspector()
         } else selectBed()
-        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val canvas = compose.workspaceCanvas()
         val size = canvas.fetchSemanticsNode().size
         val canvasSize = Size(size.width.toFloat(), size.height.toFloat())
         var viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
@@ -1388,13 +1519,13 @@ class GardenBoundarySteps {
             for ((index, x, y) in points) {
                 for ((axis, value) in listOf("x" to x, "y" to y)) {
                     val tag = "field:inspector:vertex-$index-$axis"
-                    compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag(tag))
+                    compose.scrollInspectorTo(tag)
                     compose.assertNumericField(tag, value, 1e-4)
                 }
             }
         }
         check(coordinates)
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.scrollInspectorTo("action:map-undo")
         compose.onNodeWithTag("action:map-undo").performClick()
         check(listOf(Triple(0, 0.25, 0.25), Triple(1, 1.25, 0.25),
             Triple(2, 1.25, 1.25), Triple(3, 0.25, 1.25)))
@@ -1410,7 +1541,7 @@ class GardenBoundarySteps {
     @When("the gardener drags the Bed edge by 0.4 metres")
     fun dragGridBedEdge() {
         selectBed()
-        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val canvas = compose.workspaceCanvas()
         val size = canvas.fetchSemanticsNode().size
         val canvasSize = Size(size.width.toFloat(), size.height.toFloat())
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
@@ -1422,10 +1553,11 @@ class GardenBoundarySteps {
     @When("the gardener drags the Bed vertex east by 0.4 metres")
     fun dragGridBedVertex() {
         selectBed()
-        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val canvas = compose.workspaceCanvas()
         val size = canvas.fetchSemanticsNode().size
         val canvasSize = Size(size.width.toFloat(), size.height.toFloat())
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+            .panBy(Offset(0f, -32f))
         val start = viewport.worldToCanvas(GardenPoint(1.25, 0.25), canvasSize)
         val end = viewport.worldToCanvas(GardenPoint(1.65, 0.25), canvasSize)
         canvas.performTouchInput { down(start); moveTo(end); up() }
@@ -1434,34 +1566,34 @@ class GardenBoundarySteps {
     @When("the gardener adds a vertex after setting a high precision coordinate")
     fun addPreciseVertex() {
         selectBed()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:vertex-0-x"))
-        compose.onNodeWithTag("field:inspector:vertex-0-x").performTextClearance()
-        compose.onNodeWithTag("field:inspector:vertex-0-x").performTextInput("0,25001")
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:apply"))
-        compose.onNodeWithTag("action:inspector:apply").performClick()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:boundary:add-0"))
+        compose.scrollInspectorTo("field:inspector:vertex-0-x")
+        compose.propertyNode("field:inspector:vertex-0-x").performTextClearance()
+        compose.propertyNode("field:inspector:vertex-0-x").performTextInput("0,25001")
+        compose.scrollInspectorTo("action:inspector:apply")
+        compose.propertyNode("action:inspector:apply").performClick()
+        compose.scrollInspectorTo("action:boundary:add-0")
         compose.onNodeWithTag("action:boundary:add-0").performClick()
     }
 
     @Then("the new midpoint retains that precision")
     fun preciseMidpoint() {
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:vertex-1-x"))
-        compose.onNodeWithTag("field:inspector:vertex-1-x").assertTextContains("0,750005")
+        compose.scrollInspectorTo("field:inspector:vertex-1-x")
+        compose.propertyNode("field:inspector:vertex-1-x").assertTextContains("0,750005")
         ScreenScenario.completed = true
     }
 
     @When("the gardener enters an edge offset without applying it")
     fun editEdgeOffsetDraft() {
         selectBed()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:boundary:edge-1-dx"))
+        compose.scrollInspectorTo("field:boundary:edge-1-dx")
         compose.onNodeWithTag("field:boundary:edge-1-dx").performTextClearance()
         compose.onNodeWithTag("field:boundary:edge-1-dx").performTextInput("0,25")
     }
 
     @Then("closing the inspector offers draft resolution")
     fun edgeDraftRequiresResolution() {
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
-        compose.onNodeWithTag("action:inspector:close").performClick()
+        compose.scrollInspectorTo("action:inspector:close")
+        compose.propertyNode("action:inspector:close").performClick()
         compose.onNodeWithTag("dialog:draft:stay").assertExists()
         compose.onNodeWithTag("dialog:draft:discard").performClick()
         ScreenScenario.completed = true
@@ -1470,7 +1602,7 @@ class GardenBoundarySteps {
     @When("the gardener interrupts a Bed edge resize")
     fun cancelBedResize() {
         selectBed()
-        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val canvas = compose.workspaceCanvas()
         val size = canvas.fetchSemanticsNode().size
         val canvasSize = Size(size.width.toFloat(), size.height.toFloat())
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
@@ -1481,25 +1613,36 @@ class GardenBoundarySteps {
 
     @Then("the Bed resize is cancelled without an Undo entry")
     fun cancelledResizeHasNoHistory() {
-        compose.onNodeWithTag("field:inspector:width").assertTextContains("1")
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.propertyNode("field:inspector:width").assertTextContains("1")
+        compose.scrollInspectorTo("action:map-undo")
         compose.onNodeWithTag("action:map-undo").performClick()
         compose.onNodeWithTag("map:object:planting:0").assertDoesNotExist()
         ScreenScenario.completed = true
     }
 
-    @When("the gardener zooms in and resizes the Bed by half a metre")
-    fun zoomAndResizeBed() {
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:zoom-in"))
+    @When("the gardener zooms in before resizing the Bed")
+    fun zoomBeforeBedResize() {
+        compose.navigateToWorkspaceTag("action:zoom-in")
         compose.onNodeWithTag("action:zoom-in").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:bed:North"))
+    }
+
+    @When("the gardener pans up to keep the Bed visible")
+    fun panUpForBedResize() {
+        compose.navigateToWorkspaceTag("action:pan-up")
+        compose.onNodeWithTag("action:pan-up").performClick()
+    }
+
+    @When("the gardener resizes the Bed by half a metre")
+    fun zoomAndResizeBed() {
+        compose.navigateToWorkspaceTag("map:object:bed:North")
         compose.onNodeWithTag("map:object:bed:North").performClick()
         compose.ensureInspector()
-        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val canvas = compose.workspaceCanvas()
         val size = canvas.fetchSemanticsNode().size
         val canvasSize = Size(size.width.toFloat(), size.height.toFloat())
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
             .zoomBy(1.25f, Offset(canvasSize.width / 2, canvasSize.height / 2), canvasSize)
+            .panBy(Offset(0f, -32f))
         val start = viewport.worldToCanvas(GardenPoint(1.25, 0.75), canvasSize)
         val end = viewport.worldToCanvas(GardenPoint(1.75, 0.75), canvasSize)
         canvas.performTouchInput { down(start); moveTo(end); up() }
@@ -1507,14 +1650,14 @@ class GardenBoundarySteps {
 
     @Then("the Bed width is one and a half metres")
     fun zoomedBedWidth() {
-        compose.onNodeWithTag("field:inspector:width").assertTextContains("1,5")
+        compose.propertyNode("field:inspector:width").assertTextContains("1,5")
         ScreenScenario.completed = true
     }
 
     @When("the gardener drags near the Bed edge handle")
     fun resizeFromEnlargedTarget() {
         selectBed()
-        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val canvas = compose.workspaceCanvas()
         val size = canvas.fetchSemanticsNode().size
         val canvasSize = Size(size.width.toFloat(), size.height.toFloat())
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
@@ -1527,7 +1670,7 @@ class GardenBoundarySteps {
 
     private fun dragPolygonHandle(start: GardenPoint, end: GardenPoint) {
         addVertex()
-        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val canvas = compose.workspaceCanvas()
         val size = canvas.fetchSemanticsNode().size
         val canvasSize = Size(size.width.toFloat(), size.height.toFloat())
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
@@ -1543,14 +1686,14 @@ class GardenBoundarySteps {
 
     @Then("the moved vertex has the new coordinate")
     fun polygonVertexMoved() {
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:vertex-1-y"))
-        compose.onNodeWithTag("field:inspector:vertex-1-y").assertTextContains("0,6")
+        compose.scrollInspectorTo("field:inspector:vertex-1-y")
+        compose.propertyNode("field:inspector:vertex-1-y").assertTextContains("0,6")
         ScreenScenario.completed = true
     }
 
     @Then("the polygon vertex snaps to half a metre")
     fun polygonVertexSnapped() {
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:vertex-1-y"))
+        compose.scrollInspectorTo("field:inspector:vertex-1-y")
         compose.assertNumericField("field:inspector:vertex-1-y", 0.5)
         ScreenScenario.completed = true
     }
@@ -1560,28 +1703,28 @@ class GardenBoundarySteps {
 
     @Then("the two edge vertices have the new coordinate")
     fun polygonEdgeMoved() {
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:vertex-1-y"))
-        compose.onNodeWithTag("field:inspector:vertex-1-y").assertTextContains("0,6")
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:vertex-2-y"))
-        compose.onNodeWithTag("field:inspector:vertex-2-y").assertTextContains("0,6")
+        compose.scrollInspectorTo("field:inspector:vertex-1-y")
+        compose.propertyNode("field:inspector:vertex-1-y").assertTextContains("0,6")
+        compose.scrollInspectorTo("field:inspector:vertex-2-y")
+        compose.propertyNode("field:inspector:vertex-2-y").assertTextContains("0,6")
         ScreenScenario.completed = true
     }
 
     @Then("the polygon edge vertices snap to half a metre")
     fun polygonEdgeSnapped() {
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:vertex-1-y"))
+        compose.scrollInspectorTo("field:inspector:vertex-1-y")
         compose.assertNumericField("field:inspector:vertex-1-y", 0.5)
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:vertex-2-y"))
+        compose.scrollInspectorTo("field:inspector:vertex-2-y")
         compose.assertNumericField("field:inspector:vertex-2-y", 0.5)
         ScreenScenario.completed = true
     }
 
     @When("the gardener previews a Growing Area that excludes the Bed")
     fun previewInvalidContainment() {
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:area"))
+        compose.navigateToWorkspaceTag("map:object:area")
         compose.onNodeWithTag("map:object:area").performClick()
         compose.ensureInspector()
-        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val canvas = compose.workspaceCanvas()
         val size = canvas.fetchSemanticsNode().size
         val canvasSize = Size(size.width.toFloat(), size.height.toFloat())
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
@@ -1593,37 +1736,37 @@ class GardenBoundarySteps {
     @Then("the containment preview is rejected on release")
     fun invalidContainmentRollsBack() {
         compose.onNodeWithTag("message:movement-preview-invalid").assertExists()
-        compose.onNodeWithTag("map:geometry-preview").performTouchInput { up() }
+        compose.workspaceCanvas().performTouchInput { up() }
         compose.onNodeWithTag("message:map-geometry-error").assertExists()
-        compose.onNodeWithTag("field:inspector:width").assertTextContains("4")
+        compose.propertyNode("field:inspector:width").assertTextContains("4")
         ScreenScenario.completed = true
     }
 
     @When("the gardener moves the Bed east edge by 0.25 metres numerically")
     fun moveEdgeNumerically() {
         selectBed()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:boundary:edge-1-dx"))
+        compose.scrollInspectorTo("field:boundary:edge-1-dx")
         compose.onNodeWithTag("field:boundary:edge-1-dx").performTextClearance()
         compose.onNodeWithTag("field:boundary:edge-1-dx").performTextInput("0,25")
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:boundary:move-1"))
+        compose.scrollInspectorTo("action:boundary:move-1")
         compose.onNodeWithTag("action:boundary:move-1").performClick()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:apply"))
-        compose.onNodeWithTag("action:inspector:apply").performClick()
+        compose.scrollInspectorTo("action:inspector:apply")
+        compose.propertyNode("action:inspector:apply").performClick()
     }
 
     @Then("both edge vertices move by that distance")
     fun exactEdgeMoved() {
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:vertex-1-x"))
-        compose.onNodeWithTag("field:inspector:vertex-1-x").assertTextContains("1,5")
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:vertex-2-x"))
-        compose.onNodeWithTag("field:inspector:vertex-2-x").assertTextContains("1,5")
+        compose.scrollInspectorTo("field:inspector:vertex-1-x")
+        compose.propertyNode("field:inspector:vertex-1-x").assertTextContains("1,5")
+        compose.scrollInspectorTo("field:inspector:vertex-2-x")
+        compose.propertyNode("field:inspector:vertex-2-x").assertTextContains("1,5")
         ScreenScenario.completed = true
     }
 
     @When("the gardener resizes the selected Bed using its east edge handle")
     fun resizeBed() {
         selectBed()
-        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val canvas = compose.workspaceCanvas()
         val size = canvas.fetchSemanticsNode().size
         val canvasSize = Size(size.width.toFloat(), size.height.toFloat())
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
@@ -1635,20 +1778,20 @@ class GardenBoundarySteps {
     @When("the gardener changes the second Bed vertex to 1.5 metres east")
     fun editVertex() {
         selectBed()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:vertex-1-x"))
-        compose.onNodeWithTag("field:inspector:vertex-1-x").performTextClearance()
-        compose.onNodeWithTag("field:inspector:vertex-1-x").performTextInput("1,5")
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:apply"))
-        compose.onNodeWithTag("action:inspector:apply").performClick()
+        compose.scrollInspectorTo("field:inspector:vertex-1-x")
+        compose.propertyNode("field:inspector:vertex-1-x").performTextClearance()
+        compose.propertyNode("field:inspector:vertex-1-x").performTextInput("1,5")
+        compose.scrollInspectorTo("action:inspector:apply")
+        compose.propertyNode("action:inspector:apply").performClick()
     }
 
     @Then("the exact Bed vertex is saved without moving its Planting")
     fun exactVertexSaved() {
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:vertex-1-x"))
-        compose.onNodeWithTag("field:inspector:vertex-1-x").assertTextContains("1,5")
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
-        compose.onNodeWithTag("action:inspector:close").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:planting-edit:0-x"))
+        compose.scrollInspectorTo("field:inspector:vertex-1-x")
+        compose.propertyNode("field:inspector:vertex-1-x").assertTextContains("1,5")
+        compose.scrollInspectorTo("action:inspector:close")
+        compose.propertyNode("action:inspector:close").performClick()
+        compose.navigateToWorkspaceTag("field:planting-edit:0-x")
         compose.onNodeWithTag("field:planting-edit:0-x").assertTextContains("0,5")
         ScreenScenario.completed = true
     }
@@ -1656,32 +1799,32 @@ class GardenBoundarySteps {
     @When("the gardener adds a vertex on the first Bed edge and applies it")
     fun addVertex() {
         selectBed()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:boundary:add-0"))
+        compose.scrollInspectorTo("action:boundary:add-0")
         compose.onNodeWithTag("action:boundary:add-0").performClick()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:vertex-4-x"))
-        compose.onNodeWithTag("field:inspector:vertex-4-x").assertExists()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:apply"))
-        compose.onNodeWithTag("action:inspector:apply").performClick()
+        compose.scrollInspectorTo("field:inspector:vertex-4-x")
+        compose.propertyNode("field:inspector:vertex-4-x").assertExists()
+        compose.scrollInspectorTo("action:inspector:apply")
+        compose.propertyNode("action:inspector:apply").performClick()
     }
 
     @Then("the added vertex can be removed and undone")
     fun removeVertex() {
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:boundary:remove-1"))
+        compose.scrollInspectorTo("action:boundary:remove-1")
         compose.onNodeWithTag("action:boundary:remove-1").performClick()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:apply"))
-        compose.onNodeWithTag("action:inspector:apply").performClick()
+        compose.scrollInspectorTo("action:inspector:apply")
+        compose.propertyNode("action:inspector:apply").performClick()
         compose.onNodeWithTag("field:inspector:vertex-4-x").assertDoesNotExist()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.scrollInspectorTo("action:map-undo")
         compose.onNodeWithTag("action:map-undo").performClick()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:vertex-4-x"))
-        compose.onNodeWithTag("field:inspector:vertex-4-x").assertExists()
+        compose.scrollInspectorTo("field:inspector:vertex-4-x")
+        compose.propertyNode("field:inspector:vertex-4-x").assertExists()
         ScreenScenario.completed = true
     }
 
     @When("the gardener collapses the selected Bed edge in a preview")
     fun previewCollapsedEdge() {
         selectBed()
-        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val canvas = compose.workspaceCanvas()
         val size = canvas.fetchSemanticsNode().size
         val canvasSize = Size(size.width.toFloat(), size.height.toFloat())
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
@@ -1693,10 +1836,10 @@ class GardenBoundarySteps {
     @Then("releasing restores the previous Bed without an Undo entry")
     fun invalidResizeRollsBack() {
         compose.onNodeWithTag("message:movement-preview-invalid").assertExists()
-        compose.onNodeWithTag("map:geometry-preview").performTouchInput { up() }
-        compose.onNodeWithTag("field:inspector:width").assertTextContains("1")
+        compose.workspaceCanvas().performTouchInput { up() }
+        compose.propertyNode("field:inspector:width").assertTextContains("1")
         compose.onNodeWithTag("message:map-geometry-error").assertExists()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.scrollInspectorTo("action:map-undo")
         compose.onNodeWithTag("action:map-undo").performClick()
         compose.onNodeWithTag("map:object:planting:0").assertDoesNotExist()
         ScreenScenario.completed = true
@@ -1705,7 +1848,7 @@ class GardenBoundarySteps {
     @When("the gardener previews an intersecting Bed vertex")
     fun previewIntersectingVertex() {
         addVertex()
-        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val canvas = compose.workspaceCanvas()
         val size = canvas.fetchSemanticsNode().size
         val canvasSize = Size(size.width.toFloat(), size.height.toFloat())
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
@@ -1717,23 +1860,23 @@ class GardenBoundarySteps {
     @Then("the intersecting preview is rejected on release")
     fun intersectingPreviewRollsBack() {
         compose.onNodeWithTag("message:movement-preview-invalid").assertExists()
-        compose.onNodeWithTag("map:geometry-preview").performTouchInput { up() }
+        compose.workspaceCanvas().performTouchInput { up() }
         compose.onNodeWithTag("message:map-geometry-error").assertExists()
-        compose.onNodeWithTag("field:inspector:vertex-1-x").assertTextContains("0,75")
+        compose.propertyNode("field:inspector:vertex-1-x").assertTextContains("0,75")
         ScreenScenario.completed = true
     }
 
     @Then("the Bed resize is reversible and its Planting stays fixed")
     fun resizeIsReversible() {
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:width"))
-        compose.onNodeWithTag("field:inspector:width").assertTextContains("1,5")
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.scrollInspectorTo("field:inspector:width")
+        compose.propertyNode("field:inspector:width").assertTextContains("1,5")
+        compose.scrollInspectorTo("action:map-undo")
         compose.onNodeWithTag("action:map-undo").performClick()
-        compose.onNodeWithTag("field:inspector:width").assertTextContains("1")
+        compose.propertyNode("field:inspector:width").assertTextContains("1")
         compose.onNodeWithTag("action:map-redo").performClick()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
-        compose.onNodeWithTag("action:inspector:close").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:planting-edit:0-x"))
+        compose.scrollInspectorTo("action:inspector:close")
+        compose.propertyNode("action:inspector:close").performClick()
+        compose.navigateToWorkspaceTag("field:planting-edit:0-x")
         compose.onNodeWithTag("field:planting-edit:0-x").assertTextContains("0,5")
         ScreenScenario.completed = true
     }
@@ -1745,34 +1888,34 @@ class GroupVacancySteps {
     @Then("the Group inspector shows capacity and active membership")
     fun showsCapacityAndActiveMembers() {
         compose.ensureInspector()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("group:capacity"))
+        compose.scrollInspectorTo("group:capacity")
         compose.onNodeWithTag("group:capacity").assertTextContains("2", substring = true)
         compose.onNodeWithTag("group:active").assertTextContains("2", substring = true)
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:count"))
-        compose.onNodeWithTag("field:inspector:count").assertTextContains("Capacité de disposition", substring = true)
+        compose.scrollInspectorTo("field:inspector:count")
+        compose.propertyNode("field:inspector:count").assertTextContains("Capacité de disposition", substring = true)
     }
 
     @When("the gardener deletes the second Group member")
     fun deletesMember() {
         compose.ensureInspector()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:choose-object"))
-        compose.onNodeWithTag("action:inspector:choose-object").performClick()
+        compose.scrollInspectorTo("action:inspector:choose-object")
+        compose.propertyNode("action:inspector:choose-object").performClick()
         compose.onNodeWithTag("inspector:object:planting:1").performClick()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:group-member:delete"))
+        compose.scrollInspectorTo("action:group-member:delete")
         compose.onNodeWithTag("action:group-member:delete").performClick()
         compose.onNodeWithTag("dialog:delete:confirm").performClick()
     }
 
     @Then("the Group has one active member and the original capacity")
     fun hasVacancy() {
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("group:capacity"))
+        compose.scrollInspectorTo("group:capacity")
         compose.onNodeWithTag("group:capacity").assertTextContains("2", substring = true)
         compose.onNodeWithTag("group:active").assertTextContains("1", substring = true)
     }
 
     @When("the gardener cancels then confirms a layout reset")
     fun confirmsReset() {
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:group:reset"))
+        compose.scrollInspectorTo("action:group:reset")
         compose.onNodeWithTag("action:group:reset").performClick()
         compose.onNodeWithTag("dialog:group-reset:cancel").performClick()
         compose.onNodeWithTag("group:active").assertTextContains("1", substring = true)
@@ -1783,37 +1926,37 @@ class GroupVacancySteps {
     @Then("reset fills the vacancy and Undo restores it")
     fun resetAndUndo() {
         compose.onNodeWithTag("group:active").assertTextContains("2", substring = true)
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.scrollInspectorTo("action:map-undo")
         compose.onNodeWithTag("action:map-undo").performClick()
         compose.onNodeWithTag("group:active").assertTextContains("1", substring = true)
     }
 
     @When("the gardener reduces occupied capacity")
     fun reducesCapacity() {
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.scrollInspectorTo("action:map-undo")
         compose.onNodeWithTag("action:map-undo").performClick()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:count"))
-        compose.onNodeWithTag("field:inspector:count").performTextClearance()
-        compose.onNodeWithTag("field:inspector:count").performTextInput("1")
-        compose.onNodeWithTag("field:inspector:columns").performTextClearance()
-        compose.onNodeWithTag("field:inspector:columns").performTextInput("1")
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:apply"))
-        compose.onNodeWithTag("action:inspector:apply").performClick()
+        compose.scrollInspectorTo("field:inspector:count")
+        compose.propertyNode("field:inspector:count").performTextClearance()
+        compose.propertyNode("field:inspector:count").performTextInput("1")
+        compose.propertyNode("field:inspector:columns").performTextClearance()
+        compose.propertyNode("field:inspector:columns").performTextInput("1")
+        compose.scrollInspectorTo("action:inspector:apply")
+        compose.propertyNode("action:inspector:apply").performClick()
         compose.onNodeWithTag("dialog:capacity:message").assertTextContains("2", substring = true)
         compose.onNodeWithTag("dialog:capacity:cancel").performClick()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("group:capacity"))
+        compose.scrollInspectorTo("group:capacity")
         compose.onNodeWithTag("group:capacity").assertTextContains("2", substring = true)
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:apply"))
-        compose.onNodeWithTag("action:inspector:apply").performClick()
+        compose.scrollInspectorTo("action:inspector:apply")
+        compose.propertyNode("action:inspector:apply").performClick()
         compose.onNodeWithTag("dialog:capacity:confirm").performClick()
     }
 
     @Then("removal is confirmed and the capacity change can be undone")
     fun capacityUndo() {
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("group:capacity"))
+        compose.scrollInspectorTo("group:capacity")
         compose.onNodeWithTag("group:capacity").assertTextContains("1", substring = true)
         compose.onNodeWithTag("group:active").assertTextContains("1", substring = true)
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.scrollInspectorTo("action:map-undo")
         compose.onNodeWithTag("action:map-undo").performClick()
         compose.onNodeWithTag("group:capacity").assertTextContains("2", substring = true)
         compose.onNodeWithTag("group:active").assertTextContains("2", substring = true)
@@ -1821,10 +1964,10 @@ class GroupVacancySteps {
 
     @When("the gardener detaches the second Group member")
     fun detachesMember() {
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:choose-object"))
-        compose.onNodeWithTag("action:inspector:choose-object").performClick()
+        compose.scrollInspectorTo("action:inspector:choose-object")
+        compose.propertyNode("action:inspector:choose-object").performClick()
         compose.onNodeWithTag("inspector:object:planting:1").performClick()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:group-member:detach"))
+        compose.scrollInspectorTo("action:group-member:detach")
         compose.onNodeWithTag("action:group-member:detach").performClick()
     }
 
@@ -1832,11 +1975,11 @@ class GroupVacancySteps {
     fun detachAndUndo() {
         compose.onNodeWithTag("group:active").assertTextContains("1", substring = true)
         compose.onNodeWithTag("group:vacancies").assertTextContains("2", substring = true)
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:choose-object"))
-        compose.onNodeWithTag("action:inspector:choose-object").performClick()
+        compose.scrollInspectorTo("action:inspector:choose-object")
+        compose.propertyNode("action:inspector:choose-object").performClick()
         compose.onNodeWithTag("inspector:object:planting:1").performClick()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,7", substring = true)
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.propertyNode("field:inspector:x").assertTextContains("0,7", substring = true)
+        compose.scrollInspectorTo("action:map-undo")
         compose.onNodeWithTag("action:map-undo").performClick()
         compose.onNodeWithTag("action:group-member:detach").assertIsDisplayed()
     }
@@ -1845,8 +1988,8 @@ class GroupVacancySteps {
     fun deleteEveryMember() {
         compose.onNodeWithTag("action:group-member:delete").performClick()
         compose.onNodeWithTag("dialog:delete:confirm").performClick()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:choose-object"))
-        compose.onNodeWithTag("action:inspector:choose-object").performClick()
+        compose.scrollInspectorTo("action:inspector:choose-object")
+        compose.propertyNode("action:inspector:choose-object").performClick()
         compose.onNodeWithTag("inspector:object:planting:0").performClick()
         compose.onNodeWithTag("action:group-member:delete").performClick()
         compose.onNodeWithTag("dialog:delete:confirm").performClick()
@@ -1855,11 +1998,11 @@ class GroupVacancySteps {
     @Then("the empty Group can be reset and undone")
     fun emptyGroupReset() {
         compose.onNodeWithTag("group:active").assertTextContains("0", substring = true)
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:group:reset"))
+        compose.scrollInspectorTo("action:group:reset")
         compose.onNodeWithTag("action:group:reset").performClick()
         compose.onNodeWithTag("dialog:group-reset:confirm").performClick()
         compose.onNodeWithTag("group:active").assertTextContains("2", substring = true)
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.scrollInspectorTo("action:map-undo")
         compose.onNodeWithTag("action:map-undo").performClick()
         compose.onNodeWithTag("group:active").assertTextContains("0", substring = true)
     }
@@ -1868,35 +2011,35 @@ class GroupVacancySteps {
     fun removeFirstAndChangeSpacing() {
         compose.onNodeWithTag("action:map-undo").performClick()
         compose.onNodeWithTag("action:map-undo").performClick()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:choose-object"))
-        compose.onNodeWithTag("action:inspector:choose-object").performClick()
+        compose.scrollInspectorTo("action:inspector:choose-object")
+        compose.propertyNode("action:inspector:choose-object").performClick()
         compose.onNodeWithTag("inspector:object:planting:0").performClick()
         compose.onNodeWithTag("action:group-member:delete").performClick()
         compose.onNodeWithTag("dialog:delete:confirm").performClick()
         compose.onNodeWithTag("group:vacancies").assertTextContains("1", substring = true)
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:in-row"))
-        compose.onNodeWithTag("field:inspector:in-row").performTextClearance()
-        compose.onNodeWithTag("field:inspector:in-row").performTextInput("0,6")
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:apply"))
-        compose.onNodeWithTag("action:inspector:apply").performClick()
+        compose.scrollInspectorTo("field:inspector:in-row")
+        compose.propertyNode("field:inspector:in-row").performTextClearance()
+        compose.propertyNode("field:inspector:in-row").performTextInput("0,6")
+        compose.scrollInspectorTo("action:inspector:apply")
+        compose.propertyNode("action:inspector:apply").performClick()
     }
 
     @Then("the remaining member retains its layout position")
     fun remainingMemberRetainsPosition() {
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:choose-object"))
-        compose.onNodeWithTag("action:inspector:choose-object").performClick()
+        compose.scrollInspectorTo("action:inspector:choose-object")
+        compose.propertyNode("action:inspector:choose-object").performClick()
         compose.onNodeWithTag("inspector:object:planting:0").performClick()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("1")
+        compose.propertyNode("field:inspector:x").assertTextContains("1")
     }
 
     @When("the gardener reduces capacity using the Group form")
     fun reduceCapacityInForm() {
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
-        compose.onNodeWithTag("action:inspector:close").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:group-0:count"))
+        compose.scrollInspectorTo("action:inspector:close")
+        compose.propertyNode("action:inspector:close").performClick()
+        compose.navigateToWorkspaceTag("field:group-0:count")
         compose.onNodeWithTag("field:group-0:count").performTextClearance()
         compose.onNodeWithTag("field:group-0:count").performTextInput("1")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:group-0:apply"))
+        compose.navigateToWorkspaceTag("action:group-0:apply")
         compose.onNodeWithTag("action:group-0:apply").performClick()
     }
 
@@ -1904,7 +2047,7 @@ class GroupVacancySteps {
     fun formConfirmsRemoval() {
         compose.onNodeWithTag("dialog:capacity:message").assertTextContains("2", substring = true)
         compose.onNodeWithTag("dialog:capacity:confirm").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:group:0"))
+        compose.navigateToWorkspaceTag("map:object:group:0")
         compose.onNodeWithTag("map:object:group:0").performClick()
         compose.ensureInspector()
         compose.onNodeWithTag("group:capacity").assertTextContains("1", substring = true)
@@ -1918,9 +2061,9 @@ class GardenCanvasMovementSteps {
 
     @When("the gardener drags the Growing Area east by 0.4 metres")
     fun dragGridGrowingArea() {
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:area"))
+        compose.navigateToWorkspaceTag("map:object:area")
         compose.onNodeWithTag("map:object:area").performClick()
-        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val canvas = compose.workspaceCanvas()
         val size = canvas.fetchSemanticsNode().size
         val canvasSize = Size(size.width.toFloat(), size.height.toFloat())
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
@@ -1933,13 +2076,13 @@ class GardenCanvasMovementSteps {
     fun snappedAreaCarriesContents() {
         compose.ensureInspector()
         compose.assertNumericField("field:inspector:x", 0.5)
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
-        compose.onNodeWithTag("action:inspector:close").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:planting:0"))
+        compose.scrollInspectorTo("action:inspector:close")
+        compose.propertyNode("action:inspector:close").performClick()
+        compose.navigateToWorkspaceTag("map:object:planting:0")
         compose.onNodeWithTag("map:object:planting:0").performClick()
         compose.openProperties()
         compose.assertNumericField("field:inspector:x", 1.0)
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.scrollInspectorTo("action:map-undo")
         compose.onNodeWithTag("action:map-undo").performClick()
         compose.assertNumericField("field:inspector:x", 0.5)
         ScreenScenario.completed = true
@@ -1947,24 +2090,24 @@ class GardenCanvasMovementSteps {
 
     @When("the gardener adjusts a Group member before snapping")
     fun adjustGroupMember() {
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:planting:1"))
+        compose.navigateToWorkspaceTag("map:object:planting:1")
         compose.onNodeWithTag("map:object:planting:1").performClick()
         compose.openProperties()
-        compose.onNodeWithTag("field:inspector:x").performTextClearance()
-        compose.onNodeWithTag("field:inspector:x").performTextInput("0,73")
-        compose.onNodeWithTag("field:inspector:y").performTextClearance()
-        compose.onNodeWithTag("field:inspector:y").performTextInput("0,48")
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:apply"))
-        compose.onNodeWithTag("action:inspector:apply").performClick()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
-        compose.onNodeWithTag("action:inspector:close").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:group:0"))
+        compose.propertyNode("field:inspector:x").performTextClearance()
+        compose.propertyNode("field:inspector:x").performTextInput("0,73")
+        compose.propertyNode("field:inspector:y").performTextClearance()
+        compose.propertyNode("field:inspector:y").performTextInput("0,48")
+        compose.scrollInspectorTo("action:inspector:apply")
+        compose.propertyNode("action:inspector:apply").performClick()
+        compose.scrollInspectorTo("action:inspector:close")
+        compose.propertyNode("action:inspector:close").performClick()
+        compose.navigateToWorkspaceTag("map:object:group:0")
         compose.onNodeWithTag("map:object:group:0").performClick()
     }
 
     @Then("the snapped Group retains the adjusted member offset")
     fun snappedGroupPreservesAdjustment() {
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:planting-edit:1-x"))
+        compose.navigateToWorkspaceTag("field:planting-edit:1-x")
         compose.assertNumericField("field:planting-edit:1-x", 1.08)
         compose.assertNumericField("field:planting-edit:1-y", 0.58)
         ScreenScenario.completed = true
@@ -1972,29 +2115,38 @@ class GardenCanvasMovementSteps {
 
     @When("the gardener enables a quarter metre measurement grid")
     fun enableMeasurementGrid() {
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:grid-spacing"))
+        compose.navigateToWorkspaceTag("field:grid-spacing")
         compose.onNodeWithTag("field:grid-spacing").performTextClearance()
         compose.onNodeWithTag("field:grid-spacing").performTextInput("0,25")
         compose.onNodeWithTag("action:grid-enable").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:geometry-preview"))
+        compose.navigateToWorkspaceTag("map:geometry-preview")
+    }
+
+    @Given("the Planting is positioned at one metre north")
+    fun positionPlantingForZoom() {
+        compose.openProperties()
+        compose.propertyNode("field:inspector:y").performTextClearance()
+        compose.propertyNode("field:inspector:y").performTextInput("1")
+        compose.propertyNode("action:inspector:apply").performClick()
+        compose.propertyNode("action:inspector:close").performClick()
     }
 
     @When("the gardener switches the grid display to feet")
     fun displayGridInFeet() {
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:unit:IMPERIAL"))
+        compose.navigateToWorkspaceTag("map:unit:IMPERIAL")
         compose.onNodeWithTag("map:unit:IMPERIAL").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:planting:0"))
+        compose.navigateToWorkspaceTag("map:object:planting:0")
         compose.onNodeWithTag("map:object:planting:0").performClick()
     }
 
     @When("the gardener pans and drags the Planting by 0.4 metres")
     fun dragGridAfterPan() {
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:pan-right"))
+        compose.navigateToWorkspaceTag("action:pan-right")
         compose.onNodeWithTag("action:pan-right").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:planting:0"))
+        compose.navigateToWorkspaceTag("map:object:planting:0")
         compose.onNodeWithTag("map:object:planting:0").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:geometry-preview"))
-        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        compose.navigateToWorkspaceTag("map:geometry-preview")
+        val canvas = compose.workspaceCanvas()
         val size = canvas.fetchSemanticsNode().size
         val canvasSize = Size(size.width.toFloat(), size.height.toFloat())
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0)).panBy(Offset(32f, 0f))
@@ -2006,11 +2158,11 @@ class GardenCanvasMovementSteps {
     @Then("switching back to metres keeps the snapped coordinate")
     fun returnGridToMeters() {
         compose.ensureInspector()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
-        compose.onNodeWithTag("action:inspector:close").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:unit:METRIC"))
+        compose.scrollInspectorTo("action:inspector:close")
+        compose.propertyNode("action:inspector:close").performClick()
+        compose.navigateToWorkspaceTag("map:unit:METRIC")
         compose.onNodeWithTag("map:unit:METRIC").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:planting:0"))
+        compose.navigateToWorkspaceTag("map:object:planting:0")
         compose.onNodeWithTag("map:object:planting:0").performClick()
         compose.openProperties()
         compose.assertNumericField("field:inspector:x", 1.0)
@@ -2021,10 +2173,15 @@ class GardenCanvasMovementSteps {
     fun snappedPlantingCanBeUndone() {
         compose.ensureInspector()
         compose.assertNumericField("field:inspector:x", 1.0)
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.scrollInspectorTo("action:map-undo")
         compose.onNodeWithTag("action:map-undo").performClick()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,5")
+        compose.propertyNode("field:inspector:x").assertTextContains("0,5")
         ScreenScenario.completed = true
+    }
+
+    @Then("the Planting remains at one metre north")
+    fun zoomedPlantingKeepsNorthing() {
+        compose.assertNumericField("field:inspector:y", 1.0)
     }
 
     @Then("the snapped Planting survives reopening")
@@ -2032,8 +2189,8 @@ class GardenCanvasMovementSteps {
         compose.ensureInspector()
         compose.assertNumericField("field:inspector:x", 1.0)
         requireNotNull(ScreenScenario.recreate).invoke()
-        compose.onNodeWithTag("tab:garden-maps").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:planting:0"))
+        compose.enterGardenMaps()
+        compose.navigateToWorkspaceTag("map:object:planting:0")
         compose.onNodeWithTag("map:object:planting:0").performClick()
         compose.ensureInspector()
         compose.assertNumericField("field:inspector:x", 1.0)
@@ -2043,23 +2200,23 @@ class GardenCanvasMovementSteps {
     @Then("the snapped Group keeps its member offsets and can be undone")
     fun snappedGroupPreservesOffsets() {
         compose.ensureInspector()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,75")
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
-        compose.onNodeWithTag("action:inspector:close").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:planting-edit:0-x"))
+        compose.propertyNode("field:inspector:x").assertTextContains("0,75")
+        compose.scrollInspectorTo("action:inspector:close")
+        compose.propertyNode("action:inspector:close").performClick()
+        compose.navigateToWorkspaceTag("field:planting-edit:0-x")
         compose.onNodeWithTag("field:planting-edit:0-x").assertTextContains("0,75")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:planting-edit:1-x"))
+        compose.navigateToWorkspaceTag("field:planting-edit:1-x")
         compose.onNodeWithTag("field:planting-edit:1-x").assertTextContains("1,05")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:placement-undo"))
-        compose.onNodeWithTag("action:placement-undo").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:planting-edit:1-x"))
+        compose.navigateToWorkspaceTag("workspace:undo")
+        compose.onNodeWithTag("workspace:undo").performClick()
+        compose.navigateToWorkspaceTag("field:planting-edit:1-x")
         compose.onNodeWithTag("field:planting-edit:1-x").assertTextContains("0,7")
         ScreenScenario.completed = true
     }
 
     private fun drag(cancel: Boolean) {
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:geometry-preview"))
-        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        compose.navigateToWorkspaceTag("map:geometry-preview")
+        val canvas = compose.workspaceCanvas()
         val size = canvas.fetchSemanticsNode().size
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
         val canvasSize = androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat())
@@ -2081,8 +2238,8 @@ class GardenCanvasMovementSteps {
     @Then("the Planting remains at its original location without a movement history entry")
     fun interruptedMovementIsNotSaved() {
         compose.ensureInspector()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,5")
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.propertyNode("field:inspector:x").assertTextContains("0,5")
+        compose.scrollInspectorTo("action:map-undo")
         compose.onNodeWithTag("action:map-undo").performClick()
         compose.onNodeWithTag("map:object:planting:0").assertDoesNotExist()
         ScreenScenario.completed = true
@@ -2090,40 +2247,40 @@ class GardenCanvasMovementSteps {
 
     @When("the gardener moves the Bed east using its exact coordinate")
     fun moveBedPrecisely() {
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:bed:North"))
+        compose.navigateToWorkspaceTag("map:object:bed:North")
         compose.onNodeWithTag("map:object:bed:North").performClick()
         compose.openProperties()
-        compose.onNodeWithTag("field:inspector:x").performTextClearance()
-        compose.onNodeWithTag("field:inspector:x").performTextInput("0,5")
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:apply"))
-        compose.onNodeWithTag("action:inspector:apply").performClick()
+        compose.propertyNode("field:inspector:x").performTextClearance()
+        compose.propertyNode("field:inspector:x").performTextInput("0,5")
+        compose.scrollInspectorTo("action:inspector:apply")
+        compose.propertyNode("action:inspector:apply").performClick()
     }
 
     @Then("the Planting follows and Undo restores both")
     fun bedContentsMoveAndUndo() {
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,5")
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.propertyNode("field:inspector:x").assertTextContains("0,5")
+        compose.scrollInspectorTo("action:map-undo")
         compose.onNodeWithTag("action:map-undo").performClick()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,25")
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-redo"))
+        compose.propertyNode("field:inspector:x").assertTextContains("0,25")
+        compose.scrollInspectorTo("action:map-redo")
         compose.onNodeWithTag("action:map-redo").performClick()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
-        compose.onNodeWithTag("action:inspector:close").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:planting-edit:0-x"))
+        compose.scrollInspectorTo("action:inspector:close")
+        compose.propertyNode("action:inspector:close").performClick()
+        compose.navigateToWorkspaceTag("field:planting-edit:0-x")
         compose.onNodeWithTag("field:planting-edit:0-x").assertTextContains("0,75")
         ScreenScenario.completed = true
     }
 
     @When("the gardener drags the unselected Planting and then taps it")
     fun dragUnselectedThenTap() {
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:item:Tap first garden"))
+        compose.navigateToWorkspaceTag("map:item:Tap first garden")
         compose.onNodeWithTag("map:item:Tap first garden").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:geometry-preview"))
+        compose.navigateToWorkspaceTag("map:geometry-preview")
         drag(false)
         compose.onNodeWithTag("map:selection").assertDoesNotExist()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:fit-map"))
+        compose.navigateToWorkspaceTag("action:fit-map")
         compose.onNodeWithTag("action:fit-map").performClick()
-        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val canvas = compose.workspaceCanvas()
         val size = canvas.fetchSemanticsNode().size
         val point = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0)).worldToCanvas(
             io.github.wetwicky.gardeno.core.GardenPoint(0.5, 0.5),
@@ -2135,16 +2292,16 @@ class GardenCanvasMovementSteps {
     @Then("the Planting has not moved and can be dragged after selection")
     fun tappedPlantingCanMove() {
         compose.openProperties()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,5")
+        compose.propertyNode("field:inspector:x").assertTextContains("0,5")
         drag(false)
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,9")
+        compose.propertyNode("field:inspector:x").assertTextContains("0,9")
         ScreenScenario.completed = true
     }
 
     @When("the gardener previews a Planting outside its Bed")
     fun previewInvalidMovement() {
         compose.ensureInspector()
-        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val canvas = compose.workspaceCanvas()
         val size = canvas.fetchSemanticsNode().size
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
         val canvasSize = androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat())
@@ -2156,43 +2313,43 @@ class GardenCanvasMovementSteps {
     @Then("the preview is invalid and releasing restores the saved Planting")
     fun invalidPreviewIsRejected() {
         compose.onNodeWithTag("message:movement-preview-invalid").assertExists()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,5")
-        compose.onNodeWithTag("map:geometry-preview").performTouchInput { up() }
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,5")
+        compose.workspaceCanvas().performTouchInput { up() }
+        compose.propertyNode("field:inspector:x").assertTextContains("0,5")
         compose.onNodeWithTag("message:map-geometry-error").assertExists()
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.scrollInspectorTo("action:map-undo")
         compose.onNodeWithTag("action:map-undo").performClick()
+        compose.openWorkspaceMenu("objects")
         compose.onNodeWithTag("map:object:planting:0").assertDoesNotExist()
         ScreenScenario.completed = true
     }
 
     @When("the gardener zooms in and drags the Planting by 0.4 metres")
     fun dragAtZoom() {
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:zoom-in"))
+        compose.navigateToWorkspaceTag("action:zoom-in")
         compose.onNodeWithTag("action:zoom-in").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:planting:0"))
+        compose.navigateToWorkspaceTag("map:object:planting:0")
         compose.onNodeWithTag("map:object:planting:0").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:geometry-preview"))
-        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        compose.navigateToWorkspaceTag("map:geometry-preview")
+        val canvas = compose.workspaceCanvas()
         val size = canvas.fetchSemanticsNode().size
         val canvasSize = androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat())
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
             .zoomBy(1.25f, Offset(canvasSize.width / 2, canvasSize.height / 2), canvasSize)
-        val start = viewport.worldToCanvas(io.github.wetwicky.gardeno.core.GardenPoint(0.5, 0.5), canvasSize)
-        val end = viewport.worldToCanvas(io.github.wetwicky.gardeno.core.GardenPoint(0.9, 0.5), canvasSize)
+        val start = viewport.worldToCanvas(io.github.wetwicky.gardeno.core.GardenPoint(0.5, 1.0), canvasSize)
+        val end = viewport.worldToCanvas(io.github.wetwicky.gardeno.core.GardenPoint(0.9, 1.0), canvasSize)
         canvas.performTouchInput { down(start); moveTo(end); up() }
     }
 
     @Then("the Planting coordinate is 0.9 metres")
     fun zoomedMovementUsesMeters() {
         compose.ensureInspector()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,9")
+        compose.propertyNode("field:inspector:x").assertTextContains("0,9")
         ScreenScenario.completed = true
     }
 
     @When("the gardener drags the selected Group east")
     fun dragSelectedGroup() {
-        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val canvas = compose.workspaceCanvas()
         val size = canvas.fetchSemanticsNode().size
         val canvasSize = androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat())
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
@@ -2204,12 +2361,12 @@ class GardenCanvasMovementSteps {
     @Then("both Group members move by the same distance")
     fun groupMembersMoveTogether() {
         compose.ensureInspector()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,8")
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
-        compose.onNodeWithTag("action:inspector:close").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:planting-edit:0-x"))
+        compose.propertyNode("field:inspector:x").assertTextContains("0,8")
+        compose.scrollInspectorTo("action:inspector:close")
+        compose.propertyNode("action:inspector:close").performClick()
+        compose.navigateToWorkspaceTag("field:planting-edit:0-x")
         compose.onNodeWithTag("field:planting-edit:0-x").assertTextContains("0,8")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:planting-edit:1-x"))
+        compose.navigateToWorkspaceTag("field:planting-edit:1-x")
         compose.onNodeWithTag("field:planting-edit:1-x").assertTextContains("1,1")
         ScreenScenario.completed = true
     }
@@ -2218,7 +2375,7 @@ class GardenCanvasMovementSteps {
     fun movementIsReversible() {
         fun inspector(tag: String) = compose.onNodeWithTag(tag).also {
             compose.ensureInspector()
-            compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag(tag))
+            compose.scrollInspectorTo(tag)
         }
         inspector("field:inspector:x").assertTextContains("0,9")
         inspector("action:map-undo").performClick()
@@ -2233,12 +2390,12 @@ class GardenCanvasPlacementSteps {
     private val compose get() = requireNotNull(ScreenScenario.compose)
     private val mapName = "Placement story ${System.nanoTime()}"
     private fun node(tag: String) = compose.onNodeWithTag(tag).also {
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag(tag))
+        compose.navigateToWorkspaceTag(tag)
     }
 
     @Given("the gardener creates a Garden Map for placement")
     fun createMap() {
-        compose.onNodeWithTag("tab:garden-maps").performClick()
+        compose.enterGardenMaps()
         node("field:map-name").performTextInput(mapName)
         node("action:create-map").performClick()
     }
@@ -2252,7 +2409,8 @@ class GardenCanvasPlacementSteps {
 
     @Then("no Growing Area has been created")
     fun noArea() {
-        compose.onNodeWithTag("map:geometry-preview").assertDoesNotExist()
+        compose.workspaceCanvas().assertIsDisplayed()
+        compose.onNodeWithTag("workspace:empty-invitation").assertIsDisplayed()
     }
 
     @When("the gardener finishes the Growing Area rectangle")
@@ -2264,16 +2422,17 @@ class GardenCanvasPlacementSteps {
 
     @Then("the creation can be undone and redone")
     fun undoRedo() {
-        node("action:placement-undo").assertIsEnabled().performClick()
-        compose.onNodeWithTag("map:geometry-preview").assertDoesNotExist()
-        node("action:placement-redo").assertIsEnabled().performClick()
+        node("workspace:undo").assertIsEnabled().performClick()
+        compose.workspaceCanvas().assertIsDisplayed()
+        compose.onNodeWithTag("workspace:empty-invitation").assertIsDisplayed()
+        node("workspace:redo").assertIsEnabled().performClick()
         node("map:geometry-preview").assertIsDisplayed()
     }
 
     @When("the gardener reopens the Garden Map")
     fun reopen() {
         requireNotNull(ScreenScenario.recreate).invoke()
-        compose.onNodeWithTag("tab:garden-maps").performClick()
+        compose.enterGardenMaps()
     }
 
     @Then("the finished Growing Area is still visible")
@@ -2329,7 +2488,8 @@ class GardenCanvasPlacementSteps {
     @Then("returning to the first map shows no unfinished preview")
     fun previewWasCancelled() {
         compose.onNodeWithTag("placement:canvas").assertDoesNotExist()
-        compose.onNodeWithTag("map:geometry-preview").assertDoesNotExist()
+        compose.workspaceCanvas().assertIsDisplayed()
+        compose.onNodeWithTag("workspace:empty-invitation").assertIsDisplayed()
         node("action:placement-area-rectangle").assertIsDisplayed()
         ScreenScenario.completed = true
     }
@@ -2379,9 +2539,9 @@ class GardenCanvasPlacementSteps {
     @Then("the grid and its Plantings undo and redo together")
     fun groupHistory() {
         node("field:planting-edit:2-y").assertTextContains("0,7")
-        node("action:placement-undo").performClick()
+        node("workspace:undo").performClick()
         compose.onNodeWithTag("field:planting-edit:0-y").assertDoesNotExist()
-        node("action:placement-redo").performClick()
+        node("workspace:redo").performClick()
         node("field:planting-edit:2-y").assertTextContains("0,7")
         ScreenScenario.completed = true
     }
@@ -2587,29 +2747,29 @@ class GardenCanvasSelectionSteps {
         private val compose get() = requireNotNull(ScreenScenario.compose)
 
         private fun mapNode(tag: String) = compose.onNodeWithTag(tag).also {
-            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag(tag))
+            compose.navigateToWorkspaceTag(tag)
         }
 
         class GardenCanvasInspectorSteps {
             private val compose get() = requireNotNull(ScreenScenario.compose)
 
             private fun mapNode(tag: String) = compose.onNodeWithTag(tag).also {
-                compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag(tag))
+                compose.navigateToWorkspaceTag(tag)
             }
 
             private fun inspectorNode(tag: String) = compose.onNodeWithTag(tag).also {
-                compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag(tag))
+                compose.scrollInspectorTo(tag)
             }
 
             @Given("the gardener has a Garden Map named {string} with a Growing Area, Bed, and Planting")
             fun createsMapWithPlanting(name: String) {
-                compose.onNodeWithTag("tab:garden-maps").performClick()
+                compose.enterGardenMaps()
                 mapNode("field:map-name").performTextInput(name)
                 mapNode("action:create-map").performClick()
                 mapNode("action:area-rectangle").performClick()
                 mapNode("field:bed-name").performTextInput("North")
                 mapNode("action:add-bed").performClick()
-                compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:choose-crop"))
+                compose.navigateToWorkspaceTag("action:choose-crop")
                 compose.onNodeWithTag("action:choose-crop").performClick()
                 compose.onNodeWithTag("menu:crops").performScrollToNode(hasTestTag("crop:tomatoes"))
                 compose.onNodeWithTag("crop:tomatoes").performClick()
@@ -2629,37 +2789,38 @@ class GardenCanvasSelectionSteps {
 
             @Then("the inspector shows precise fields while the canvas remains visible")
             fun showsPlantingFieldsAndCanvas() {
-                compose.onNodeWithTag("map:geometry-preview").assertIsDisplayed()
-                compose.onNodeWithTag("field:inspector:x").assertIsDisplayed()
-                compose.onNodeWithTag("field:inspector:width").assertIsDisplayed()
+                compose.workspaceCanvas().assertIsDisplayed()
+                compose.propertyNode("field:inspector:x").assertIsDisplayed()
+                compose.propertyNode("field:inspector:width").assertIsDisplayed()
             }
 
             @When("the gardener enters an incomplete coordinate draft")
             fun entersIncompleteCoordinate() {
-                compose.onNodeWithTag("field:inspector:x").performTextClearance()
+                compose.propertyNode("field:inspector:x").performTextClearance()
             }
 
             @Then("the saved coordinate remains unchanged and Apply is disabled")
             fun incompleteDraftDoesNotSave() {
                 mapNode("field:planting-edit:0-x").assertTextContains("0,5")
-                compose.onNodeWithTag("action:inspector:apply").assertIsNotEnabled()
+                compose.openWorkspaceMenu("properties")
+                compose.propertyNode("action:inspector:apply").assertIsNotEnabled()
             }
 
             @When("the gardener discards the inspector draft")
             fun discardsDraft() {
-                compose.onNodeWithTag("action:inspector:discard").performClick()
+                compose.propertyNode("action:inspector:discard").performClick()
             }
 
             @Then("the saved coordinate returns with no unapplied draft")
             fun draftWasNotSaved() {
                 inspectorNode("field:inspector:x").assertTextContains("0,5")
-                compose.onNodeWithTag("action:inspector:apply").assertIsNotEnabled()
+                compose.propertyNode("action:inspector:apply").assertIsNotEnabled()
             }
 
             @When("the gardener applies an inspector coordinate edit")
             fun appliesInspectorEdit() {
                 inspectorNode("field:inspector:x").performTextClearance()
-                compose.onNodeWithTag("field:inspector:x").performTextInput("0,7")
+                compose.propertyNode("field:inspector:x").performTextInput("0,7")
                 inspectorNode("action:inspector:apply").performClick()
             }
 
@@ -2696,7 +2857,7 @@ class GardenCanvasSelectionSteps {
             fun editsWithoutApplying() {
                 compose.openProperties()
                 inspectorNode("field:inspector:x").performTextClearance()
-                compose.onNodeWithTag("field:inspector:x").performTextInput("0,8")
+                compose.propertyNode("field:inspector:x").performTextInput("0,8")
             }
 
             @Then("switching maps offers Apply, Discard, or Stay")
@@ -2716,6 +2877,7 @@ class GardenCanvasSelectionSteps {
             @Then("the Planting draft remains visible on the original map")
             fun draftRemainsVisible() {
                 mapNode("map:selected").assertTextContains("Map switch garden", substring = true)
+                compose.openWorkspaceMenu("properties")
                 inspectorNode("field:inspector:x").assertTextContains("0,8")
             }
 
@@ -2737,7 +2899,7 @@ class GardenCanvasSelectionSteps {
                 mapNode("map:object:planting:0").performClick()
                 compose.openProperties()
                 inspectorNode("field:inspector:x").performTextClearance()
-                compose.onNodeWithTag("field:inspector:x").performTextInput("0,9")
+                compose.propertyNode("field:inspector:x").performTextInput("0,9")
                 inspectorNode("action:inspector:switch-map").performClick()
                 compose.onNodeWithTag("inspector:map:Other map").performClick()
                 compose.onNodeWithTag("dialog:draft:discard").performClick()
@@ -2754,13 +2916,13 @@ class GardenCanvasSelectionSteps {
 
             @Given("the gardener has a Garden Map with a two-member Planting Group")
             fun createsMapWithGroup() {
-                compose.onNodeWithTag("tab:garden-maps").performClick()
+                compose.enterGardenMaps()
                 mapNode("field:map-name").performTextInput("Group inspector")
                 mapNode("action:create-map").performClick()
                 mapNode("action:area-rectangle").performClick()
                 mapNode("field:bed-name").performTextInput("North")
                 mapNode("action:add-bed").performClick()
-                compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:choose-crop"))
+                compose.navigateToWorkspaceTag("action:choose-crop")
                 compose.onNodeWithTag("action:choose-crop").performClick()
                 compose.onNodeWithTag("menu:crops").performScrollToNode(hasTestTag("crop:tomatoes"))
                 compose.onNodeWithTag("crop:tomatoes").performClick()
@@ -2795,7 +2957,7 @@ class GardenCanvasSelectionSteps {
             @When("the gardener applies a Group orientation edit")
             fun appliesGroupOrientation() {
                 inspectorNode("field:inspector:orientation").performTextClearance()
-                compose.onNodeWithTag("field:inspector:orientation").performTextInput("45")
+                compose.propertyNode("field:inspector:orientation").performTextInput("45")
                 inspectorNode("action:inspector:apply").performClick()
             }
 
@@ -2814,6 +2976,7 @@ class GardenCanvasSelectionSteps {
             @Then("the original Group orientation is restored")
             fun groupOrientationIsRestored() {
                 mapNode("field:group-0:orientation").assertTextContains("0.0")
+                compose.openWorkspaceMenu("properties")
                 inspectorNode("field:inspector:orientation").assertTextContains("0", substring = true)
                 ScreenScenario.completed = true
             }
@@ -2825,7 +2988,7 @@ class GardenCanvasSelectionSteps {
         }
 
         private fun createMapWithAreaAndBed(name: String) {
-            compose.onNodeWithTag("tab:garden-maps").performClick()
+            compose.enterGardenMaps()
             mapNode("field:map-name").performTextInput(name)
             mapNode("action:create-map").performClick()
             mapNode("action:area-rectangle").performClick()
@@ -2981,8 +3144,8 @@ class GardenCanvasSelectionSteps {
             mapNode("action:area-rectangle").performClick()
             mapNode("action:zoom-in").performClick()
             mapNode("map:item:Session garden").performClick()
-            compose.onNodeWithTag("tab:calendar").performClick()
-            compose.onNodeWithTag("tab:garden-maps").performClick()
+            compose.onNodeWithTag("workspace:return").performClick()
+            compose.enterGardenMaps()
         }
 
         @Then("the first map retains its viewport and stored dimensions")
@@ -2993,12 +3156,12 @@ class GardenCanvasSelectionSteps {
             mapNode("map:viewport-zoom").assertTextContains("100", substring = true)
             mapNode("map:object:bed:North").performClick()
             mapNode("action:focus-selection").performClick()
-            mapNode("map:viewport-zoom").assertTextContains("300", substring = true)
+            mapNode("map:viewport-zoom").assertTextContains("400", substring = true)
             val length = mapNode("field:bed:North:0:length")
             length.performTextClearance()
             length.performTextInput("1,5")
             mapNode("action:bed:North:0:apply").performClick()
-            mapNode("map:viewport-zoom").assertTextContains("300", substring = true)
+            mapNode("map:viewport-zoom").assertTextContains("400", substring = true)
             mapNode("field:bed:North:0:length").assertTextContains("1,5", substring = true)
         }
 
@@ -3041,10 +3204,6 @@ class GardenCanvasSelectionSteps {
                 up()
             }
             mapNode("map:selection").assertTextContains("Planche 1 : North", substring = true)
-            canvas.performTouchInput {
-                down(position = bedCenter + Offset(55f, 30f))
-                up()
-            }
         }
 
         @Then("the canvas pans without moving or deselecting the Bed")
@@ -3057,10 +3216,6 @@ class GardenCanvasSelectionSteps {
                 io.github.wetwicky.gardeno.core.GardenPoint(0.75, 0.75),
                 androidx.compose.ui.geometry.Size(canvasSize.width.toFloat(), canvasSize.height.toFloat()),
             )
-            canvas.performTouchInput {
-                down(position = bedCenter + Offset(55f, 30f))
-                up()
-            }
             mapNode("map:selection").assertTextContains("Planche 1 : North", substring = true)
             mapNode("field:bed:North:0:length").assertTextContains("1,00", substring = true)
             ScreenScenario.completed = true

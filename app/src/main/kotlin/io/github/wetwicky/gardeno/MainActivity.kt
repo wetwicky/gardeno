@@ -68,24 +68,29 @@ class MainActivity : ComponentActivity() {
                 // ADR 0010: a cold start lands on StartDestination; a restored session keeps its saved stack.
                 val backStack = rememberNavBackStack(TopLevel.keyOf(StartDestination.of(viewModel.gardenState)))
                 val state by viewModel.state.collectAsState()
+                val immersiveMaps = backStack.last() == GardenMaps
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
-                    bottomBar = { BottomBar(current = backStack.last(), onSelect = { TopLevel.select(backStack, it) }) },
+                    bottomBar = {
+                        if (!immersiveMaps) BottomBar(current = backStack.last(), onSelect = { TopLevel.select(backStack, it) })
+                    },
                 ) { padding ->
                     Column(modifier = Modifier.padding(padding)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(text = stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
-                            TextButton(
-                                onClick = { if (backStack.last() != About) backStack.add(About) },
-                                modifier = Modifier.testTag("action:about"),
-                            ) { Text(stringResource(R.string.about_open)) }
-                        }
-                        if (state.gardenWasReset) {
-                            Text(text = stringResource(R.string.garden_reset), modifier = Modifier.testTag("message:garden-reset"))
+                        if (!immersiveMaps) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().testTag("application:header"),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(text = stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
+                                TextButton(
+                                    onClick = { if (backStack.last() != About) backStack.add(About) },
+                                    modifier = Modifier.testTag("action:about"),
+                                ) { Text(stringResource(R.string.about_open)) }
+                            }
+                            if (state.gardenWasReset) {
+                                Text(text = stringResource(R.string.garden_reset), modifier = Modifier.testTag("message:garden-reset"))
+                            }
                         }
                         NavDisplay(
                             backStack = backStack,
@@ -133,6 +138,7 @@ class MainActivity : ComponentActivity() {
                                         onGroupAdded = viewModel::onPlantingGroupAdded,
                                         onGroupChanged = viewModel::onPlantingGroupChanged,
                                         onGroupGuidanceChanged = viewModel::onPlantingGroupGuidanceChanged,
+                                        onReturn = { TopLevel.select(backStack, backStack.first()) },
                                     )
                                 }
                             },
