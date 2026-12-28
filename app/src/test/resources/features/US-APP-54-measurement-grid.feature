@@ -46,6 +46,7 @@ Feature: Optional measurement grid
   Scenario: Snapping a Bed vertex is reversible without moving its contents
     Given the gardener has a Garden Map named "Grid vertex" with a Growing Area, Bed, and Planting
     When the gardener enables a quarter metre measurement grid
+    And the gardener pans up to keep the Bed visible
     And the gardener drags the Bed vertex east by 0.4 metres
     Then the Bed resize is reversible and its Planting stays fixed
 

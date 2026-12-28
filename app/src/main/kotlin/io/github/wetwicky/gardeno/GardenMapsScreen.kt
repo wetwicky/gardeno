@@ -47,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -161,6 +162,7 @@ fun GardenMapsScreen(
     var boundaryPreview by remember(selectedMapId) { mutableStateOf<List<GardenPoint>?>(null) }
     var activeWorkspaceMenu by rememberSaveable { mutableStateOf<String?>(null) }
     var workspaceCanvasSize by remember { mutableStateOf(Size.Zero) }
+    var workspaceRailWidth by remember { mutableStateOf(0) }
     var selectionPropertiesBounds by remember { mutableStateOf<Rect?>(null) }
     var gridEnabled by rememberSaveable(selectedMapId) { mutableStateOf(false) }
     var gridSpacingMeters by rememberSaveable(selectedMapId) { mutableStateOf(0.25) }
@@ -395,16 +397,17 @@ fun GardenMapsScreen(
                     }
                 }
             }
-            if (selectedMap == null) {
-                Text(
-                    stringResource(R.string.garden_workspace_empty_invitation),
-                    modifier = Modifier.align(Alignment.Center).testTag("workspace:empty-invitation"),
-                )
-            } else if (selectedMap.growingArea == null) {
-                Text(
-                    stringResource(R.string.garden_workspace_empty_invitation),
-                    modifier = Modifier.align(Alignment.Center).testTag("workspace:empty-invitation"),
-                )
+            if (selectedMap?.growingArea == null) {
+                Box(
+                    modifier = Modifier.fillMaxSize()
+                        .padding(start = 16.dp, end = (workspaceRailWidth / density).dp + 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        stringResource(R.string.garden_workspace_empty_invitation),
+                        modifier = Modifier.testTag("workspace:empty-invitation"),
+                    )
+                }
             }
             val invalidPreview = movementPreview?.let {
                 invalidCanopyPreview || !onValidateMapEdit(selectedMapId ?: return@let false, it)
@@ -444,8 +447,9 @@ fun GardenMapsScreen(
         ) { Text(stringResource(R.string.garden_workspace_return)) }
         Row(
             modifier = Modifier
-                .align(if (wideWorkspace) Alignment.BottomCenter else Alignment.BottomEnd)
-                .padding(end = if (wideWorkspace) 0.dp else 8.dp, bottom = 12.dp)
+                .align(Alignment.BottomCenter)
+                .zIndex(1f)
+                .padding(bottom = 12.dp)
                 .testTag("workspace:recovery"),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -479,7 +483,9 @@ fun GardenMapsScreen(
             ) { Text(stringResource(R.string.garden_map_redo)) }
         }
         Column(
-            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 8.dp)
+            modifier = Modifier.align(Alignment.CenterEnd)
+                .onSizeChanged { workspaceRailWidth = it.width }
+                .padding(end = 8.dp)
                 .testTag("workspace:rail"),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {

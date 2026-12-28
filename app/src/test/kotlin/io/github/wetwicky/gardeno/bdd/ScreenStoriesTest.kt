@@ -1557,6 +1557,7 @@ class GardenBoundarySteps {
         val size = canvas.fetchSemanticsNode().size
         val canvasSize = Size(size.width.toFloat(), size.height.toFloat())
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+            .panBy(Offset(0f, -32f))
         val start = viewport.worldToCanvas(GardenPoint(1.25, 0.25), canvasSize)
         val end = viewport.worldToCanvas(GardenPoint(1.65, 0.25), canvasSize)
         canvas.performTouchInput { down(start); moveTo(end); up() }

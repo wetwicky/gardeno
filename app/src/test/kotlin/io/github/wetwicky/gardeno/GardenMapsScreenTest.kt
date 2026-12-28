@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.click
 import androidx.compose.ui.geometry.Offset
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -26,6 +27,7 @@ import androidx.lifecycle.Lifecycle
 import org.junit.Rule
 import org.junit.Test
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
@@ -53,6 +55,54 @@ class GardenMapsScreenTest {
         compose.onNodeWithTag("workspace:rail:plans").performClick()
         compose.onNodeWithTag("field:map-name").assertIsDisplayed()
         compose.onNodeWithTag("workspace:empty-invitation").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rCA-w360dp-h800dp")
+    fun recoveryControlsStayCenteredWithinTheWorkspaceAndClearOfTheRail() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        val workspace = compose.onNodeWithTag("workspace:screen").fetchSemanticsNode().boundsInRoot
+        val recovery = compose.onNodeWithTag("workspace:recovery").fetchSemanticsNode().boundsInRoot
+        val rail = compose.onNodeWithTag("workspace:rail").fetchSemanticsNode().boundsInRoot
+        compose.onNodeWithTag("workspace:undo").assertIsDisplayed()
+        compose.onNodeWithTag("workspace:redo").assertIsDisplayed()
+        assertEquals(workspace.center.x, recovery.center.x, 1f)
+        assertTrue(recovery.left >= workspace.left && recovery.right <= workspace.right)
+        assertTrue(recovery.top >= workspace.top && recovery.bottom <= workspace.bottom)
+        assertTrue(recovery.top >= rail.bottom || recovery.right <= rail.left)
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rCA-w360dp-h800dp")
+    fun emptyPlanInvitationStaysClearOfTheRail() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        assertInvitationIsClear()
+        createMap("Empty invitation")
+        assertInvitationIsClear()
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rCA-w200dp-h800dp")
+    fun emptyPlanInvitationStaysClearOfTheRailOnNarrowScreens() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        assertInvitationIsClear()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w360dp-h800dp")
+    fun englishEmptyPlanInvitationStaysClearOfTheRail() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        assertInvitationIsClear()
+    }
+
+    private fun assertInvitationIsClear() {
+        val invitation = compose.onNodeWithTag("workspace:empty-invitation")
+        invitation.assertIsDisplayed()
+        val invitationBounds = invitation.fetchSemanticsNode().boundsInRoot
+        val railBounds = compose.onNodeWithTag("workspace:rail").fetchSemanticsNode().boundsInRoot
+        val density = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+            .resources.displayMetrics.density
+        assertTrue("The invitation remains clear of the rail", invitationBounds.right + 8f * density <= railBounds.left)
     }
 
     @Test
@@ -154,9 +204,9 @@ class GardenMapsScreenTest {
         compose.onNodeWithTag("action:placement-finish").performClick()
         scrollToScreenTag("map:geometry-preview")
         compose.onNodeWithTag("map:geometry-preview").assertIsDisplayed()
-        compose.onNodeWithTag("workspace:undo").performClick()
+        compose.onNodeWithTag("workspace:undo").performTouchInput { click() }
         compose.onNodeWithTag("workspace:empty-invitation").assertIsDisplayed()
-        compose.onNodeWithTag("workspace:redo").performClick()
+        compose.onNodeWithTag("workspace:redo").performTouchInput { click() }
         scrollToScreenTag("map:geometry-preview")
         compose.onNodeWithTag("map:geometry-preview").assertIsDisplayed()
         compose.onNodeWithTag("workspace:empty-invitation").assertDoesNotExist()
@@ -351,9 +401,67 @@ class GardenMapsScreenTest {
         val compose = createAndroidComposeRule<MainActivity>()
 
         @Test
-        fun selectedBedUsesSidePanelBesideTheVisibleCanvas() {
+        fun selectedBedUsesOppositeOverlayWithoutResizingTheVisibleCanvas() {
+            selectBed()
+            compose.onNodeWithTag("inspector:panel").assertDoesNotExist()
+            val canvas = compose.onNodeWithTag("map:geometry-preview")
+            val originalCanvasBounds = canvas.fetchSemanticsNode().boundsInRoot
+            compose.onNodeWithTag("workspace:rail:properties").performClick()
+
+            val panel = compose.onNodeWithTag("inspector:panel")
+            canvas.assertIsDisplayed()
+            panel.assertIsDisplayed()
+            compose.onNodeWithTag("inspector:sheet").assertDoesNotExist()
+            compose.onNodeWithTag("field:inspector:width").assertTextContains("1")
+            val canvasBounds = canvas.fetchSemanticsNode().boundsInRoot
+            val overlayBounds = compose.onNodeWithTag("screen:garden-maps").fetchSemanticsNode().boundsInRoot
+            val railBounds = compose.onNodeWithTag("workspace:rail").fetchSemanticsNode().boundsInRoot
+            val density = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+                .resources.displayMetrics.density
+            assertEquals(originalCanvasBounds, canvasBounds)
+            assertTrue(
+                "The menu overlays the left side of the canvas",
+                overlayBounds.left >= canvasBounds.left && overlayBounds.left <= canvasBounds.left + 16f * density,
+            )
+            assertTrue("The menu remains opposite the rail", overlayBounds.right < railBounds.left)
+            assertTrue("At least 200dp of canvas remains unobscured", canvasBounds.right - overlayBounds.right >= 200f * density)
+        }
+
+        @Test
+        fun railPropertiesOpensOffscreenBedWithoutRecentering() {
+            selectBed()
+            compose.onNodeWithTag("workspace:rail:display").performClick()
+            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:fit-map"))
+            compose.onNodeWithTag("action:fit-map").performClick()
+            val canvasBounds = compose.onNodeWithTag("map:geometry-preview").fetchSemanticsNode().boundsInRoot
+            val originalButtonBounds = compose.onNodeWithTag("action:selection-properties").fetchSemanticsNode().boundsInRoot
+            assertTrue("The selected Bed starts on screen", originalButtonBounds.left > canvasBounds.left &&
+                originalButtonBounds.right < canvasBounds.right)
+            val zoom = compose.onNodeWithTag("map:viewport-zoom").fetchSemanticsNode().config[SemanticsProperties.Text]
+            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:pan-right"))
+            val panSteps = (canvasBounds.width / 32f).toInt() + 2
+            repeat(panSteps) { compose.onNodeWithTag("action:pan-right").performClick() }
+            val offscreenButtonBounds = compose.onNodeWithTag("action:selection-properties").fetchSemanticsNode().boundsInRoot
+            assertEquals(canvasBounds.right, offscreenButtonBounds.right, 1f)
+
+            compose.onNodeWithTag("workspace:rail:properties").performClick()
+            compose.onNodeWithTag("inspector:panel").assertIsDisplayed()
+            compose.onNodeWithText("North", substring = true).assertIsDisplayed()
+            compose.onNodeWithTag("field:inspector:width").assertTextContains("1")
+
+            compose.onNodeWithTag("workspace:rail:display").performClick()
+            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:pan-left"))
+            assertEquals(zoom, compose.onNodeWithTag("map:viewport-zoom").fetchSemanticsNode().config[SemanticsProperties.Text])
+            repeat(panSteps) { compose.onNodeWithTag("action:pan-left").performClick() }
+            val restoredButtonBounds = compose.onNodeWithTag("action:selection-properties").fetchSemanticsNode().boundsInRoot
+            assertEquals(originalButtonBounds.left, restoredButtonBounds.left, 1f)
+            assertEquals(originalButtonBounds.top, restoredButtonBounds.top, 1f)
+        }
+
+        private fun selectBed() {
             compose.onNodeWithTag("tab:garden-maps").performClick()
             val mapName = "Wide garden ${System.nanoTime()}"
+            compose.onNodeWithTag("workspace:rail:plans").performClick()
             compose.onNodeWithTag("field:map-name").performTextInput(mapName)
             compose.onNodeWithTag("action:create-map").performClick()
             compose.onNodeWithTag("map:item:$mapName").performClick()
@@ -370,17 +478,6 @@ class GardenMapsScreenTest {
             compose.onNodeWithTag("action:add-bed").performClick()
             scrollToScreenTag("map:object:bed:North")
             compose.onNodeWithTag("map:object:bed:North").performClick()
-            compose.onNodeWithTag("inspector:panel").assertDoesNotExist()
-            scrollToScreenTag("action:selection-properties")
-            compose.onNodeWithTag("action:selection-properties").performClick()
-
-            scrollToScreenTag("map:geometry-preview")
-            val canvas = compose.onNodeWithTag("map:geometry-preview")
-            val panel = compose.onNodeWithTag("inspector:panel")
-            canvas.assertIsDisplayed()
-            panel.assertIsDisplayed()
-            compose.onNodeWithTag("inspector:sheet").assertDoesNotExist()
-            assert(panel.fetchSemanticsNode().boundsInRoot.right <= canvas.fetchSemanticsNode().boundsInRoot.left)
         }
 
         private fun scrollToScreenTag(tag: String) {
