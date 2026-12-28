@@ -20,6 +20,53 @@ class GardenMapsPersistenceTest {
         DataStoreGardenMapsRepository(file).use { repository -> GardenMapsService(repository).block() }
 
     @Test
+    fun `orientation survives reopening without altering calendar data`() {
+        val calendar = File(dir, "datastore/garden.json")
+        DataStoreGardenRepository(calendar).use { repository ->
+            GardenService(repository = repository).apply { select(CropId("tomatoes")); flush() }
+        }
+        val originalCalendar = calendar.readBytes()
+        val edited = launch {
+            val map = createMap("Orientation")
+            setGrowingArea(GardenPolygon.square(4.0))
+            val bed = addBed("Bed", GardenPolygon.square(3.0))
+            val planting = addPlanting(bed.id, CropId("tomatoes"), PlantingPlacement(GardenPoint(1.0, 1.0), 0.4, 0.7))
+            updatePlantingGuidance(planting.id, PlantingGuidance(0.5, 0.8))
+            applyMapEdit(map.id) { it.copy(plantings = it.plantings.map { p -> p.copy(orientationDegrees = 37.0) }) }
+            flush()
+            selectedMap!!
+        }
+        launch { selectedMap shouldBe edited }
+        calendar.readBytes().toList() shouldBe originalCalendar.toList()
+    }
+
+    @Test
+    fun `version five group preserves axis aligned canopy and rotated guidance`() {
+        val mapId = "123e4567-e89b-12d3-a456-426614174000"
+        val bedId = "123e4567-e89b-12d3-a456-426614174001"
+        val plantingId = "123e4567-e89b-12d3-a456-426614174002"
+        val groupId = "123e4567-e89b-12d3-a456-426614174003"
+        val polygon = """{"vertices":[{"xMeters":0.0,"yMeters":0.0},{"xMeters":2.0,"yMeters":0.0},{"xMeters":2.0,"yMeters":2.0},{"xMeters":0.0,"yMeters":2.0}]}"""
+        file.parentFile.mkdirs()
+        file.writeText(
+            """{"schemaVersion":5,"maps":[{"id":"$mapId","name":"Old map","displayUnits":"METRIC","growingArea":$polygon,"beds":[{"id":"$bedId","name":"Bed","polygon":$polygon}],"plantings":[{"id":"$plantingId","bedId":"$bedId","cropId":"tomatoes","center":{"xMeters":1.0,"yMeters":1.0},"widthMeters":0.4,"heightMeters":0.5,"guidance":{"inRowMeters":0.6,"betweenRowsMeters":0.8}}],"plantingGroups":[{"id":"$groupId","bedId":"$bedId","cropId":"tomatoes","origin":{"xMeters":1.0,"yMeters":1.0},"count":1,"columns":1,"inRowMeters":0.6,"betweenRowsMeters":null,"orientationDegrees":45.0,"widthMeters":0.4,"heightMeters":0.5,"memberIds":["$plantingId"]}]}],"selectedMapId":"$mapId"}""",
+        )
+        launch {
+            val planting = selectedMap!!.plantings.single()
+            planting.orientationDegrees shouldBe 0.0
+            planting.guidanceOffsetDegrees shouldBe 45.0
+            applyMapEdit(UUID.fromString(mapId)) { map ->
+                map.copy(plantings = map.plantings.map { it.copy(orientationDegrees = 30.0) })
+            }
+            flush()
+        }
+        launch {
+            selectedMap!!.plantings.single().orientationDegrees shouldBe 30.0
+            selectedMap!!.plantings.single().guidanceOffsetDegrees shouldBe 45.0
+        }
+    }
+
+    @Test
     fun `moving a growing area persists all descendants and redo after reopening`() {
         val moved = launch {
             val map = createMap("Move")
@@ -232,7 +279,7 @@ class GardenMapsPersistenceTest {
             maps.single { it.name == "Greenhouse" }.displayUnits shouldBe GardenMapUnits.METRIC
         }
 
-        Json.parseToJsonElement(file.readText()).jsonObject["schemaVersion"]!!.jsonPrimitive.content shouldBe "5"
+        Json.parseToJsonElement(file.readText()).jsonObject["schemaVersion"]!!.jsonPrimitive.content shouldBe "7"
     }
 
     @Test
@@ -291,7 +338,7 @@ class GardenMapsPersistenceTest {
             sideGarden.displayUnits shouldBe GardenMapUnits.METRIC
         }
 
-        Json.parseToJsonElement(file.readText()).jsonObject["schemaVersion"]!!.jsonPrimitive.content shouldBe "5"
+        Json.parseToJsonElement(file.readText()).jsonObject["schemaVersion"]!!.jsonPrimitive.content shouldBe "7"
     }
 
     @Test

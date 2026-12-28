@@ -68,6 +68,9 @@ class ScreenStoriesTest {
     @Test
     fun canvasMovementScenario() = runScenario("US-APP-43-canvas-movement.feature")
 
+    @Test
+    fun plantingOrientationScenario() = runScenario("US-APP-46-planting-orientation.feature")
+
     private fun runScenario(feature: String) {
         ScreenScenario.compose = compose
         ScreenScenario.completed = false
@@ -81,6 +84,115 @@ class ScreenStoriesTest {
         } finally {
             ScreenScenario.compose = null
         }
+    }
+}
+
+class PlantingOrientationSteps {
+    private val compose get() = requireNotNull(ScreenScenario.compose)
+    private fun field(tag: String) = compose.onNodeWithTag(tag).also {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag(tag))
+    }
+
+    private fun dragWidth(cancel: Boolean) {
+        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val size = canvas.fetchSemanticsNode().size
+        val canvasSize = androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat())
+        val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+        val center = viewport.worldToCanvas(io.github.wetwicky.gardeno.core.GardenPoint(0.5, 0.5), canvasSize)
+        val density = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources.displayMetrics.density
+        val start = center + Offset(48f * density, 0f)
+        canvas.performTouchInput {
+            down(start)
+            moveTo(start + Offset(viewport.pixelsPerMeter(canvasSize) * 0.4f, 0f))
+            if (cancel) cancel() else up()
+        }
+    }
+
+    @When("the gardener drags the canopy width handle")
+    fun dragWidth() = dragWidth(false)
+
+    @When("the gardener interrupts a canopy resize")
+    fun interruptWidth() = dragWidth(true)
+
+    @When("the gardener previews an invalid canopy width")
+    fun previewInvalidWidth() {
+        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val size = canvas.fetchSemanticsNode().size
+        val canvasSize = androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat())
+        val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+        val center = viewport.worldToCanvas(io.github.wetwicky.gardeno.core.GardenPoint(0.5, 0.5), canvasSize)
+        val density = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources.displayMetrics.density
+        val start = center + Offset(48f * density, 0f)
+        canvas.performTouchInput { down(start); moveTo(start - Offset(30f * density, 0f)) }
+    }
+
+    @Then("the invalid canopy is rejected without a resize history entry")
+    fun rejectInvalidWidth() {
+        compose.onNodeWithTag("message:movement-preview-invalid").assertExists()
+        compose.onNodeWithTag("map:geometry-preview").performTouchInput { up() }
+        field("field:inspector:width").assertTextContains("0,2")
+        field("action:map-undo").performClick()
+        compose.onNodeWithTag("map:object:planting:0").assertDoesNotExist()
+        ScreenScenario.completed = true
+    }
+
+    @Then("the canopy size remains unchanged with no resize history entry")
+    fun cancelledWidth() {
+        field("field:inspector:width").assertTextContains("0,2")
+        field("action:map-undo").performClick()
+        compose.onNodeWithTag("map:object:planting:0").assertDoesNotExist()
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener turns the rotation handle")
+    fun turnHandle() {
+        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val size = canvas.fetchSemanticsNode().size
+        val canvasSize = androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat())
+        val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+        val center = viewport.worldToCanvas(io.github.wetwicky.gardeno.core.GardenPoint(0.5, 0.5), canvasSize)
+        val density = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources.displayMetrics.density
+        canvas.performTouchInput { down(center + Offset(0f, -96f * density)); moveTo(center + Offset(96f * density, 0f)); up() }
+    }
+
+    @Then("the Planting angle changes and Undo restores it")
+    fun angleUndo() {
+        val text = field("field:inspector:orientation").fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text
+        assertEquals(-90.0, text.replace(',', '.').toDouble(), 0.01)
+        field("action:map-undo").performClick()
+        field("field:inspector:orientation").assertTextContains("0,0")
+        ScreenScenario.completed = true
+    }
+
+    @Then("the canopy width changes and Undo restores it")
+    fun widthUndo() {
+        field("field:inspector:width").assertTextContains("1")
+        field("action:map-undo").performClick()
+        field("field:inspector:width").assertTextContains("0,2")
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener applies exact canopy dimensions and orientation")
+    fun applyCanopy() {
+        listOf("width" to "0,6", "height" to "0,8", "orientation" to "45").forEach { (key, value) ->
+            field("field:inspector:$key").performTextClearance()
+            compose.onNodeWithTag("field:inspector:$key").performTextInput(value)
+        }
+        field("action:inspector:apply").performClick()
+    }
+
+    @Then("the dimensions and orientation can be undone and redone together")
+    fun undoRedo() {
+        field("field:inspector:orientation").assertTextContains("45,0")
+        field("action:map-undo").performClick()
+        field("field:inspector:width").assertTextContains("0,2")
+        field("field:inspector:orientation").assertTextContains("0,0")
+        field("action:map-redo").performClick()
+        field("field:inspector:width").assertTextContains("0,6")
+        field("field:inspector:height").assertTextContains("0,8")
+        field("field:inspector:orientation").assertTextContains("45,0")
+        ScreenScenario.completed = true
     }
 }
 

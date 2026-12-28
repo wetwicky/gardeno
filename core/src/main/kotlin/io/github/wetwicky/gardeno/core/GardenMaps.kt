@@ -42,8 +42,11 @@ data class Planting(
     val widthMeters: Double,
     val heightMeters: Double,
     val guidance: PlantingGuidance? = null,
+    val orientationDegrees: Double = 0.0,
+    val guidanceOffsetDegrees: Double = 0.0,
 ) {
     init {
+        require(orientationDegrees.isFinite() && guidanceOffsetDegrees.isFinite())
         require(widthMeters.isFinite() && widthMeters > 0.0 && heightMeters.isFinite() && heightMeters > 0.0)
         val left = center.xMeters - widthMeters / 2
         val right = center.xMeters + widthMeters / 2
@@ -253,6 +256,7 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
         val members = (0 until count).map { index ->
             Planting(
                 group.memberIds[index], bedId, cropId, group.position(index), widthMeters, heightMeters,
+                guidanceOffsetDegrees = group.orientationDegrees,
             )
         }
         replaceMap(map.copy(plantings = map.plantings + members, plantingGroups = map.plantingGroups + group))
@@ -278,7 +282,8 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
             val base = updated.position(index)
             val previous = map.plantings.firstOrNull { it.id == id }
             if (previous == null) {
-                Planting(id, group.bedId, group.cropId, base, group.widthMeters, group.heightMeters, group.guidance)
+                Planting(id, group.bedId, group.cropId, base, group.widthMeters, group.heightMeters, group.guidance,
+                    guidanceOffsetDegrees = group.orientationDegrees)
             } else {
                 val oldBase = old.position(index)
                 val dx = previous.center.xMeters - oldBase.xMeters
@@ -287,6 +292,7 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
                     center = GardenPoint(base.xMeters + dx * cos(angle) - dy * sin(angle), base.yMeters + dx * sin(angle) + dy * cos(angle)),
                     widthMeters = previous.widthMeters * group.widthMeters / old.widthMeters,
                     heightMeters = previous.heightMeters * group.heightMeters / old.heightMeters,
+                    orientationDegrees = previous.orientationDegrees + group.orientationDegrees - old.orientationDegrees,
                 )
             }
         }
