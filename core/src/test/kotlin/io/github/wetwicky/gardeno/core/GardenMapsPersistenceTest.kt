@@ -20,6 +20,28 @@ class GardenMapsPersistenceTest {
         DataStoreGardenMapsRepository(file).use { repository -> GardenMapsService(repository).block() }
 
     @Test
+    fun `group and member adjustments survive reopening`() {
+        val group = launch {
+            createMap("Kitchen")
+            setGrowingArea(GardenPolygon.square(4.0))
+            val bed = addBed("Main", GardenPolygon.square(4.0))
+            val group = addPlantingGroup(bed.id, CropId("lettuce"), GardenPoint(1.0, 1.0), 2, 2, 0.5, null, 0.0, 0.3, 0.3)
+            updatePlantingGroupGuidance(group.id, PlantingGuidance(0.5, null, "row", "", "group source"))
+            updatePlanting(group.memberIds[1], GardenPoint(1.7, 1.0), 0.4, 0.3)
+            updatePlantingGuidance(group.memberIds[1], PlantingGuidance(0.7, null, "bed", "leaf", "source"))
+            selectedMap!!.plantingGroups.single()
+        }
+        launch {
+            selectedMap!!.plantingGroups.single() shouldBe group
+            val member = selectedMap!!.plantings.single { it.id == group.memberIds[1] }
+            member.center shouldBe GardenPoint(1.7, 1.0)
+            member.widthMeters shouldBe 0.4
+            member.guidance shouldBe PlantingGuidance(0.7, null, "bed", "leaf", "source")
+            selectedMap!!.plantings.first().guidance shouldBe PlantingGuidance(0.5, null, "row", "", "group source")
+        }
+    }
+
+    @Test
     fun `custom contextual guidance persists without creating footprint warnings`() {
         val id = launch {
             createMap("Kitchen")
@@ -106,7 +128,7 @@ class GardenMapsPersistenceTest {
             maps.single { it.name == "Greenhouse" }.displayUnits shouldBe GardenMapUnits.METRIC
         }
 
-        Json.parseToJsonElement(file.readText()).jsonObject["schemaVersion"]!!.jsonPrimitive.content shouldBe "4"
+        Json.parseToJsonElement(file.readText()).jsonObject["schemaVersion"]!!.jsonPrimitive.content shouldBe "5"
     }
 
     @Test
@@ -165,7 +187,7 @@ class GardenMapsPersistenceTest {
             sideGarden.displayUnits shouldBe GardenMapUnits.METRIC
         }
 
-        Json.parseToJsonElement(file.readText()).jsonObject["schemaVersion"]!!.jsonPrimitive.content shouldBe "4"
+        Json.parseToJsonElement(file.readText()).jsonObject["schemaVersion"]!!.jsonPrimitive.content shouldBe "5"
     }
 
     @Test

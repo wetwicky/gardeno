@@ -95,12 +95,25 @@ private data class GardenMapsFile(
                     map.growingArea,
                     map.beds.map { GardenBed(it.id, it.name, it.polygon) },
                     map.plantings.map { Planting(it.id, it.bedId, CropId(it.cropId), it.center, it.widthMeters, it.heightMeters, it.guidance) },
+                    map.plantingGroups.map {
+                        PlantingGroup(it.id, it.bedId, CropId(it.cropId), it.origin, it.count, it.columns,
+                            it.inRowMeters, it.betweenRowsMeters, it.orientationDegrees, it.widthMeters,
+                            it.heightMeters, it.memberIds.map(UUID::fromString), it.guidance)
+                    },
                 )
             },
             selectedMapId = selectedMapId,
         )
         require(state.maps.all { map ->
             map.beds.isEmpty() || map.growingArea?.let { area -> map.beds.all { area.contains(it.polygon) } } == true
+        })
+        require(state.maps.all { map ->
+            val ids = map.plantingGroups.flatMap { it.memberIds }
+            ids.distinct().size == ids.size && map.plantingGroups.all { group ->
+                group.memberIds.size == group.count && group.memberIds.all { id ->
+                    map.plantings.count { it.id == id && it.bedId == group.bedId && it.cropId == group.cropId } == 1
+                }
+            }
         })
         require(state.maps.all { map ->
             map.plantings.all { planting ->
@@ -111,7 +124,7 @@ private data class GardenMapsFile(
     }
 
     companion object {
-        const val SCHEMA_VERSION = 4
+        const val SCHEMA_VERSION = 5
 
         fun of(state: GardenMapsState) = GardenMapsFile(
             maps = state.maps.map { map ->
@@ -123,6 +136,11 @@ private data class GardenMapsFile(
                     map.beds.map { StoredGardenBed(it.id, it.name, it.polygon) },
                     map.plantings.map {
                         StoredPlanting(it.id, it.bedId, it.cropId.value, it.center, it.widthMeters, it.heightMeters, it.guidance)
+                    },
+                    map.plantingGroups.map {
+                        StoredPlantingGroup(it.id, it.bedId, it.cropId.value, it.origin, it.count, it.columns,
+                            it.inRowMeters, it.betweenRowsMeters, it.orientationDegrees, it.widthMeters,
+                            it.heightMeters, it.memberIds.map(UUID::toString), it.guidance)
                     },
                 )
             },
@@ -139,6 +157,24 @@ private data class StoredGardenMap(
     val growingArea: GardenPolygon? = null,
     val beds: List<StoredGardenBed> = emptyList(),
     val plantings: List<StoredPlanting> = emptyList(),
+    val plantingGroups: List<StoredPlantingGroup> = emptyList(),
+)
+
+@Serializable
+private data class StoredPlantingGroup(
+    @Serializable(with = MapsUuidSerializer::class) val id: UUID,
+    @Serializable(with = MapsUuidSerializer::class) val bedId: UUID,
+    val cropId: String,
+    val origin: GardenPoint,
+    val count: Int,
+    val columns: Int,
+    val inRowMeters: Double,
+    val betweenRowsMeters: Double?,
+    val orientationDegrees: Double,
+    val widthMeters: Double,
+    val heightMeters: Double,
+    val memberIds: List<String>,
+    val guidance: PlantingGuidance? = null,
 )
 
 @Serializable

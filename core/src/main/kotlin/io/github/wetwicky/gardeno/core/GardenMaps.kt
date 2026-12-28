@@ -2,6 +2,8 @@ package io.github.wetwicky.gardeno.core
 
 import kotlinx.serialization.Serializable
 import java.util.UUID
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Serializable
 enum class GardenMapUnits { METRIC, IMPERIAL }
@@ -47,6 +49,38 @@ data class Planting(
 
 enum class PlantingWarning { OUTSIDE_BED, OVERLAP }
 
+data class PlantingGroup(
+    val id: UUID,
+    val bedId: UUID,
+    val cropId: CropId,
+    val origin: GardenPoint,
+    val count: Int,
+    val columns: Int,
+    val inRowMeters: Double,
+    val betweenRowsMeters: Double?,
+    val orientationDegrees: Double,
+    val widthMeters: Double,
+    val heightMeters: Double,
+    val memberIds: List<UUID>,
+    val guidance: PlantingGuidance? = null,
+) {
+    init {
+        require(count in 1..1000 && columns in 1..count)
+        require(inRowMeters.isFinite() && inRowMeters > 0.0)
+        require(betweenRowsMeters == null || (betweenRowsMeters.isFinite() && betweenRowsMeters > 0.0))
+        require(count <= columns || betweenRowsMeters != null)
+        require(orientationDegrees.isFinite())
+        require(widthMeters.isFinite() && widthMeters > 0.0 && heightMeters.isFinite() && heightMeters > 0.0)
+    }
+
+    fun position(index: Int): GardenPoint {
+        val angle = Math.toRadians(orientationDegrees)
+        val x = index % columns * inRowMeters
+        val y = index / columns * (betweenRowsMeters ?: 0.0)
+        return GardenPoint(origin.xMeters + x * cos(angle) - y * sin(angle), origin.yMeters + x * sin(angle) + y * cos(angle))
+    }
+}
+
 data class GardenMap(
     val id: UUID,
     val name: String,
@@ -54,6 +88,7 @@ data class GardenMap(
     val growingArea: GardenPolygon? = null,
     val beds: List<GardenBed> = emptyList(),
     val plantings: List<Planting> = emptyList(),
+    val plantingGroups: List<PlantingGroup> = emptyList(),
 ) {
     fun plantingWarnings(id: UUID): Set<PlantingWarning> {
         val planting = plantings.first { it.id == id }
@@ -138,10 +173,69 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
         return planting
     }
 
+    fun addPlantingGroup(
+        bedId: UUID, cropId: CropId, origin: GardenPoint, count: Int, columns: Int,
+        inRowMeters: Double, betweenRowsMeters: Double?, orientationDegrees: Double,
+        widthMeters: Double, heightMeters: Double,
+    ): PlantingGroup {
+        val map = requireSelectedMap()
+        require(map.beds.any { it.id == bedId } && CropCatalog.crops.any { it.id == cropId })
+        require(count in 1..1000)
+        val group = PlantingGroup(
+            UUID.randomUUID(), bedId, cropId, origin, count, columns, inRowMeters, betweenRowsMeters,
+            orientationDegrees, widthMeters, heightMeters, (0 until count).map { UUID.randomUUID() },
+        )
+        val members = (0 until count).map { index ->
+            Planting(
+                group.memberIds[index], bedId, cropId, group.position(index), widthMeters, heightMeters,
+            )
+        }
+        replaceMap(map.copy(plantings = map.plantings + members, plantingGroups = map.plantingGroups + group))
+        return group
+    }
+
+    fun updatePlantingGroup(group: PlantingGroup) {
+        val map = requireSelectedMap()
+        val old = map.plantingGroups.first { it.id == group.id }
+        require(group.bedId == old.bedId && group.cropId == old.cropId && group.memberIds == old.memberIds && group.guidance == old.guidance)
+        val ids = old.memberIds.take(group.count) + (old.memberIds.size until group.count).map { UUID.randomUUID() }
+        val updated = group.copy(memberIds = ids)
+        val angle = Math.toRadians(group.orientationDegrees - old.orientationDegrees)
+        val members = ids.mapIndexed { index, id ->
+            val base = updated.position(index)
+            val previous = map.plantings.firstOrNull { it.id == id }
+            if (previous == null) {
+                Planting(id, group.bedId, group.cropId, base, group.widthMeters, group.heightMeters, group.guidance)
+            } else {
+                val oldBase = old.position(index)
+                val dx = previous.center.xMeters - oldBase.xMeters
+                val dy = previous.center.yMeters - oldBase.yMeters
+                previous.copy(
+                    center = GardenPoint(base.xMeters + dx * cos(angle) - dy * sin(angle), base.yMeters + dx * sin(angle) + dy * cos(angle)),
+                    widthMeters = previous.widthMeters * group.widthMeters / old.widthMeters,
+                    heightMeters = previous.heightMeters * group.heightMeters / old.heightMeters,
+                )
+            }
+        }
+        replaceMap(map.copy(
+            plantings = map.plantings.filterNot { it.id in old.memberIds } + members,
+            plantingGroups = map.plantingGroups.map { if (it.id == group.id) updated else it },
+        ))
+    }
+
+    fun updatePlantingGroupGuidance(id: UUID, guidance: PlantingGuidance?) {
+        val map = requireSelectedMap()
+        val group = map.plantingGroups.first { it.id == id }
+        replaceMap(map.copy(
+            plantingGroups = map.plantingGroups.map { if (it.id == id) it.copy(guidance = guidance) else it },
+            plantings = map.plantings.map { if (it.id in group.memberIds) it.copy(guidance = guidance) else it },
+        ))
+    }
+
     fun updatePlanting(id: UUID, center: GardenPoint, widthMeters: Double, heightMeters: Double) {
         val map = requireSelectedMap()
         val old = map.plantings.first { it.id == id }
-        require(map.beds.first { it.id == old.bedId }.polygon.contains(center))
+        require(map.plantingGroups.any { id in it.memberIds } || map.beds.first { it.id == old.bedId }.polygon.contains(center))
         val updated = old.copy(center = center, widthMeters = widthMeters, heightMeters = heightMeters)
         replaceMap(map.copy(plantings = map.plantings.map { if (it.id == id) updated else it }))
     }

@@ -48,6 +48,20 @@
     <string name="planting_named">%1$s · Bed: %2$s</string>
     <string name="planting_outside">Warning: physical footprint crosses the Bed. You can still save.</string>
     <string name="planting_overlap">Warning: physical footprints overlap. You can still save.</string>
+    <string name="group_create">Create a planting group</string>
+    <string name="group_named">Planting group %1$d: %2$s · Bed: %3$s</string>
+    <string name="group_coordinates">Coordinates locate the first plant. Physical footprint warnings do not prevent saving.</string>
+    <string name="group_row">Row</string>
+    <string name="group_grid">Grid</string>
+    <string name="group_count">Plant count</string>
+    <string name="group_columns">Plants per row</string>
+    <string name="group_orientation">Orientation (degrees east toward north)</string>
+    <string name="group_width">Mature footprint width (%1$s)</string>
+    <string name="group_height">Mature footprint height (%1$s)</string>
+    <string name="group_add">Add group</string>
+    <string name="group_invalid">Check the group dimensions and coordinates.</string>
+    <string name="group_member">Member of planting group %1$d (editable individually)</string>
+    <string name="group_guidance_overwrite">Saving group guidance replaces guidance on each member.</string>
     <string name="guidance_title">Planting guidance (optional)</string>
     <string name="guidance_missing">No guidance entered. No crop default is assumed.</string>
     <string name="guidance_custom_unsourced">Custom guidance / unsourced</string>
@@ -58,7 +72,7 @@
     <string name="guidance_harvest">Harvest stage (optional)</string>
     <string name="guidance_source">Source attribution (optional)</string>
     <string name="guidance_apply">Save guidance (clear both distances to remove)</string>
-    <string name="guidance_legend">Purple dashed lines: advisory center-to-center distances (horizontal: in-row; vertical: between rows). Green box: physical footprint. Guidance does not block saving or indicate crop compatibility.</string>
+    <string name="guidance_legend">Purple dashed lines: advisory center-to-center distances (in-row and between rows, following group orientation). Green box: physical footprint. Guidance does not block saving or indicate crop compatibility.</string>
 
     <string name="frost_used_title">Dates used for your crops</string>
     <string name="frost_last">Last frost: %1$s</string>

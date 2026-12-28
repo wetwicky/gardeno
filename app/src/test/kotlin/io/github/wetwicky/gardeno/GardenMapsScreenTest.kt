@@ -28,6 +28,33 @@ class GardenMapsScreenTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
+    fun gardenerCreatesAndMovesAPlantingGroup() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Group garden")
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:area-rectangle"))
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        addBed("Main")
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:choose-crop"))
+        compose.onNodeWithTag("action:choose-crop").performClick()
+        compose.onNodeWithTag("menu:crops").performScrollToNode(hasTestTag("crop:lettuce"))
+        compose.onNodeWithTag("crop:lettuce").performClick()
+        for ((field, value) in listOf("x" to "0,2", "y" to "0,2", "count" to "2", "in-row" to "0,2",
+            "orientation" to "0", "width" to "0,1", "height" to "0,1")) {
+            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:group-new:$field"))
+            compose.onNodeWithTag("field:group-new:$field").performTextInput(value)
+        }
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:group-new:apply"))
+        compose.onNodeWithTag("action:group-new:apply").performClick()
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:group-0:x"))
+        compose.onNodeWithTag("field:group-0:x").performTextClearance()
+        compose.onNodeWithTag("field:group-0:x").performTextInput("0,3")
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:group-0:apply"))
+        compose.onNodeWithTag("action:group-0:apply").performClick()
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:planting-edit:0-x"))
+        compose.onNodeWithTag("field:planting-edit:0-x").assertTextContains("0,3")
+    }
+
+    @Test
     fun gardenerEntersContextualGuidanceWithoutFootprintWarning() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
         createMap("Guidance garden")
