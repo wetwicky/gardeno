@@ -30,6 +30,70 @@ internal fun GardenMapObjectReference.moveTarget(): GardenMapMoveTarget = when (
     GardenMapObjectKind.PLANTING -> GardenMapMoveTarget.Planting(id)
 }
 
+internal fun GardenMap.boundary(selection: GardenMapObjectReference): GardenPolygon? = when (selection.kind) {
+    GardenMapObjectKind.GROWING_AREA -> growingArea
+    GardenMapObjectKind.BED -> beds.firstOrNull { it.id == selection.id }?.polygon
+    else -> null
+}
+
+internal fun GardenMap.withBoundary(selection: GardenMapObjectReference, polygon: GardenPolygon): GardenMap =
+    when (selection.kind) {
+        GardenMapObjectKind.GROWING_AREA -> copy(growingArea = polygon)
+        GardenMapObjectKind.BED -> copy(beds = beds.map { if (it.id == selection.id) it.copy(polygon = polygon) else it })
+        else -> error("Not a boundary")
+    }
+
+internal data class BoundaryHandle(val index: Int, val vertex: Boolean)
+
+internal fun GardenPolygon.handles(): List<Pair<BoundaryHandle, GardenPoint>> = buildList {
+    vertices.forEachIndexed { index, point -> add(BoundaryHandle(index, true) to point) }
+    edges.forEachIndexed { index, edge ->
+        add(BoundaryHandle(index, false) to GardenPoint(
+            (edge.start.xMeters + edge.end.xMeters) / 2,
+            (edge.start.yMeters + edge.end.yMeters) / 2,
+        ))
+    }
+}
+
+internal fun GardenPolygon.reshapeVertices(handle: BoundaryHandle, dx: Double, dy: Double): List<GardenPoint> {
+    val bounds = GardenMapWorldBounds.of(this)
+    val rectangle = vertices.size == 4 && vertices.all {
+        it.xMeters in listOf(bounds.minX, bounds.maxX) && it.yMeters in listOf(bounds.minY, bounds.maxY)
+    }
+    val indices = if (handle.vertex) setOf(handle.index) else setOf(handle.index, (handle.index + 1) % vertices.size)
+    return if (rectangle) {
+        val selected = indices.map(vertices::get)
+        vertices.map { point ->
+            val x = if (selected.all { it.xMeters == selected.first().xMeters } &&
+                point.xMeters == selected.first().xMeters) point.xMeters + dx else point.xMeters
+            val y = if (selected.all { it.yMeters == selected.first().yMeters } &&
+                point.yMeters == selected.first().yMeters) point.yMeters + dy else point.yMeters
+            GardenPoint(x, y)
+        }
+    } else vertices.mapIndexed { index, point ->
+        if (index in indices) GardenPoint(point.xMeters + dx, point.yMeters + dy) else point
+    }
+}
+
+internal fun GardenPolygon.reshape(handle: BoundaryHandle, dx: Double, dy: Double): GardenPolygon {
+    val changed = reshapeVertices(handle, dx, dy)
+    val rectangle = vertices.size == 4 && vertices.all {
+            it.xMeters in listOf(vertices.minOf { p -> p.xMeters }, vertices.maxOf { p -> p.xMeters }) &&
+                it.yMeters in listOf(vertices.minOf { p -> p.yMeters }, vertices.maxOf { p -> p.yMeters })
+        }
+    if (rectangle) {
+        vertices.indices.forEach { index ->
+            val next = (index + 1) % vertices.size
+            val oldX = vertices[next].xMeters - vertices[index].xMeters
+            val oldY = vertices[next].yMeters - vertices[index].yMeters
+            val newX = changed[next].xMeters - changed[index].xMeters
+            val newY = changed[next].yMeters - changed[index].yMeters
+            require(oldX * newX + oldY * newY > 0.0)
+        }
+    } else if (!handle.vertex) return moveEdge(handle.index, dx, dy)
+    return GardenPolygon(changed)
+}
+
 data class GardenMapWorldBounds(
     val minX: Double,
     val minY: Double,

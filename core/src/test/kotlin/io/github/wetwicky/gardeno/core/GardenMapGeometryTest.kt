@@ -7,6 +7,17 @@ import java.util.Locale
 
 class GardenMapGeometryTest {
     @Test
+    fun `moving a polygon edge preserves the other vertices`() {
+        val polygon = GardenPolygon.square(4.0)
+
+        polygon.moveEdge(1, 1.0, 0.5).vertices shouldBe listOf(
+            GardenPoint(0.0, 0.0),
+            GardenPoint(5.0, 0.5),
+            GardenPoint(5.0, 4.5),
+            GardenPoint(0.0, 4.0),
+        )
+    }
+    @Test
     fun `editing an edge changes its length and direction while every edge stays connected`() {
         val outline = GardenPolygon.rectangle(widthMeters = 4.0, heightMeters = 3.0)
             .withEdge(index = 0, lengthMeters = 5.0, directionDegrees = 0.0)
