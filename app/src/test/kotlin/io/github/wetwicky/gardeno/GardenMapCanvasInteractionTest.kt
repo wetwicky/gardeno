@@ -80,6 +80,23 @@ class GardenMapCanvasInteractionTest {
     }
 
     @Test
+    fun rectangleCornerMovesAdjacentEdgesButKeepsOppositeCornerFixed() {
+        val rectangle = GardenPolygon.rectangle(2.0, 1.0, 0.5, 0.5)
+        val original = rectangle.vertices
+        for (index in original.indices) {
+            val changed = rectangle.reshape(BoundaryHandle(index, true), 0.25, 0.25).vertices
+            val corner = original[index]
+            assertEquals(GardenPoint(corner.xMeters + 0.25, corner.yMeters + 0.25), changed[index])
+            assertEquals(original[(index + 2) % 4], changed[(index + 2) % 4])
+            for (edge in changed.indices) {
+                val a = changed[edge]
+                val b = changed[(edge + 1) % 4]
+                assertTrue(a.xMeters == b.xMeters || a.yMeters == b.yMeters)
+            }
+        }
+    }
+
+    @Test
     fun rotatedPlantingSelectionAndGuidanceBoundsFollowItsOrientation() {
         val planting = Planting(
             UUID.randomUUID(), UUID.randomUUID(), CropId("tomatoes"), GardenPoint(2.0, 1.5),

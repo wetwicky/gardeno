@@ -109,6 +109,9 @@ class ScreenStoriesTest {
     fun boundaryHandlesScenario() = runScenario("US-APP-45-boundary-handles.feature")
 
     @Test
+    fun rectangleCornersScenario() = runScenario("US-APP-45-rectangle-corners.feature")
+
+    @Test
     fun boundaryEdgeDraftScenario() = runScenario("US-APP-45-edge-draft.feature")
 
     @Test
@@ -1295,6 +1298,62 @@ class GardenBoundarySteps {
         compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:bed:North"))
         compose.onNodeWithTag("map:object:bed:North").performClick()
     }
+
+    private fun dragCorner(zoom: Boolean = false, cancelGesture: Boolean = false) {
+        if (zoom) {
+            compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
+            compose.onNodeWithTag("action:inspector:close").performClick()
+            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:zoom-in"))
+            compose.onNodeWithTag("action:zoom-in").performClick()
+            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:bed:North"))
+            compose.onNodeWithTag("map:object:bed:North").performClick()
+        } else selectBed()
+        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val size = canvas.fetchSemanticsNode().size
+        val canvasSize = Size(size.width.toFloat(), size.height.toFloat())
+        var viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+        if (zoom) viewport = viewport.zoomBy(1.25f, Offset(canvasSize.width / 2, canvasSize.height / 2), canvasSize)
+        val start = viewport.worldToCanvas(GardenPoint(1.25, 1.25), canvasSize)
+        val end = viewport.worldToCanvas(GardenPoint(1.65, 1.65), canvasSize)
+        canvas.performTouchInput { down(start); moveTo(end); if (cancelGesture) cancel() else up() }
+    }
+
+    @When("the gardener drags the Bed corner diagonally")
+    fun dragBedCorner() = dragCorner()
+
+    @When("the gardener zooms and drags the Bed corner diagonally")
+    fun zoomAndDragBedCorner() = dragCorner(zoom = true)
+
+    @When("the gardener cancels a Bed corner resize")
+    fun cancelBedCorner() = dragCorner(cancelGesture = true)
+
+    private fun assertCornerResize(expected: Double) {
+        val coordinates = listOf(
+            Triple(0, 0.25, 0.25), Triple(1, expected, 0.25),
+            Triple(2, expected, expected), Triple(3, 0.25, expected),
+        )
+        fun check(points: List<Triple<Int, Double, Double>>) {
+            for ((index, x, y) in points) {
+                for ((axis, value) in listOf("x" to x, "y" to y)) {
+                    val tag = "field:inspector:vertex-$index-$axis"
+                    compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag(tag))
+                    compose.assertNumericField(tag, value, 1e-4)
+                }
+            }
+        }
+        check(coordinates)
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.onNodeWithTag("action:map-undo").performClick()
+        check(listOf(Triple(0, 0.25, 0.25), Triple(1, 1.25, 0.25),
+            Triple(2, 1.25, 1.25), Triple(3, 0.25, 1.25)))
+        ScreenScenario.completed = true
+    }
+
+    @Then("the Bed corner resize preserves its opposite corner and can be undone")
+    fun cornerResize() = assertCornerResize(1.65)
+
+    @Then("the snapped Bed corner resize preserves its opposite corner and can be undone")
+    fun snappedCornerResize() = assertCornerResize(1.75)
 
     @When("the gardener drags the Bed edge by 0.4 metres")
     fun dragGridBedEdge() {

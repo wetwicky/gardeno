@@ -94,6 +94,10 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 
+private enum class PlacementKind {
+    AREA_RECTANGLE, AREA_POLYGON, BED_RECTANGLE, BED_POLYGON, PLANTING, GROUP, DUPLICATE, TRANSFER
+}
+
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 fun GardenMapsScreen(
@@ -251,7 +255,7 @@ fun GardenMapsScreen(
             var gridSpacingText by rememberSaveable(map.id, map.displayUnits) {
                 mutableStateOf(map.displayUnits.toDisplay(gridSpacingMeters).toString())
             }
-            var placementKind by remember(map.id) { mutableStateOf<String?>(null) }
+            var placementKind by remember(map.id) { mutableStateOf<PlacementKind?>(null) }
             var duplicateOpen by remember(map.id) { mutableStateOf(false) }
             var duplicateName by remember(map.id) { mutableStateOf("") }
             var duplicateTargets by remember(map.id) { mutableStateOf(emptySet<GardenMapObjectReference>()) }
@@ -297,7 +301,7 @@ fun GardenMapsScreen(
             }
             fun undoMapEdit() = reloadInspectorDraft(onUndoMapEdit(map.id))
             fun redoMapEdit() = reloadInspectorDraft(onRedoMapEdit(map.id))
-            fun startPlacement(kind: String) {
+            fun startPlacement(kind: PlacementKind) {
                 requestSelection(PendingSelection(map.id, "", emptyList()) {
                     multiMode = false
                     multiKeys = emptySet()
@@ -320,7 +324,7 @@ fun GardenMapsScreen(
                         transferSource = null
                         duplicateTargets = targets
                         duplicateBase = map
-                        placementKind = "duplicate"
+                        placementKind = PlacementKind.DUPLICATE
                     })
                 }
             }
@@ -334,7 +338,7 @@ fun GardenMapsScreen(
                     duplicateTargets = emptySet()
                     duplicateBase = null
                     transferSource = map to selection
-                    placementKind = "transfer"
+                    placementKind = PlacementKind.TRANSFER
                 })
             }
             fun applyVisibleInspectorDraft() {
@@ -612,7 +616,7 @@ fun GardenMapsScreen(
                     }
                 }
             }
-            if (placementKind == "duplicate") {
+            if (placementKind == PlacementKind.DUPLICATE) {
                 DuplicatePlacement(
                     map = requireNotNull(duplicateBase), targets = duplicateTargets,
                     viewport = placementViewport, onViewportChanged = { viewports[map.id] = it },
@@ -627,7 +631,7 @@ fun GardenMapsScreen(
                         applied
                     },
                 )
-            } else if (placementKind == "transfer" && transferSource != null) {
+            } else if (placementKind == PlacementKind.TRANSFER && transferSource != null) {
                 val (source, selection) = requireNotNull(transferSource)
                 BedTransferPlacement(
                     map = source,
@@ -645,10 +649,10 @@ fun GardenMapsScreen(
                         applied
                     },
                 )
-            } else if (placementKind == "planting" || placementKind == "group") {
+            } else if (placementKind == PlacementKind.PLANTING || placementKind == PlacementKind.GROUP) {
                 PlantingPlacementEditor(
                     map = map,
-                    groupMode = placementKind == "group",
+                    groupMode = placementKind == PlacementKind.GROUP,
                     onValidate = { onValidateMapEdit(map.id, it) },
                     viewport = placementViewport,
                     onViewportChanged = { viewports[map.id] = it },
@@ -665,15 +669,15 @@ fun GardenMapsScreen(
             } else if (placementKind != null) {
                 GrowingAreaPlacement(
                     map = map,
-                    polygonMode = placementKind!!.endsWith("polygon"),
-                    bedMode = placementKind!!.startsWith("bed"),
+                    polygonMode = placementKind == PlacementKind.AREA_POLYGON || placementKind == PlacementKind.BED_POLYGON,
+                    bedMode = placementKind == PlacementKind.BED_RECTANGLE || placementKind == PlacementKind.BED_POLYGON,
                     onValidate = { onValidateMapEdit(map.id, it) },
                     viewport = placementViewport,
                     onViewportChanged = { viewports[map.id] = it },
                     onCancel = { placementKind = null },
                     onFinish = { area, name ->
                         val applied = onApplyMapEdit(map.id) {
-                            if (placementKind!!.startsWith("bed")) {
+                            if (placementKind == PlacementKind.BED_RECTANGLE || placementKind == PlacementKind.BED_POLYGON) {
                                 require(name.isNotBlank())
                                 it.copy(beds = it.beds + GardenBed(UUID.randomUUID(), name.trim(), area))
                             } else {
@@ -690,88 +694,33 @@ fun GardenMapsScreen(
                 modifier = Modifier.testTag("placement:palette"))
             if (map.growingArea == null) {
                 Button(
-                    onClick = { startPlacement("area-rectangle") },
+                    onClick = { startPlacement(PlacementKind.AREA_RECTANGLE) },
                     modifier = Modifier.testTag("action:placement-area-rectangle"),
                 ) { Text(stringResource(R.string.placement_area_rectangle)) }
                 Button(
-                    onClick = { startPlacement("area-polygon") },
+                    onClick = { startPlacement(PlacementKind.AREA_POLYGON) },
                     modifier = Modifier.testTag("action:placement-area-polygon"),
                 ) { Text(stringResource(R.string.placement_area_polygon)) }
             } else {
-                Button(onClick = { startPlacement("bed-rectangle") },
+                Button(onClick = { startPlacement(PlacementKind.BED_RECTANGLE) },
                     modifier = Modifier.testTag("action:placement-bed-rectangle")) {
                     Text(stringResource(R.string.placement_bed_rectangle))
                 }
-                Button(onClick = { startPlacement("bed-polygon") },
+                Button(onClick = { startPlacement(PlacementKind.BED_POLYGON) },
                     modifier = Modifier.testTag("action:placement-bed-polygon")) {
                     Text(stringResource(R.string.placement_bed_polygon))
                 }
-                Button(onClick = { startPlacement("planting") }, enabled = map.beds.isNotEmpty(),
+                Button(onClick = { startPlacement(PlacementKind.PLANTING) }, enabled = map.beds.isNotEmpty(),
                     modifier = Modifier.testTag("action:placement-planting")) {
                     Text(stringResource(R.string.placement_planting))
                 }
-                Button(onClick = { startPlacement("group") }, enabled = map.beds.isNotEmpty(),
+                Button(onClick = { startPlacement(PlacementKind.GROUP) }, enabled = map.beds.isNotEmpty(),
                     modifier = Modifier.testTag("action:placement-group")) {
                     Text(stringResource(R.string.group_create))
                 }
             }
             map.growingArea?.let { area ->
-                if (wideInspector && selectedObject != null && currentDraft != null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        GardenMapPreview(
-                            map = map,
-                            preview = movementPreview,
-                            viewport = requireNotNull(viewport),
-                            selectedObject = selectedObject,
-                            gridSpacingMeters = gridSpacingMeters.takeIf { gridEnabled },
-                            multiMode = multiMode,
-                            multiSelection = multiSelection,
-                            onMultiSelection = { multiKeys = (multiKeys + it.map { item -> item.key }) },
-                            onMultiMovementCommit = ::commitMultiMovement,
-                            interactionEnabled = interactionActive,
-                            movementEnabled = !currentDraft.isDirty,
-                            onMovementPreview = { movementPreview = it },
-                            boundaryPreview = boundaryPreview,
-                            onBoundaryPreview = { boundaryPreview = it },
-                            invalidBoundaryPreview = boundaryPreview != null &&
-                                (movementPreview == null || !onValidateMapEdit(map.id, requireNotNull(movementPreview))),
-                            onMovementCommit = ::commitMovement,
-                            onCanopyCommit = ::commitCanopy,
-                            onCanopyInvalid = { invalidCanopyPreview = it },
-                            onBoundaryCommit = ::commitBoundary,
-                            onCanvasSizeChanged = { canvasSize = it },
-                            onTap = { position, size ->
-                                val hits = requireNotNull(viewport).hitTest(map, position, size, density)
-                                requestSelection(PendingSelection(map.id, hits.firstOrNull()?.key.orEmpty(), hits))
-                            },
-                            onViewportChanged = { viewports[map.id] = it },
-                            modifier = Modifier.weight(1f).height(320.dp)
-                                .bringIntoViewRequester(canvasBringIntoViewRequester).testTag("map:geometry-preview"),
-                        )
-                        GardenMapInspectorPanel(
-                            map = map,
-                            maps = maps,
-                            selection = selectedObject,
-                            draft = currentDraft,
-                            canUndo = canUndoMapEdit,
-                            canRedo = canRedoMapEdit,
-                            onDraftChanged = { inspectorDraft = it },
-                            onApply = ::applyVisibleInspectorDraft,
-                            onDiscard = ::discardVisibleInspectorDraft,
-                            onUndo = ::undoMapEdit,
-                            onRedo = ::redoMapEdit,
-                            onGroupMemberEdit = ::editGroupMember,
-                            onDelete = { pendingDeletion = PendingDeletion(map, setOf(selectedObject)) },
-                            onMoveToBed = ::startTransfer,
-                            onGroupReset = { onGroupReset(map.id, selectedObject.id) },
-                            onDuplicate = { startDuplicate(setOf(selectedObject)) },
-                            onSelectObject = { requestSelection(PendingSelection(map.id, it.key, emptyList())) },
-                            onSelectMap = { requestSelection(PendingSelection(it.id, "", emptyList())) },
-                            onClose = { requestSelection(PendingSelection(map.id, "", emptyList())) },
-                            modifier = Modifier.weight(1f).heightIn(max = 380.dp),
-                        )
-                    }
-                } else {
+                val previewContent: @Composable (Modifier) -> Unit = { modifier ->
                     GardenMapPreview(
                         map = map,
                         preview = movementPreview,
@@ -799,9 +748,38 @@ fun GardenMapsScreen(
                             requestSelection(PendingSelection(map.id, hits.firstOrNull()?.key.orEmpty(), hits))
                         },
                         onViewportChanged = { viewports[map.id] = it },
-                        modifier = Modifier.fillMaxWidth().height(220.dp)
-                            .bringIntoViewRequester(canvasBringIntoViewRequester).testTag("map:geometry-preview"),
+                        modifier = modifier.bringIntoViewRequester(canvasBringIntoViewRequester)
+                            .testTag("map:geometry-preview"),
                     )
+                }
+                if (wideInspector && selectedObject != null && currentDraft != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        previewContent(Modifier.weight(1f).height(320.dp))
+                        GardenMapInspectorPanel(
+                            map = map,
+                            maps = maps,
+                            selection = selectedObject,
+                            draft = currentDraft,
+                            canUndo = canUndoMapEdit,
+                            canRedo = canRedoMapEdit,
+                            onDraftChanged = { inspectorDraft = it },
+                            onApply = ::applyVisibleInspectorDraft,
+                            onDiscard = ::discardVisibleInspectorDraft,
+                            onUndo = ::undoMapEdit,
+                            onRedo = ::redoMapEdit,
+                            onGroupMemberEdit = ::editGroupMember,
+                            onDelete = { pendingDeletion = PendingDeletion(map, setOf(selectedObject)) },
+                            onMoveToBed = ::startTransfer,
+                            onGroupReset = { onGroupReset(map.id, selectedObject.id) },
+                            onDuplicate = { startDuplicate(setOf(selectedObject)) },
+                            onSelectObject = { requestSelection(PendingSelection(map.id, it.key, emptyList())) },
+                            onSelectMap = { requestSelection(PendingSelection(it.id, "", emptyList())) },
+                            onClose = { requestSelection(PendingSelection(map.id, "", emptyList())) },
+                            modifier = Modifier.weight(1f).heightIn(max = 380.dp),
+                        )
+                    }
+                } else {
+                    previewContent(Modifier.fillMaxWidth().height(220.dp))
                 }
                 movementPreview?.let { preview ->
                     if (invalidCanopyPreview || !onValidateMapEdit(map.id, preview)) {
