@@ -31,6 +31,7 @@ Keep it simple, with a clean interface that is easy to test automatically.
 - Create rows or grids with a crop, first-plant coordinates, count, directional spacing and orientation. Edit a group together or adjust individual members; custom or source-attributed guidance is advisory, and group guidance can be applied to all members. No crop-pair compatibility is inferred.
 - Select Garden Map objects before dragging them, or use the inspector's exact coordinates. Moving a Growing Area, Bed or Planting Group carries its contents; completed moves autosave and support Undo and Redo.
 - Duplicate a map to copy its Growing Area and plan into a separately named map. Cancel before creating it, or use Undo and Redo to remove and restore the completed copy during the session.
+- Reshape a selected Growing Area or Bed with boundary handles or exact vertex and edge controls. Contents stay in place, and invalid outlines are rejected without saving.
 - Resize and rotate a selected Planting with canopy handles or exact inspector values. Its guidance turns with the canopy; unfinished or invalid edits are not saved.
 - Use Select multiple to toggle objects or enclose them with a marquee, then move the temporary selection together by dragging or entering a displacement. This does not create a Planting Group or change ownership.
 - Use the Add palette to preview rectangles, traced polygons, Plantings, or row/grid Groups; Finish saves one undoable edit, while Cancel, switching maps, or leaving the app discards the preview. Exact coordinate entry is also available.

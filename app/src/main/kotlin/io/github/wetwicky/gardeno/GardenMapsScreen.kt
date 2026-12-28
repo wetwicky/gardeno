@@ -135,10 +135,12 @@ fun GardenMapsScreen(
     var invalidCanopyPreview by remember(selectedMapId) { mutableStateOf(false) }
     var multiMode by remember(selectedMapId) { mutableStateOf(false) }
     var multiKeys by remember(selectedMapId) { mutableStateOf(emptySet<String>()) }
+    var boundaryPreview by remember(selectedMapId) { mutableStateOf<List<GardenPoint>?>(null) }
 
     fun commitSelection(target: PendingSelection) {
         movementPreview = null
         invalidCanopyPreview = false
+        boundaryPreview = null
         if (target.mapId != selectedMapId) {
             selectedObjectKey = ""
             overlappingCandidates = emptyList()
@@ -243,6 +245,7 @@ fun GardenMapsScreen(
             var duplicateOpen by remember(map.id) { mutableStateOf(false) }
             var duplicateName by remember(map.id) { mutableStateOf("") }
             var transferSource by remember(map.id) { mutableStateOf<Pair<GardenMap, GardenMapObjectReference>?>(null) }
+            var interactionActive by remember(map.id) { mutableStateOf(true) }
             val lifecycleOwner = LocalLifecycleOwner.current
             DisposableEffect(lifecycleOwner, map.id) {
                 val observer = LifecycleEventObserver { _, event ->
@@ -251,6 +254,12 @@ fun GardenMapsScreen(
                         duplicateOpen = false
                         duplicateName = ""
                         transferSource = null
+                        interactionActive = false
+                        movementPreview = null
+                        boundaryPreview = null
+                        invalidCanopyPreview = false
+                    } else if (event == Lifecycle.Event.ON_START) {
+                        interactionActive = true
                     }
                 }
                 lifecycleOwner.lifecycle.addObserver(observer)
@@ -311,21 +320,31 @@ fun GardenMapsScreen(
                 }
             }
             fun commitMovement(startMap: GardenMap, selection: GardenMapObjectReference, dx: Double, dy: Double) {
+                if (!interactionActive) return
                 geometryError = !onApplyMapEdit(map.id) { current ->
                     require(current == startMap)
                     current.translate(selection.moveTarget(), dx, dy)
                 }
             }
             fun commitCanopy(startMap: GardenMap, proposed: GardenMap) {
+                if (!interactionActive) return
                 geometryError = !onApplyMapEdit(map.id) { current ->
                     require(current == startMap)
                     proposed
                 }
             }
             fun commitMultiMovement(startMap: GardenMap, selection: Set<GardenMapObjectReference>, dx: Double, dy: Double) {
+                if (!interactionActive) return
                 geometryError = !onApplyMapEdit(map.id) { current ->
                     require(current == startMap)
                     current.translate(selection.map { it.moveTarget() }.toSet(), dx, dy)
+                }
+            }
+            fun commitBoundary(startMap: GardenMap, selection: GardenMapObjectReference, handle: BoundaryHandle, dx: Double, dy: Double) {
+                if (!interactionActive || multiMode || selectedObjectKey != selection.key || inspectorDraft?.isDirty == true) return
+                geometryError = !onApplyMapEdit(map.id) { current ->
+                    require(current == startMap)
+                    current.withBoundary(selection, requireNotNull(current.boundary(selection)).reshape(handle, dx, dy))
                 }
             }
             LaunchedEffect(map.id, selectedObjectKey, selectedObjectSnapshot, map.displayUnits) {
@@ -611,11 +630,17 @@ fun GardenMapsScreen(
                             multiSelection = multiSelection,
                             onMultiSelection = { multiKeys = (multiKeys + it.map { item -> item.key }) },
                             onMultiMovementCommit = ::commitMultiMovement,
+                            interactionEnabled = interactionActive,
                             movementEnabled = !currentDraft.isDirty,
                             onMovementPreview = { movementPreview = it },
+                            boundaryPreview = boundaryPreview,
+                            onBoundaryPreview = { boundaryPreview = it },
+                            invalidBoundaryPreview = boundaryPreview != null &&
+                                (movementPreview == null || !onValidateMapEdit(map.id, requireNotNull(movementPreview))),
                             onMovementCommit = ::commitMovement,
                             onCanopyCommit = ::commitCanopy,
                             onCanopyInvalid = { invalidCanopyPreview = it },
+                            onBoundaryCommit = ::commitBoundary,
                             onCanvasSizeChanged = { canvasSize = it },
                             onTap = { position, size ->
                                 val hits = requireNotNull(viewport).hitTest(map, position, size, density)
@@ -656,11 +681,17 @@ fun GardenMapsScreen(
                         multiSelection = multiSelection,
                         onMultiSelection = { multiKeys = (multiKeys + it.map { item -> item.key }) },
                         onMultiMovementCommit = ::commitMultiMovement,
+                        interactionEnabled = interactionActive,
                         movementEnabled = currentDraft?.isDirty != true,
                         onMovementPreview = { movementPreview = it },
+                        boundaryPreview = boundaryPreview,
+                        onBoundaryPreview = { boundaryPreview = it },
+                        invalidBoundaryPreview = boundaryPreview != null &&
+                            (movementPreview == null || !onValidateMapEdit(map.id, requireNotNull(movementPreview))),
                         onMovementCommit = ::commitMovement,
                         onCanopyCommit = ::commitCanopy,
                         onCanopyInvalid = { invalidCanopyPreview = it },
+                        onBoundaryCommit = ::commitBoundary,
                         onCanvasSizeChanged = { canvasSize = it },
                         onTap = { position, size ->
                             val hits = requireNotNull(viewport).hitTest(map, position, size, density)
@@ -680,7 +711,7 @@ fun GardenMapsScreen(
                         )
                     }
                     val oldPlantings = map.plantings.associateBy { it.id }
-                    val warnings = preview.plantings.filter { oldPlantings[it.id] != it }
+                    val warnings = preview.plantings.filter { boundaryPreview != null || oldPlantings[it.id] != it }
                         .flatMap { preview.plantingWarnings(it.id) }.toSet()
                     if (PlantingWarning.OUTSIDE_BED in warnings) {
                         Text(stringResource(R.string.planting_outside), modifier = Modifier.testTag("message:movement-preview-outside"))
@@ -688,6 +719,13 @@ fun GardenMapsScreen(
                     if (PlantingWarning.OVERLAP in warnings) {
                         Text(stringResource(R.string.planting_overlap), modifier = Modifier.testTag("message:movement-preview-overlap"))
                     }
+                }
+                if (boundaryPreview != null && movementPreview == null) {
+                    Text(
+                        stringResource(R.string.garden_map_invalid_geometry),
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.testTag("message:movement-preview-invalid"),
+                    )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
@@ -1296,8 +1334,59 @@ private fun boundaryValues(polygon: GardenPolygon, units: GardenMapUnits, locale
         "y" to formatMapNumber(minY, units, locale),
         "width" to formatMapNumber(maxX - minX, units, locale),
         "height" to formatMapNumber(maxY - minY, units, locale),
-    )
+        "vertex-count" to polygon.vertices.size.toString(),
+    ).apply {
+        polygon.vertices.forEachIndexed { index, point ->
+            put("vertex-$index-x", formatMapNumber(point.xMeters, units, locale))
+            put("vertex-$index-y", formatMapNumber(point.yMeters, units, locale))
+            put("vertex-$index-source", index.toString())
+            put("edge-$index-dx", "0")
+            put("edge-$index-dy", "0")
+        }
+    }
 }
+
+private fun GardenPolygon.withInspectorVertices(draft: InspectorDraft, units: GardenMapUnits): GardenPolygon {
+    val count = requireNotNull(draft.values["vertex-count"]?.toIntOrNull())
+    val changed = draft.values.filterKeys { it.startsWith("vertex-") } != draft.original.filterKeys { it.startsWith("vertex-") }
+    if (!changed) return this
+    return GardenPolygon((0 until count).map { draft.vertexPoint(it, this, units) })
+}
+
+private fun InspectorDraft.vertexPoint(index: Int, polygon: GardenPolygon, units: GardenMapUnits): GardenPoint {
+    val source = values["vertex-$index-source"]?.toIntOrNull()
+    val old = source?.let(polygon.vertices::getOrNull)
+    fun coordinate(axis: String, previous: Double?): Double {
+        val key = "vertex-$index-$axis"
+        return if (previous != null && values[key] == original["vertex-$source-$axis"]) previous
+        else units.toMeters(requireNotNull(values[key]?.let(::parseNumber)))
+    }
+    return GardenPoint(coordinate("x", old?.xMeters), coordinate("y", old?.yMeters))
+}
+
+private fun preciseDisplayNumber(meters: Double, units: GardenMapUnits, locale: Locale): String =
+    java.math.BigDecimal.valueOf(units.toDisplay(meters)).stripTrailingZeros().toPlainString()
+        .replace('.', java.text.DecimalFormatSymbols.getInstance(locale).decimalSeparator)
+
+private fun InspectorDraft.withVertexRows(rows: List<Map<String, String>>): InspectorDraft {
+    val updated = values.filterKeys { !it.startsWith("vertex-") && !it.startsWith("edge-") }.toMutableMap()
+    updated["vertex-count"] = rows.size.toString()
+    rows.forEachIndexed { index, row ->
+        row.forEach { (key, value) -> updated["vertex-$index-$key"] = value }
+        listOf("dx", "dy").forEach { axis ->
+            updated["edge-$index-$axis"] = values["edge-$index-$axis"] ?: "0"
+        }
+    }
+    return copy(values = updated, invalid = false)
+}
+
+private fun InspectorDraft.vertexRows(): List<Map<String, String>> =
+    (0 until (values["vertex-count"]?.toIntOrNull() ?: 0)).map { index ->
+        listOf("x", "y", "source").associateWith { values["vertex-$index-$it"].orEmpty() }
+    }
+
+private fun InspectorDraft.edgeOffsetsAreClear(): Boolean =
+    values.filterKeys { it.startsWith("edge-") }.values.all { parseNumber(it) == 0.0 }
 
 private fun applyInspectorDraft(
     map: GardenMap,
@@ -1310,6 +1399,9 @@ private fun applyInspectorDraft(
     fun number(key: String) = requireNotNull(numbers[key]) { "Enter a valid number." }
     fun meters(key: String) = map.displayUnits.toMeters(number(key))
     return runCatching {
+        if (selection.kind == GardenMapObjectKind.GROWING_AREA || selection.kind == GardenMapObjectKind.BED) {
+            require(draft.edgeOffsetsAreClear())
+        }
         when (selection.kind) {
             GardenMapObjectKind.GROWING_AREA -> {
                 val polygon = requireNotNull(map.growingArea)
@@ -1318,7 +1410,8 @@ private fun applyInspectorDraft(
                 val dy = if (draft.values["y"] != draft.original["y"]) meters("y") - bounds.minY else 0.0
                 applyMapEdit(map.id) { current ->
                     val moved = current.translate(selection.moveTarget(), dx, dy)
-                    val boundary = requireNotNull(moved.growingArea)
+                    val edited = polygon.withInspectorVertices(draft, map.displayUnits)
+                    val boundary = GardenPolygon(edited.vertices.map { GardenPoint(it.xMeters + dx, it.yMeters + dy) })
                     val changed = if (draft.values["width"] != draft.original["width"] || draft.values["height"] != draft.original["height"]) {
                         boundary.withInspectorBounds(
                             bounds.minX + dx, bounds.minY + dy,
@@ -1336,13 +1429,15 @@ private fun applyInspectorDraft(
                 val dy = if (draft.values["y"] != draft.original["y"]) meters("y") - bounds.minY else 0.0
                 applyMapEdit(map.id) { current ->
                     val moved = current.translate(selection.moveTarget(), dx, dy)
+                    val edited = bed.polygon.withInspectorVertices(draft, map.displayUnits)
+                    val boundary = GardenPolygon(edited.vertices.map { GardenPoint(it.xMeters + dx, it.yMeters + dy) })
                     moved.copy(beds = moved.beds.map {
-                        if (it.id == bed.id && (draft.values["width"] != draft.original["width"] || draft.values["height"] != draft.original["height"])) {
-                            it.copy(polygon = it.polygon.withInspectorBounds(
+                        if (it.id == bed.id) {
+                            it.copy(polygon = if (draft.values["width"] != draft.original["width"] || draft.values["height"] != draft.original["height"]) boundary.withInspectorBounds(
                                 bounds.minX + dx, bounds.minY + dy,
                                 if (draft.values["width"] != draft.original["width"]) meters("width") else bounds.maxX - bounds.minX,
                                 if (draft.values["height"] != draft.original["height"]) meters("height") else bounds.maxY - bounds.minY,
-                            ))
+                            ) else boundary)
                         } else it
                     })
                 }
@@ -1428,6 +1523,7 @@ private fun GardenMapInspectorPanel(
     modifier: Modifier = Modifier,
 ) {
     val units = map.displayUnits
+    val locale = currentLocale()
     var objectsExpanded by remember(map.id, selection.key) { mutableStateOf(false) }
     var mapsExpanded by remember(map.id) { mutableStateOf(false) }
     var confirmReset by remember(map.id, selection.key) { mutableStateOf(false) }
@@ -1576,6 +1672,96 @@ private fun GardenMapInspectorPanel(
                 singleLine = true,
             )
         }
+        if (selection.kind == GardenMapObjectKind.GROWING_AREA || selection.kind == GardenMapObjectKind.BED) {
+            val count = draft.values["vertex-count"]?.toIntOrNull() ?: 0
+            repeat(count) { index ->
+                listOf("x", "y").forEach { axis ->
+                    val key = "vertex-$index-$axis"
+                    OutlinedTextField(
+                        value = draft.values[key].orEmpty(),
+                        onValueChange = { onDraftChanged(draft.copy(values = draft.values + (key to it), invalid = false)) },
+                        label = { Text(stringResource(if (axis == "x") R.string.boundary_vertex_x else R.string.boundary_vertex_y, index + 1, units.unitLabel())) },
+                        modifier = Modifier.fillMaxWidth().testTag("field:inspector:$key"),
+                        singleLine = true,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            val rows = draft.vertexRows().toMutableList()
+                            val polygon = requireNotNull(map.boundary(selection))
+                            val first = draft.vertexPoint(index, polygon, units)
+                            val next = draft.vertexPoint((index + 1) % rows.size, polygon, units)
+                            val midpoint = mapOf(
+                                "x" to preciseDisplayNumber((first.xMeters + next.xMeters) / 2, units, locale),
+                                "y" to preciseDisplayNumber((first.yMeters + next.yMeters) / 2, units, locale),
+                                "source" to "",
+                            )
+                            rows.add(index + 1, midpoint)
+                            onDraftChanged(draft.withVertexRows(rows))
+                        },
+                        enabled = draft.edgeOffsetsAreClear() && listOf(index, (index + 1) % count).all { i ->
+                            listOf("x", "y").all { axis -> draft.values["vertex-$i-$axis"]?.let(::parseNumber) != null }
+                        },
+                        modifier = Modifier.testTag("action:boundary:add-$index"),
+                    ) { Text(stringResource(R.string.boundary_add_vertex, index + 1)) }
+                    Button(
+                        onClick = {
+                            val rows = draft.vertexRows().toMutableList()
+                            rows.removeAt(index)
+                            onDraftChanged(draft.withVertexRows(rows))
+                        },
+                        enabled = count > 3 && draft.edgeOffsetsAreClear(),
+                        modifier = Modifier.testTag("action:boundary:remove-$index"),
+                    ) { Text(stringResource(R.string.boundary_remove_vertex, index + 1)) }
+                }
+                val offsets = draft.values["edge-$index-dx"].orEmpty() to draft.values["edge-$index-dy"].orEmpty()
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = offsets.first,
+                        onValueChange = { onDraftChanged(draft.copy(values = draft.values + ("edge-$index-dx" to it), invalid = false)) },
+                        label = { Text(stringResource(R.string.boundary_edge_dx, index + 1, units.unitLabel())) },
+                        modifier = Modifier.weight(1f).testTag("field:boundary:edge-$index-dx"),
+                        singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = offsets.second,
+                        onValueChange = { onDraftChanged(draft.copy(values = draft.values + ("edge-$index-dy" to it), invalid = false)) },
+                        label = { Text(stringResource(R.string.boundary_edge_dy, index + 1, units.unitLabel())) },
+                        modifier = Modifier.weight(1f).testTag("field:boundary:edge-$index-dy"),
+                        singleLine = true,
+                    )
+                }
+                val dx = parseNumber(offsets.first)
+                val dy = parseNumber(offsets.second)
+                val endpoints = listOf(index, (index + 1) % count)
+                Button(
+                    onClick = {
+                        val rows = draft.vertexRows().toMutableList()
+                        val polygon = requireNotNull(map.boundary(selection))
+                        endpoints.forEach { endpoint ->
+                            val row = rows[endpoint]
+                            val point = draft.vertexPoint(endpoint, polygon, units)
+                            val x = point.xMeters + units.toMeters(requireNotNull(dx))
+                            val y = point.yMeters + units.toMeters(requireNotNull(dy))
+                            rows[endpoint] = row + mapOf(
+                                "x" to if (dx == 0.0) row.getValue("x") else preciseDisplayNumber(x, units, locale),
+                                "y" to if (dy == 0.0) row.getValue("y") else preciseDisplayNumber(y, units, locale),
+                            )
+                        }
+                        val changed = draft.withVertexRows(rows)
+                        onDraftChanged(changed.copy(values = changed.values + mapOf(
+                            "edge-$index-dx" to "0",
+                            "edge-$index-dy" to "0",
+                        )))
+                    },
+                    enabled = dx != null && dy != null && endpoints.all { i ->
+                        listOf("x", "y").all { axis -> draft.values["vertex-$i-$axis"]?.let(::parseNumber) != null }
+                    },
+                    modifier = Modifier.testTag("action:boundary:move-$index"),
+                ) { Text(stringResource(R.string.boundary_move_edge, index + 1)) }
+            }
+        }
         if (selection.kind == GardenMapObjectKind.PLANTING_GROUP) {
             val group = map.plantingGroups.first { it.id == selection.id }
             Text(stringResource(R.string.group_capacity_value, group.count), Modifier.testTag("group:capacity"))
@@ -1595,6 +1781,10 @@ private fun GardenMapInspectorPanel(
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.testTag("message:inspector-invalid"),
             )
+        }
+        if ((selection.kind == GardenMapObjectKind.GROWING_AREA || selection.kind == GardenMapObjectKind.BED) &&
+            !draft.edgeOffsetsAreClear()) {
+            Text(stringResource(R.string.boundary_finish_edge_offsets))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
@@ -1616,8 +1806,12 @@ private fun inspectorDraftIsValid(kind: GardenMapObjectKind, draft: InspectorDra
     fun positive(key: String) = number(key)?.let { it > 0.0 } == true
     if (!draft.isDirty || number("x") == null || number("y") == null) return false
     return when (kind) {
-        GardenMapObjectKind.GROWING_AREA, GardenMapObjectKind.BED ->
-            positive("width") && positive("height")
+        GardenMapObjectKind.GROWING_AREA, GardenMapObjectKind.BED -> {
+            val count = draft.values["vertex-count"]?.toIntOrNull() ?: 0
+            positive("width") && positive("height") && count >= 3 &&
+                draft.edgeOffsetsAreClear() &&
+                (0 until count).all { number("vertex-$it-x") != null && number("vertex-$it-y") != null }
+        }
         GardenMapObjectKind.PLANTING ->
             positive("width") && positive("height") && number("orientation") != null
         GardenMapObjectKind.PLANTING_GROUP -> {
@@ -2090,11 +2284,16 @@ private fun GardenMapPreview(
     multiSelection: Set<GardenMapObjectReference> = emptySet(),
     onMultiSelection: (Set<GardenMapObjectReference>) -> Unit = {},
     onMultiMovementCommit: (GardenMap, Set<GardenMapObjectReference>, Double, Double) -> Unit = { _, _, _, _ -> },
+    interactionEnabled: Boolean = true,
     movementEnabled: Boolean = false,
     onMovementPreview: (GardenMap?) -> Unit = {},
+    boundaryPreview: List<GardenPoint>? = null,
+    onBoundaryPreview: (List<GardenPoint>?) -> Unit = {},
+    invalidBoundaryPreview: Boolean = false,
     onMovementCommit: (GardenMap, GardenMapObjectReference, Double, Double) -> Unit = { _, _, _, _ -> },
     onCanopyCommit: (GardenMap, GardenMap) -> Unit = { _, _ -> },
     onCanopyInvalid: (Boolean) -> Unit = {},
+    onBoundaryCommit: (GardenMap, GardenMapObjectReference, BoundaryHandle, Double, Double) -> Unit = { _, _, _, _, _ -> },
     onCanvasSizeChanged: (Size) -> Unit,
     onTap: (Offset, Size) -> Unit,
     onViewportChanged: (GardenMapCanvasViewport) -> Unit,
@@ -2111,19 +2310,21 @@ private fun GardenMapPreview(
     val latestSelection by rememberUpdatedState(selectedObject)
     val latestMovementEnabled by rememberUpdatedState(movementEnabled)
     val latestOnMovementPreview by rememberUpdatedState(onMovementPreview)
+    val latestOnBoundaryPreview by rememberUpdatedState(onBoundaryPreview)
     val latestOnMovementCommit by rememberUpdatedState(onMovementCommit)
     val latestOnCanopyCommit by rememberUpdatedState(onCanopyCommit)
     val latestOnCanopyInvalid by rememberUpdatedState(onCanopyInvalid)
     val latestOnMultiSelection by rememberUpdatedState(onMultiSelection)
     val latestOnMultiMovementCommit by rememberUpdatedState(onMultiMovementCommit)
     var marquee by remember(map.id) { mutableStateOf<Pair<Offset, Offset>?>(null) }
+    val latestOnBoundaryCommit by rememberUpdatedState(onBoundaryCommit)
     val density = LocalDensity.current.density
     Canvas(
         modifier
             .semantics { contentDescription = zoomDescription }
             .onSizeChanged { latestOnCanvasSizeChanged(Size(it.width.toFloat(), it.height.toFloat())) }
-            .pointerInput(map, selectedObject?.key, multiMode, multiSelection) {
-                awaitEachGesture {
+            .pointerInput(map, selectedObject?.key, multiMode, multiSelection, interactionEnabled) {
+                if (interactionEnabled) awaitEachGesture {
                     val firstDown = awaitFirstDown(requireUnconsumed = false)
                     var changed = false
                     var accumulatedPan = Offset.Zero
@@ -2133,12 +2334,18 @@ private fun GardenMapPreview(
                     val allowMovement = latestMovementEnabled
                     val selectedPlanting = latestSelection?.takeIf { it.kind == GardenMapObjectKind.PLANTING }
                         ?.let { ref -> startMap.plantings.firstOrNull { it.id == ref.id } }
-                    val handle = selectedPlanting?.takeIf { allowMovement && !multiMode }?.let { planting ->
+                    val canopyHandle = selectedPlanting?.takeIf { allowMovement && !multiMode }?.let { planting ->
                         canopyHandles(planting, gestureViewport, canvasSizeInPx, density)
                             .entries.firstOrNull { (it.value - firstDown.position).getDistance() <= 20f * density }?.key
                     }
+                    val boundaryHandle = latestSelection?.takeIf { allowMovement && !multiMode }?.let { selected ->
+                        startMap.boundary(selected)?.handles()?.map { (handle, point) ->
+                            handle to (gestureViewport.worldToCanvas(point, canvasSizeInPx) - firstDown.position).getDistance()
+                        }?.filter { it.second <= 24f * density }?.minByOrNull { it.second }?.first
+                    }
                     var selection = latestSelection?.takeIf {
-                        it in gestureViewport.hitTest(startMap, firstDown.position, canvasSizeInPx, density)
+                        canopyHandle != null || boundaryHandle != null ||
+                            it in gestureViewport.hitTest(startMap, firstDown.position, canvasSizeInPx, density)
                     }
                     val moveMulti = multiMode && gestureViewport.hitTest(startMap, firstDown.position, canvasSizeInPx, density)
                         .any { it in multiSelection }
@@ -2156,6 +2363,7 @@ private fun GardenMapPreview(
                             if (event.changes.any { it.isConsumed }) {
                                 interrupted = true
                                 latestOnMovementPreview(null)
+                                latestOnBoundaryPreview(null)
                             }
                             if (active.isNotEmpty() && !interrupted) {
                                 if (multiMode && active.size > 1 && !moveStarted) navigating = true
@@ -2163,10 +2371,11 @@ private fun GardenMapPreview(
                                 val centroid = active.pointerCentroid(previous = false)
                                 val pan = centroid - previousCentroid
                                 accumulatedPan += pan
-                                if (handle != null && active.size > 1) {
+                                if ((canopyHandle != null || boundaryHandle != null) && active.size > 1) {
                                     interrupted = true
                                     latestOnMovementPreview(null)
-                                } else if (handle != null && active.size == 1) {
+                                    latestOnBoundaryPreview(null)
+                                } else if (canopyHandle != null && selectedPlanting != null && active.size == 1) {
                                     if (accumulatedPan.getDistance() > viewConfiguration.touchSlop) moveStarted = true
                                     if (moveStarted && allowMovement) {
                                         proposedCanopy = runCatching {
@@ -2175,7 +2384,7 @@ private fun GardenMapPreview(
                                             val delta = centroid - firstDown.position
                                             val scale = gestureViewport.pixelsPerMeter(canvasSizeInPx)
                                             invalidCanopy = false
-                                            val changedPlanting = when (handle) {
+                                            val changedPlanting = when (canopyHandle) {
                                                 CanopyHandle.WIDTH -> {
                                                     val width = selectedPlanting.widthMeters + 2 * (delta.x * cos(angle) - delta.y * sin(angle)) / scale
                                                     invalidCanopy = !width.isFinite() || width <= 0.0
@@ -2202,6 +2411,7 @@ private fun GardenMapPreview(
                                 } else if ((selection != null || multiMode) && active.size > 1 && moveStarted) {
                                     interrupted = true
                                     latestOnMovementPreview(null)
+                                    latestOnBoundaryPreview(null)
                                     marquee = null
                                 } else if (multiMode && active.size == 1 && !navigating) {
                                     if (accumulatedPan.getDistance() > viewConfiguration.touchSlop) moveStarted = true
@@ -2226,8 +2436,12 @@ private fun GardenMapPreview(
                                         val end = gestureViewport.canvasToWorld(centroid, canvasSizeInPx)
                                         dx = end.xMeters - start.xMeters
                                         dy = end.yMeters - start.yMeters
+                                        if (boundaryHandle != null) {
+                                            latestOnBoundaryPreview(requireNotNull(startMap.boundary(selection)).reshapeVertices(boundaryHandle, dx, dy))
+                                        }
                                         latestOnMovementPreview(runCatching {
-                                            startMap.translate(selection.moveTarget(), dx, dy)
+                                            if (boundaryHandle == null) startMap.translate(selection.moveTarget(), dx, dy)
+                                            else startMap.withBoundary(selection, requireNotNull(startMap.boundary(selection)).reshape(boundaryHandle, dx, dy))
                                         }.getOrNull())
                                         changed = true
                                     } else if (moveStarted) {
@@ -2276,16 +2490,19 @@ private fun GardenMapPreview(
                                     } == true
                                 }.toSet())
                             }
-                        } else if (!interrupted && moveStarted && handle != null && allowMovement && proposedCanopy != null && !invalidCanopy) {
+                        } else if (!interrupted && moveStarted && canopyHandle != null && allowMovement && proposedCanopy != null && !invalidCanopy) {
                             latestOnCanopyCommit(startMap, proposedCanopy)
-                        } else if (!interrupted && moveStarted && handle == null && selection != null && allowMovement) {
+                        } else if (!interrupted && moveStarted && boundaryHandle != null && selection != null && allowMovement) {
+                            latestOnBoundaryCommit(startMap, selection, boundaryHandle, dx, dy)
+                        } else if (!interrupted && moveStarted && canopyHandle == null && boundaryHandle == null && selection != null && allowMovement) {
                             latestOnMovementCommit(startMap, selection, dx, dy)
-                        } else if (!interrupted && !changed && handle == null) {
+                        } else if (!interrupted && !changed && canopyHandle == null && boundaryHandle == null) {
                             latestOnTap(firstDown.position, canvasSizeInPx)
                         }
                     } finally {
                         latestOnMovementPreview(null)
                         latestOnCanopyInvalid(false)
+                        latestOnBoundaryPreview(null)
                         marquee = null
                     }
                 }
@@ -2303,6 +2520,20 @@ private fun GardenMapPreview(
             val colors = listOf(Color(0xFF9DCCF0), Color(0xFFEAC37C), Color(0xFFD6A5D8), Color(0xFFF19B86))
             drawPath(path, colors[index % colors.size], style = Fill)
             drawPath(path, Color(0xFF34495E), style = Stroke(width = 2f))
+        }
+        boundaryPreview?.let { vertices ->
+            if (vertices.isNotEmpty()) {
+                val path = Path().apply {
+                    val first = viewport.worldToCanvas(vertices.first(), canvasSize)
+                    moveTo(first.x, first.y)
+                    vertices.drop(1).forEach {
+                        val point = viewport.worldToCanvas(it, canvasSize)
+                        lineTo(point.x, point.y)
+                    }
+                    close()
+                }
+                drawPath(path, if (invalidBoundaryPreview) Color.Red else Color(0xFF1565C0), style = Stroke(width = 5f))
+            }
         }
 
         map.plantings.forEach { planting ->
@@ -2393,12 +2624,17 @@ private fun GardenMapPreview(
                         val bottom = centers.maxOf { it.y } + height / 2 + 5f
                         drawRect(Color(0xFF1565C0), Offset(left, top), androidx.compose.ui.geometry.Size(right - left, bottom - top), style = Stroke(width = 5f))
                     }
-                    val points = placementVertices.map { viewport.worldToCanvas(it, canvasSize) }
-                    points.zipWithNext().forEach { (start, end) -> drawLine(Color(0xFF1565C0), start, end, strokeWidth = 5f) }
-                    points.forEach { drawCircle(Color(0xFF1565C0), radius = 7f, center = it) }
                 }
             }
+            if (movementEnabled && !multiMode) map.boundary(selection)?.handles()?.forEach { (_, point) ->
+                val center = viewport.worldToCanvas(point, canvasSize)
+                drawCircle(Color.White, radius = 8f * density, center = center)
+                drawCircle(Color(0xFF1565C0), radius = 8f * density, center = center, style = Stroke(width = 2f * density))
+            }
         }
+        val placementPoints = placementVertices.map { viewport.worldToCanvas(it, canvasSize) }
+        placementPoints.zipWithNext().forEach { (start, end) -> drawLine(Color(0xFF1565C0), start, end, strokeWidth = 5f) }
+        placementPoints.forEach { drawCircle(Color(0xFF1565C0), radius = 7f, center = it) }
         marquee?.let { (a, b) ->
             val topLeft = Offset(minOf(a.x, b.x), minOf(a.y, b.y))
             drawRect(Color(0x331565C0), topLeft, Size(abs(a.x - b.x), abs(a.y - b.y)))
