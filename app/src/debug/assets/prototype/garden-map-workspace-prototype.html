@@ -1,5 +1,6 @@
 <!doctype html>
 <!-- Throwaway: three Garden Maps workspace layouts on one page, selected by ?variant=A|B|C.
+     Layout B selected by the gardener on 2026-12-28; retain A/C for comparison.
      Browser approximation of the Android screen; synthetic data, memory-only mutations.
      Debug assets only: neither this page nor its switcher is included in release builds. -->
 <html lang="fr">
@@ -144,7 +145,7 @@ dialog .choices { display: flex; gap: 8px; flex-wrap: wrap; }
   </section>
   <div id="toast" role="status">Sélectionner un objet n’ouvre pas ses propriétés.</div>
 </main>
-<div class="prototype-badge">PROTOTYPE JETABLE · Android simulé · aucune sauvegarde</div>
+<div class="prototype-badge">PROTOTYPE JETABLE · B retenue · Android simulé · aucune sauvegarde</div>
 <details class="debug" id="debug" open><summary>État de la maquette (hors interface)</summary><pre id="state"></pre></details>
 <div class="switcher" id="switcher" aria-label="Comparaison des variantes">
   <button id="previous-variant" aria-label="Variante précédente">←</button>
@@ -185,7 +186,7 @@ let objects = [
   ...[0,1,2].map(i => ({ id:`pea${i}`, type:'plant', name:`Pois ${i+1}`, x:650+i*90, y:280, r:22, crop:'pea', parent:'peas' })),
   ...[0,1,2,3,4].map(i => ({ id:`carrot${i}`, type:'plant', name:`Carotte ${i+1}`, x:265+i*140, y:520, r:22, crop:'carrot', parent:'bed3' }))
 ];
-let variant = names[new URLSearchParams(location.search).get('variant')] ? new URLSearchParams(location.search).get('variant') : 'A';
+let variant = names[new URLSearchParams(location.search).get('variant')] ? new URLSearchParams(location.search).get('variant') : 'B';
 let selected = null, panel = null, draft = null, railPosition = 2, grid = false;
 let view = { x:0, y:0, scale:1 }, gesture = null, mode = null, pending = null;
 let mapName = 'Mon potager', lastAction = 'Initialisation', undoStack = [], redoStack = [];
@@ -204,7 +205,7 @@ function commit(before) { undoStack.push(before); redoStack = []; if (undoStack.
 function report(action) {
   lastAction = action;
   $('state').textContent = JSON.stringify({
-    variant, question:'Comparer les accès aux menus et la place utile de la carte',
+    variant, selectedLayout:'B', question:'Comparer les accès aux menus et la place utile de la carte',
     mapName, selection:selected, selectionProperties:object() || null, objectCount:objects.length,
     panel, draft:draft ? { dirty:!!dirty(), fields:draft.values } : null,
     viewport:{ x:Math.round(view.x), y:Math.round(view.y), zoom:+view.scale.toFixed(2) },
@@ -542,7 +543,7 @@ document.addEventListener('keydown',event=>{
 });
 window.addEventListener('popstate',()=>{
   if(gesture) endGesture(true);
-  variant=names[new URLSearchParams(location.search).get('variant')]?new URLSearchParams(location.search).get('variant'):'A';
+  variant=names[new URLSearchParams(location.search).get('variant')]?new URLSearchParams(location.search).get('variant'):'B';
   renderVariant();
 });
 window.addEventListener('resize',()=>{draw(); report('Format de fenêtre changé, vue conservée');});
