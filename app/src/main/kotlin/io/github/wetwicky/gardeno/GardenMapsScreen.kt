@@ -1495,11 +1495,11 @@ private fun GardenMapInspectorPanel(
                     modifier = Modifier.testTag("action:group-member:detach")) {
                     Text(stringResource(R.string.group_member_detach))
                 }
-            } else {
-                Button(onClick = onDelete, enabled = !draft.isDirty,
-                    modifier = Modifier.testTag("action:delete-selection")) {
-                    Text(stringResource(R.string.garden_map_delete))
-                }
+            }
+        } else {
+            Button(onClick = onDelete, enabled = !draft.isDirty,
+                modifier = Modifier.testTag("action:delete-selection")) {
+                Text(stringResource(R.string.garden_map_delete))
             }
         }
         if (confirmReset) {
