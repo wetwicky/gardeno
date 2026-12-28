@@ -88,6 +88,9 @@ class ScreenStoriesTest {
     fun canvasMultiSelectionScenario() = runScenario("US-APP-49-multi-selection.feature")
 
     @Test
+    fun canvasDuplicationScenario() = runScenario("US-APP-51-selection-duplication.feature")
+
+    @Test
     fun safeDeletionScenario() = runScenario("US-APP-50-safe-deletion.feature")
 
     @Test
@@ -114,6 +117,162 @@ class ScreenStoriesTest {
             ScreenScenario.compose = null
             ScreenScenario.recreate = null
         }
+    }
+}
+
+class GardenCanvasDuplicationSteps {
+    private val compose get() = requireNotNull(ScreenScenario.compose)
+    private fun mapNode(tag: String) = compose.onNodeWithTag(tag).also {
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag(tag))
+    }
+
+    @When("the gardener previews and cancels a duplicate Planting")
+    fun cancelDuplicate() {
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        mapNode("action:multi-mode").performClick()
+        mapNode("map:object:planting:0").performClick()
+        mapNode("action:duplicate").performClick()
+        mapNode("field:duplicate-x").performTextInput("0,8")
+        mapNode("field:duplicate-y").performTextInput("0,5")
+        mapNode("action:placement-cancel").performClick()
+        compose.onNodeWithTag("map:object:planting:1").assertDoesNotExist()
+    }
+
+    @Then("a duplicate can be placed and undone")
+    fun finishAndUndo() {
+        mapNode("action:duplicate").performClick()
+        mapNode("field:duplicate-x").performTextInput("0,8")
+        mapNode("field:duplicate-y").performTextInput("0,5")
+        mapNode("action:placement-finish").performClick()
+        mapNode("map:object:planting:1").assertIsDisplayed()
+        mapNode("action:placement-undo").performClick()
+        compose.onNodeWithTag("map:object:planting:1").assertDoesNotExist()
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener duplicates the selected Planting from the inspector")
+    fun duplicateSingle() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:duplicate"))
+        compose.onNodeWithTag("action:inspector:duplicate").performClick()
+        val canvas = mapNode("placement:canvas")
+        val pixels = canvas.fetchSemanticsNode().size
+        val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+        val destination = viewport.worldToCanvas(GardenPoint(0.8, 0.5), Size(pixels.width.toFloat(), pixels.height.toFloat()))
+        canvas.performTouchInput { click(destination) }
+        mapNode("action:placement-finish").performClick()
+    }
+
+    @Then("the independent copy survives undo, redo, and reopening")
+    fun singleUndoRedoAndReopen() {
+        mapNode("map:object:planting:1").assertIsDisplayed()
+        mapNode("action:placement-undo").performClick()
+        compose.onNodeWithTag("map:object:planting:1").assertDoesNotExist()
+        mapNode("action:placement-redo").performClick()
+        mapNode("map:object:planting:1").assertIsDisplayed()
+        requireNotNull(ScreenScenario.recreate).invoke()
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        mapNode("map:object:planting:1").performClick()
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,9")
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener duplicates the Bed, Group, and member together")
+    fun duplicateNested() {
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        mapNode("action:multi-mode").performClick()
+        mapNode("map:object:bed:North").performClick()
+        mapNode("map:object:group:0").performClick()
+        mapNode("map:object:planting:0").performClick()
+        mapNode("action:duplicate").performClick()
+        mapNode("field:duplicate-x").performTextInput("1,5")
+        mapNode("field:duplicate-y").performTextInput("0,25")
+        mapNode("action:placement-finish").performClick()
+    }
+
+    @Then("the copied arrangement is one undoable edit")
+    fun nestedUndo() {
+        mapNode("map:object:bed:North (1)").assertIsDisplayed()
+        mapNode("map:object:group:1").assertIsDisplayed()
+        mapNode("map:object:planting:3").assertIsDisplayed()
+        compose.onNodeWithTag("map:object:planting:4").assertDoesNotExist()
+        mapNode("action:placement-undo").performClick()
+        compose.onNodeWithTag("map:object:bed:North (1)").assertDoesNotExist()
+        compose.onNodeWithTag("map:object:group:1").assertDoesNotExist()
+        compose.onNodeWithTag("map:object:planting:2").assertDoesNotExist()
+        mapNode("action:placement-redo").performClick()
+        mapNode("map:object:group:1").assertIsDisplayed()
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener places a copy of one Group member")
+    fun duplicateMember() {
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        mapNode("map:object:planting:0").performClick()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:duplicate"))
+        compose.onNodeWithTag("action:inspector:duplicate").performClick()
+        mapNode("field:duplicate-x").performTextInput("0,8")
+        mapNode("field:duplicate-y").performTextInput("0,8")
+        mapNode("action:placement-finish").performClick()
+    }
+
+    @Then("the copied Planting remains a Group member")
+    fun memberRetained() {
+        mapNode("map:object:planting:2").performClick()
+        compose.onNodeWithTag("action:group-member:detach").assertExists()
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener attempts to duplicate a selection containing the Growing Area")
+    fun duplicateArea() {
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        mapNode("action:multi-mode").performClick()
+        mapNode("map:object:area").performClick()
+        mapNode("map:object:planting:0").performClick()
+        mapNode("action:duplicate").performClick()
+    }
+
+    @Then("the Duplicate map guidance is shown and no preview starts")
+    fun areaRejected() {
+        compose.onNodeWithTag("message:duplicate-area").assertTextContains("Dupliquer la carte", substring = true)
+        compose.onNodeWithTag("placement:canvas").assertDoesNotExist()
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener previews an invalid duplicate destination")
+    fun invalidDestination() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:duplicate"))
+        compose.onNodeWithTag("action:inspector:duplicate").performClick()
+        mapNode("field:duplicate-x").performTextInput("8")
+        mapNode("field:duplicate-y").performTextInput("0,5")
+    }
+
+    @Then("finishing is disabled and cancellation leaves the Planting unchanged")
+    fun invalidRejected() {
+        mapNode("message:placement-invalid").assertIsDisplayed()
+        mapNode("action:placement-finish").assertIsNotEnabled()
+        mapNode("action:placement-cancel").performClick()
+        compose.onNodeWithTag("map:object:planting:1").assertDoesNotExist()
+        mapNode("map:object:planting:0").performClick()
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,5")
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener restarts during a duplicate preview")
+    fun restartPreview() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:duplicate"))
+        compose.onNodeWithTag("action:inspector:duplicate").performClick()
+        mapNode("field:duplicate-x").performTextInput("0,8")
+        mapNode("field:duplicate-y").performTextInput("0,5")
+        requireNotNull(ScreenScenario.recreate).invoke()
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+    }
+
+    @Then("only the original Planting is present")
+    fun previewNotSaved() {
+        mapNode("map:object:planting:0").assertIsDisplayed()
+        compose.onNodeWithTag("map:object:planting:1").assertDoesNotExist()
+        compose.onNodeWithTag("placement:canvas").assertDoesNotExist()
+        ScreenScenario.completed = true
     }
 }
 

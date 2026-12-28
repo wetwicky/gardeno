@@ -20,6 +20,45 @@ class GardenMapsPersistenceTest {
         DataStoreGardenMapsRepository(file).use { repository -> GardenMapsService(repository).block() }
 
     @Test
+    fun `duplicate preview and rejected copy do not save while redo survives reopening`() {
+        val saved = launch {
+            val map = createMap("Duplicate")
+            setGrowingArea(GardenPolygon.square(8.0))
+            val bed = addBed("Bed", GardenPolygon.square(2.0, 1.0, 1.0))
+            val group = addPlantingGroup(bed.id, CropId("tomatoes"), GardenPoint(1.5, 1.5), 3, 3,
+                0.3, null, 25.0, 0.2, 0.4)
+            removeGroupMember(map.id, group.memberIds[1])
+            updatePlanting(group.memberIds[2], PlantingPlacement(GardenPoint(2.1, 1.8), 0.3, 0.4))
+            updatePlantingGuidance(group.memberIds[2], PlantingGuidance(0.5, 0.8, source = "Guide"))
+            applyMapEdit(map.id) { current -> current.copy(plantings = current.plantings.map {
+                if (it.id == group.memberIds[2]) it.copy(orientationDegrees = 37.0) else it
+            }) }
+            val before = selectedMap!!
+            val targets = setOf(GardenMapMoveTarget.Bed(bed.id), GardenMapMoveTarget.Group(group.id))
+            val preview = before.duplicateSelection(targets, 3.0, 0.0)
+            isValidMapEdit(map.id, preview) shouldBe true
+            selectedMap shouldBe before
+            runCatching { applyMapEdit(map.id) { it.duplicateSelection(targets, 20.0, 0.0) } }.isFailure shouldBe true
+            selectedMap shouldBe before
+            applyMapEdit(map.id) { it.duplicateSelection(targets, 3.0, 0.0) }
+            val after = selectedMap!!
+            val copy = after.plantingGroups.last()
+            copy.memberPositions shouldBe listOf(0, 2)
+            copy.memberIds.intersect(group.memberIds.toSet()) shouldBe emptySet()
+            val adjusted = after.plantings.single { it.id == copy.memberIds.last() }
+            adjusted.center shouldBe GardenPoint(5.1, 1.8)
+            adjusted.orientationDegrees shouldBe 37.0
+            adjusted.guidance!!.source shouldBe "Guide"
+            undo(map.id) shouldBe true
+            selectedMap shouldBe before
+            redo(map.id) shouldBe true
+            flush()
+            after
+        }
+        launch { selectedMap shouldBe saved }
+    }
+
+    @Test
     fun `member deletion leaves its slot vacant without moving survivors and persists undo and redo`() {
         val saved = launch {
             val map = createMap("Delete member")

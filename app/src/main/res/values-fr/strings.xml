@@ -301,4 +301,10 @@
     <string name="group_reset_message">Réinitialiser la disposition et remplir les positions vacantes ? Les ajustements individuels seront remplacés.</string>
     <string name="group_capacity_confirm_title">Supprimer les positions occupées ?</string>
     <string name="group_capacity_confirm_message">Réduire la capacité supprime les plantations aux positions : %1$s.</string>
+    <string name="duplicate_action">Dupliquer</string>
+    <string name="duplicate_destination">Placer la copie (ancrage inférieur gauche)</string>
+    <string name="duplicate_x">Destination X (%1$s)</string>
+    <string name="duplicate_y">Destination Y (%1$s)</string>
+    <string name="duplicate_area_error">Une zone de culture ne peut pas être dupliquée dans la même carte. Utilisez plutôt Dupliquer la carte.</string>
+    <string name="duplicate_group_member_note">Les membres copiés restent dans leur groupe. Chacun ajoute une position de disposition ; les espaces existants sont conservés.</string>
 </resources>
