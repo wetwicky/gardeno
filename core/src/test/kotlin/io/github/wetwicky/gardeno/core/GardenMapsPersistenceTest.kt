@@ -97,6 +97,36 @@ class GardenMapsPersistenceTest {
     }
 
     @Test
+    fun `boundary reshape leaves contents and vacancies fixed through undo redo and reopening`() {
+        val saved = launch {
+            val map = createMap("Boundary")
+            setGrowingArea(GardenPolygon.square(6.0))
+            val bed = addBed("Main", GardenPolygon.square(2.0, 1.0, 1.0))
+            val group = addPlantingGroup(bed.id, CropId("tomatoes"), GardenPoint(1.5, 1.5), 3, 3, 0.3, null, 15.0, 0.2, 0.2)
+            removeGroupMember(map.id, group.memberIds[1])
+            val before = selectedMap!!
+            val reshaped = before.copy(beds = before.beds.map { it.copy(polygon = it.polygon.moveEdge(1, 1.0, 0.0)) })
+
+            isValidMapEdit(map.id, reshaped) shouldBe true
+            selectedMap shouldBe before
+            applyMapEdit(map.id) { reshaped }
+            selectedMap!!.plantings shouldBe before.plantings
+            selectedMap!!.plantingGroups shouldBe before.plantingGroups
+            val invalid = reshaped.copy(growingArea = GardenPolygon.square(2.0))
+            isValidMapEdit(map.id, invalid) shouldBe false
+            runCatching { applyMapEdit(map.id) { invalid } }.isFailure shouldBe true
+            selectedMap shouldBe reshaped
+            undo(map.id) shouldBe true
+            selectedMap shouldBe before
+            redo(map.id) shouldBe true
+            selectedMap shouldBe reshaped
+            flush()
+            reshaped
+        }
+        launch { selectedMap shouldBe saved }
+    }
+
+    @Test
     fun `orientation survives reopening without altering calendar data`() {
         val calendar = File(dir, "datastore/garden.json")
         DataStoreGardenRepository(calendar).use { repository ->
