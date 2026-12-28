@@ -1529,10 +1529,6 @@ private fun GardenMapInspectorPanel(
             stringResource(R.string.garden_map_inspector_title, gardenMapObjectLabel(map, selection)),
             style = MaterialTheme.typography.titleMedium,
         )
-        Button(onClick = onDuplicate, enabled = !draft.isDirty,
-            modifier = Modifier.testTag("action:inspector:duplicate")) {
-            Text(stringResource(R.string.duplicate_action))
-        }
         val sourceBedId = when (selection.kind) {
             GardenMapObjectKind.PLANTING -> map.plantings.firstOrNull { it.id == selection.id }
                 ?.takeIf { planting -> map.plantingGroups.none { planting.id in it.memberIds } }?.bedId
@@ -1674,6 +1670,10 @@ private fun GardenMapInspectorPanel(
                 enabled = draft.isDirty,
                 modifier = Modifier.testTag("action:inspector:discard"),
             ) { Text(stringResource(R.string.garden_map_cancel)) }
+        }
+        Button(onClick = onDuplicate, enabled = !draft.isDirty,
+            modifier = Modifier.testTag("action:inspector:duplicate")) {
+            Text(stringResource(R.string.duplicate_action))
         }
     }
 }
