@@ -83,7 +83,7 @@
     <string name="group_coordinates">Coordinates locate the first plant. Physical footprint warnings do not prevent saving.</string>
     <string name="group_row">Row</string>
     <string name="group_grid">Grid</string>
-    <string name="group_count">Plant count</string>
+    <string name="group_count">Layout Capacity</string>
     <string name="group_columns">Plants per row</string>
     <string name="group_orientation">Orientation (degrees east toward north)</string>
     <string name="group_width">Mature footprint width (%1$s)</string>

@@ -95,6 +95,8 @@ class GroupVacancySteps {
         compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("group:capacity"))
         compose.onNodeWithTag("group:capacity").assertTextContains("2", substring = true)
         compose.onNodeWithTag("group:active").assertTextContains("2", substring = true)
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:count"))
+        compose.onNodeWithTag("field:inspector:count").assertTextContains("Capacité de disposition", substring = true)
     }
 
     @When("the gardener deletes the second Group member")
@@ -196,11 +198,57 @@ class GroupVacancySteps {
     @Then("the empty Group can be reset and undone")
     fun emptyGroupReset() {
         compose.onNodeWithTag("group:active").assertTextContains("0", substring = true)
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:group:reset"))
         compose.onNodeWithTag("action:group:reset").performClick()
         compose.onNodeWithTag("dialog:group-reset:confirm").performClick()
         compose.onNodeWithTag("group:active").assertTextContains("2", substring = true)
         compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
         compose.onNodeWithTag("action:map-undo").performClick()
+        compose.onNodeWithTag("group:active").assertTextContains("0", substring = true)
+    }
+
+    @When("the gardener removes the first member and changes Group spacing")
+    fun removeFirstAndChangeSpacing() {
+        compose.onNodeWithTag("action:map-undo").performClick()
+        compose.onNodeWithTag("action:map-undo").performClick()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:choose-object"))
+        compose.onNodeWithTag("action:inspector:choose-object").performClick()
+        compose.onNodeWithTag("inspector:object:planting:0").performClick()
+        compose.onNodeWithTag("action:group-member:delete").performClick()
+        compose.onNodeWithTag("group:vacancies").assertTextContains("1", substring = true)
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:in-row"))
+        compose.onNodeWithTag("field:inspector:in-row").performTextClearance()
+        compose.onNodeWithTag("field:inspector:in-row").performTextInput("0,6")
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:apply"))
+        compose.onNodeWithTag("action:inspector:apply").performClick()
+    }
+
+    @Then("the remaining member retains its layout position")
+    fun remainingMemberRetainsPosition() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:choose-object"))
+        compose.onNodeWithTag("action:inspector:choose-object").performClick()
+        compose.onNodeWithTag("inspector:object:planting:0").performClick()
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("1")
+    }
+
+    @When("the gardener reduces capacity using the Group form")
+    fun reduceCapacityInForm() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:group-0:count"))
+        compose.onNodeWithTag("field:group-0:count").performTextClearance()
+        compose.onNodeWithTag("field:group-0:count").performTextInput("1")
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:group-0:apply"))
+        compose.onNodeWithTag("action:group-0:apply").performClick()
+    }
+
+    @Then("the form confirms the affected occupied position")
+    fun formConfirmsRemoval() {
+        compose.onNodeWithTag("dialog:capacity:message").assertTextContains("2", substring = true)
+        compose.onNodeWithTag("dialog:capacity:confirm").performClick()
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:group:0"))
+        compose.onNodeWithTag("map:object:group:0").performClick()
+        compose.onNodeWithTag("group:capacity").assertTextContains("1", substring = true)
         compose.onNodeWithTag("group:active").assertTextContains("0", substring = true)
         ScreenScenario.completed = true
     }

@@ -81,7 +81,7 @@
     <string name="group_coordinates">Les coordonnées indiquent le premier plant. Les avertissements d’empreinte ne bloquent pas l’enregistrement.</string>
     <string name="group_row">Rang</string>
     <string name="group_grid">Grille</string>
-    <string name="group_count">Nombre de plants</string>
+    <string name="group_count">Capacité de disposition</string>
     <string name="group_columns">Plants par rang</string>
     <string name="group_orientation">Orientation (degrés de l’est vers le nord)</string>
     <string name="group_width">Largeur de l’empreinte adulte (%1$s)</string>

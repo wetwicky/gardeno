@@ -13,3 +13,7 @@ Feature: Planting Group vacancies
     Then it remains a Planting and Undo restores its membership
     When the gardener deletes every Group member
     Then the empty Group can be reset and undone
+    When the gardener removes the first member and changes Group spacing
+    Then the remaining member retains its layout position
+    When the gardener reduces capacity using the Group form
+    Then the form confirms the affected occupied position

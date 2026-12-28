@@ -6,6 +6,29 @@ import org.junit.jupiter.api.assertThrows
 
 class PlantingGroupTest {
     @Test
+    fun `moving a sparse group and editing its spacing preserves adjusted member slots`() {
+        val service = GardenMapsService()
+        val map = service.createMap("Garden")
+        service.setGrowingArea(GardenPolygon.square(8.0))
+        val bed = service.addBed("Bed", GardenPolygon.square(8.0))
+        val group = service.addPlantingGroup(bed.id, CropId("lettuce"), GardenPoint(1.0, 1.0), 3, 3, 0.5, null, 0.0, 0.2, 0.2)
+        val member = group.memberIds.last()
+        service.updatePlanting(member, PlantingPlacement(GardenPoint(2.2, 1.1), 0.3, 0.2))
+        service.removeGroupMember(map.id, group.memberIds[1])
+        service.applyMapEdit(map.id) { it.translate(GardenMapMoveTarget.Group(group.id), 1.0, 1.0) }
+        val moved = service.selectedMap!!.plantingGroups.single()
+        moved.memberPositions shouldBe listOf(0, 2)
+        service.updatePlantingGroup(map.id, moved.copy(inRowMeters = 1.0))
+        val survivor = service.selectedMap!!.plantings.single { it.id == member }
+        survivor.center shouldBe GardenPoint(4.2, 2.1)
+        survivor.widthMeters shouldBe 0.3
+        service.selectedMap!!.plantings.size shouldBe 2
+        service.undo(map.id) shouldBe true
+        service.undo(map.id) shouldBe true
+        service.selectedMap!!.plantingGroups.single().memberPositions shouldBe listOf(0, 2)
+    }
+
+    @Test
     fun `moving a bed carries an outside detached member without changing its vacancy`() {
         val service = GardenMapsService()
         val map = service.createMap("Garden")

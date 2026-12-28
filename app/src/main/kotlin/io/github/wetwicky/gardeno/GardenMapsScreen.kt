@@ -828,19 +828,6 @@ private fun GardenMapInspectorPanel(
             stringResource(R.string.garden_map_inspector_title, gardenMapObjectLabel(map, selection)),
             style = MaterialTheme.typography.titleMedium,
         )
-        if (selection.kind == GardenMapObjectKind.PLANTING_GROUP) {
-            val group = map.plantingGroups.first { it.id == selection.id }
-            Text(stringResource(R.string.group_capacity_value, group.count), Modifier.testTag("group:capacity"))
-            Text(stringResource(R.string.group_active_value, group.memberIds.size), Modifier.testTag("group:active"))
-            val vacancies = (0 until group.count).filterNot { it in group.memberPositions }.map { it + 1 }
-            if (vacancies.isNotEmpty()) {
-                Text(stringResource(R.string.group_vacancies, vacancies.joinToString()), Modifier.testTag("group:vacancies"))
-            }
-            Button(onClick = { confirmReset = true }, enabled = !draft.isDirty,
-                modifier = Modifier.testTag("action:group:reset")) {
-                Text(stringResource(R.string.group_reset))
-            }
-        }
         if (selection.kind == GardenMapObjectKind.PLANTING &&
             map.plantingGroups.any { selection.id in it.memberIds }) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -939,6 +926,19 @@ private fun GardenMapInspectorPanel(
                 modifier = Modifier.fillMaxWidth().testTag("field:inspector:$key"),
                 singleLine = true,
             )
+        }
+        if (selection.kind == GardenMapObjectKind.PLANTING_GROUP) {
+            val group = map.plantingGroups.first { it.id == selection.id }
+            Text(stringResource(R.string.group_capacity_value, group.count), Modifier.testTag("group:capacity"))
+            Text(stringResource(R.string.group_active_value, group.memberIds.size), Modifier.testTag("group:active"))
+            val vacancies = (0 until group.count).filterNot { it in group.memberPositions }.map { it + 1 }
+            if (vacancies.isNotEmpty()) {
+                Text(stringResource(R.string.group_vacancies, vacancies.joinToString()), Modifier.testTag("group:vacancies"))
+            }
+            Button(onClick = { confirmReset = true }, enabled = !draft.isDirty,
+                modifier = Modifier.testTag("action:group:reset")) {
+                Text(stringResource(R.string.group_reset))
+            }
         }
         if (draft.invalid) {
             Text(
