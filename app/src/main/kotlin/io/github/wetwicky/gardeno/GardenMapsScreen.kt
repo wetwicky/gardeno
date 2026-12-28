@@ -884,24 +884,24 @@ private fun GrowingAreaPlacement(
     Text(stringResource(if (polygonMode) R.string.placement_tap_vertices else R.string.placement_tap_position))
     if (error || invalidPreview) Text(stringResource(R.string.garden_map_invalid_geometry), color = MaterialTheme.colorScheme.error,
         modifier = Modifier.testTag("message:placement-invalid"))
-        GardenMapPreview(
-            map = preview,
-            viewport = viewport,
-            selectedObject = if (polygon == null) null else if (bedMode) {
-                GardenMapObjectReference(GardenMapObjectKind.BED, previewBedId)
-            } else GardenMapObjectReference(GardenMapObjectKind.GROWING_AREA, map.id),
-            onCanvasSizeChanged = {},
-            onTap = { position, size ->
-                val point = viewport.canvasToWorld(position, size)
-                if (polygonMode) vertices = vertices + point else {
-                    x = formatMapNumber(point.xMeters, units, locale)
-                    y = formatMapNumber(point.yMeters, units, locale)
-                }
-            },
-            onViewportChanged = onViewportChanged,
-            placementVertices = if (polygonMode) vertices else emptyList(),
-            modifier = Modifier.fillMaxWidth().height(220.dp).testTag("placement:canvas"),
-        )
+    GardenMapPreview(
+        map = preview,
+        viewport = viewport,
+        selectedObject = if (polygon == null) null else if (bedMode) {
+            GardenMapObjectReference(GardenMapObjectKind.BED, previewBedId)
+        } else GardenMapObjectReference(GardenMapObjectKind.GROWING_AREA, map.id),
+        onCanvasSizeChanged = {},
+        onTap = { position, size ->
+            val point = viewport.canvasToWorld(position, size)
+            if (polygonMode) vertices = vertices + point else {
+                x = formatMapNumber(point.xMeters, units, locale)
+                y = formatMapNumber(point.yMeters, units, locale)
+            }
+        },
+        onViewportChanged = onViewportChanged,
+        placementVertices = if (polygonMode) vertices else emptyList(),
+        modifier = Modifier.fillMaxWidth().height(220.dp).testTag("placement:canvas"),
+    )
     if (bedMode) {
         OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.garden_map_bed_name)) },
             modifier = Modifier.fillMaxWidth().testTag("field:placement-name"), singleLine = true)
