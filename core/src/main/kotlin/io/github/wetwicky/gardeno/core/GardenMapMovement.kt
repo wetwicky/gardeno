@@ -9,6 +9,36 @@ sealed interface GardenMapMoveTarget {
     data class Planting(val id: UUID) : GardenMapMoveTarget
 }
 
+/** Builds a same-map transfer preview; commit through applyMapEdit after validation. */
+fun GardenMap.transferToBed(target: GardenMapMoveTarget, bedId: UUID, destination: GardenPoint): GardenMap {
+    require(beds.any { it.id == bedId })
+    val origin = when (target) {
+        is GardenMapMoveTarget.Planting -> {
+            val planting = plantings.first { it.id == target.id }
+            require(planting.bedId != bedId && plantingGroups.none { target.id in it.memberIds })
+            planting.center
+        }
+        is GardenMapMoveTarget.Group -> {
+            val group = plantingGroups.first { it.id == target.id }
+            require(group.bedId != bedId)
+            group.origin
+        }
+        else -> throw IllegalArgumentException("Only a Planting or Group can be transferred.")
+    }
+    val moved = translate(target, destination.xMeters - origin.xMeters, destination.yMeters - origin.yMeters)
+    val members = when (target) {
+        is GardenMapMoveTarget.Planting -> setOf(target.id)
+        is GardenMapMoveTarget.Group -> plantingGroups.first { it.id == target.id }.memberIds.toSet()
+        else -> emptySet()
+    }
+    return moved.copy(
+        plantings = moved.plantings.map { if (it.id in members) it.copy(bedId = bedId) else it },
+        plantingGroups = moved.plantingGroups.map {
+            if (target is GardenMapMoveTarget.Group && it.id == target.id) it.copy(bedId = bedId) else it
+        },
+    )
+}
+
 /** Returns a preview; commit it through GardenMapsService.applyMapEdit. */
 fun GardenMap.translate(target: GardenMapMoveTarget, dx: Double, dy: Double): GardenMap {
     require(dx.isFinite() && dy.isFinite())

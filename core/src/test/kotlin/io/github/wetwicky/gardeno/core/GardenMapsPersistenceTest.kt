@@ -20,6 +20,37 @@ class GardenMapsPersistenceTest {
         DataStoreGardenMapsRepository(file).use { repository -> GardenMapsService(repository).block() }
 
     @Test
+    fun `group transfer preserves vacancies adjustments and guidance through undo redo and reopening`() {
+        val saved = launch {
+            val map = createMap("Transfer")
+            setGrowingArea(GardenPolygon.square(8.0))
+            val source = addBed("Source", GardenPolygon.square(3.0))
+            val destination = addBed("Destination", GardenPolygon.square(3.0, 4.0, 0.0))
+            val group = addPlantingGroup(source.id, CropId("tomatoes"), GardenPoint(1.0, 1.0), 3, 3, 0.5, null, 30.0, 0.2, 0.3)
+            updatePlanting(group.memberIds.last(), PlantingPlacement(GardenPoint(2.0, 1.5), 0.4, 0.3))
+            updatePlantingGroupGuidance(group.id, PlantingGuidance(0.5, null, "row"))
+            detachGroupMember(map.id, group.memberIds[1])
+            val before = selectedMap!!
+            runCatching { before.transferToBed(GardenMapMoveTarget.Planting(group.memberIds.first()), destination.id, GardenPoint(5.0, 1.0)) }.isFailure shouldBe true
+            val preview = before.transferToBed(GardenMapMoveTarget.Group(group.id), destination.id, GardenPoint(5.0, 1.0))
+            selectedMap shouldBe before
+            applyMapEdit(map.id) { preview }
+            val moved = selectedMap!!
+            moved.plantingGroups.single().memberPositions shouldBe listOf(0, 2)
+            moved.plantingGroups.single().guidance shouldBe before.plantingGroups.single().guidance
+            moved.plantings.single { it.id == group.memberIds.last() }.center shouldBe GardenPoint(6.0, 1.5)
+            moved.plantings.single { it.id == group.memberIds[1] } shouldBe before.plantings.single { it.id == group.memberIds[1] }
+            undo(map.id) shouldBe true
+            selectedMap shouldBe before
+            redo(map.id) shouldBe true
+            selectedMap shouldBe moved
+            flush()
+            moved
+        }
+        launch { selectedMap shouldBe saved }
+    }
+
+    @Test
     fun `complete group addition is atomic undoable and persists after redo`() {
         val saved = launch {
             val map = createMap("Placed group")
