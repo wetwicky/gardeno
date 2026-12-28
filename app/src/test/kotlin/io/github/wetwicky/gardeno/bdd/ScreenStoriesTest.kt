@@ -73,6 +73,9 @@ class ScreenStoriesTest {
     fun canvasPlacementScenario() = runScenario("US-APP-44-canvas-placement.feature")
 
     @Test
+    fun bedTransferScenario() = runScenario("US-APP-53-bed-transfer.feature")
+
+    @Test
     fun groupVacanciesScenario() = runScenario("US-APP-47-group-vacancies.feature")
 
     @Test
@@ -257,6 +260,137 @@ class GardenCanvasDuplicationSteps {
         mapNode("map:object:planting:0").assertIsDisplayed()
         compose.onNodeWithTag("map:object:planting:1").assertDoesNotExist()
         compose.onNodeWithTag("placement:canvas").assertDoesNotExist()
+        ScreenScenario.completed = true
+    }
+}
+
+class GardenBedTransferSteps {
+    private val compose get() = requireNotNull(ScreenScenario.compose)
+    private fun node(tag: String) = compose.onNodeWithTag(tag).also {
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag(tag))
+    }
+
+    @Given("the gardener creates a second Bed for transfer")
+    fun secondBed() {
+        node("action:placement-bed-rectangle").performClick()
+        node("field:placement-name").performTextInput("Destination")
+        node("field:placement-x").performTextClearance()
+        compose.onNodeWithTag("field:placement-x").performTextInput("2")
+        node("action:placement-finish").performClick()
+    }
+
+    @When("the gardener previews moving the Planting to the second Bed")
+    fun preview() {
+        node("map:object:planting:0").performClick()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:move-to-bed"))
+        compose.onNodeWithTag("action:move-to-bed").performClick()
+        node("action:placement-bed").performClick()
+        compose.onNodeWithTag("placement:bed:Destination").performClick()
+        node("field:placement-x").performTextClearance()
+        compose.onNodeWithTag("field:placement-x").performTextInput("2,5")
+        node("field:placement-y").performTextClearance()
+        compose.onNodeWithTag("field:placement-y").performTextInput("0,5")
+    }
+
+    @Then("the transfer can be completed and undone")
+    fun finishAndUndo() {
+        node("action:placement-finish").performClick()
+        node("field:planting-edit:0-x").assertTextContains("2,5")
+        node("action:placement-undo").performClick()
+        node("field:planting-edit:0-x").assertTextContains("1")
+        node("action:placement-redo").performClick()
+        node("field:planting-edit:0-x").assertTextContains("2,5")
+        requireNotNull(ScreenScenario.recreate).invoke()
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        node("field:planting-edit:0-x").assertTextContains("2,5")
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener rejects and cancels an invalid transfer")
+    fun cancelInvalid() {
+        node("field:placement-x").performTextClearance()
+        compose.onNodeWithTag("field:placement-x").performTextInput("10")
+        node("message:placement-invalid").assertIsDisplayed()
+        node("action:placement-finish").performClick()
+        node("field:placement-x").performTextClearance()
+        compose.onNodeWithTag("field:placement-x").performTextInput("2,05")
+        node("message:transfer-outside").assertIsDisplayed()
+        node("action:placement-cancel").performClick()
+        node("field:planting-edit:0-x").assertTextContains("1")
+    }
+
+    @Then("reopening keeps the original Planting position")
+    fun reopened() {
+        requireNotNull(ScreenScenario.recreate).invoke()
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        node("field:planting-edit:0-x").assertTextContains("1")
+        ScreenScenario.completed = true
+    }
+
+    @Then("reopening cancels the unfinished transfer")
+    fun interrupted() {
+        requireNotNull(ScreenScenario.recreate).invoke()
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        compose.onNodeWithTag("placement:canvas").assertDoesNotExist()
+        node("field:planting-edit:0-x").assertTextContains("1")
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener detaches a member and moves the Group")
+    fun moveGroup() {
+        node("map:object:planting:1").performClick()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:group-member:detach"))
+        compose.onNodeWithTag("action:group-member:detach").performClick()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("group:active"))
+        compose.onNodeWithTag("group:active").assertTextContains("2", substring = true)
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:move-to-bed"))
+        compose.onNodeWithTag("action:move-to-bed").performClick()
+        node("action:placement-bed").performClick()
+        compose.onNodeWithTag("placement:bed:Destination").performClick()
+        node("field:placement-x").performTextClearance()
+        compose.onNodeWithTag("field:placement-x").performTextInput("2,5")
+        node("field:placement-y").performTextClearance()
+        compose.onNodeWithTag("field:placement-y").performTextInput("0,5")
+        node("action:placement-finish").performClick()
+    }
+
+    @Then("the Group and its vacancy move together and can be undone")
+    fun groupUndo() {
+        node("field:planting-edit:0-x").assertTextContains("2,5")
+        node("field:planting-edit:1-x").assertTextContains("1,2")
+        node("action:placement-undo").performClick()
+        node("field:planting-edit:0-x").assertTextContains("0,9")
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener detaches and transfers one member")
+    fun detachAndTransfer() {
+        node("map:object:planting:1").performClick()
+        compose.onNodeWithTag("action:move-to-bed").assertDoesNotExist()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:group-member:detach"))
+        compose.onNodeWithTag("action:group-member:detach").performClick()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        node("map:object:planting:1").performClick()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:move-to-bed"))
+        compose.onNodeWithTag("action:move-to-bed").performClick()
+        node("action:placement-bed").performClick()
+        compose.onNodeWithTag("placement:bed:Destination").performClick()
+        node("field:placement-x").performTextClearance()
+        compose.onNodeWithTag("field:placement-x").performTextInput("2,5")
+        node("field:placement-y").performTextClearance()
+        compose.onNodeWithTag("field:placement-y").performTextInput("0,5")
+        node("action:placement-finish").performClick()
+    }
+
+    @Then("Undo restores the detached member and its source vacancy")
+    fun detachedUndo() {
+        node("field:planting-edit:1-x").assertTextContains("2,5")
+        node("action:placement-undo").performClick()
+        node("field:planting-edit:1-x").assertTextContains("1,2")
+        node("map:object:group:0").performClick()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("group:active"))
+        compose.onNodeWithTag("group:active").assertTextContains("2", substring = true)
         ScreenScenario.completed = true
     }
 }
