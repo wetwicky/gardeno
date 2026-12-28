@@ -1484,8 +1484,9 @@ private fun GardenMapInspectorPanel(
                 Text(stringResource(R.string.move_to_bed))
             }
         }
-        if (selection.kind == GardenMapObjectKind.PLANTING &&
-            map.plantingGroups.any { selection.id in it.memberIds }) {
+        val isGroupMember = selection.kind == GardenMapObjectKind.PLANTING &&
+            map.plantingGroups.any { selection.id in it.memberIds }
+        if (isGroupMember) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { onGroupMemberEdit(false) }, enabled = !draft.isDirty,
                     modifier = Modifier.testTag("action:group-member:delete")) {
@@ -1495,11 +1496,6 @@ private fun GardenMapInspectorPanel(
                     modifier = Modifier.testTag("action:group-member:detach")) {
                     Text(stringResource(R.string.group_member_detach))
                 }
-            }
-        } else {
-            Button(onClick = onDelete, enabled = !draft.isDirty,
-                modifier = Modifier.testTag("action:delete-selection")) {
-                Text(stringResource(R.string.garden_map_delete))
             }
         }
         if (confirmReset) {
@@ -1607,6 +1603,12 @@ private fun GardenMapInspectorPanel(
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.testTag("message:inspector-invalid"),
             )
+        }
+        if (!isGroupMember) {
+            Button(onClick = onDelete, enabled = !draft.isDirty,
+                modifier = Modifier.testTag("action:delete-selection")) {
+                Text(stringResource(R.string.garden_map_delete))
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(

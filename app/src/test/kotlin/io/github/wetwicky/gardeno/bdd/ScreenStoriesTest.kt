@@ -184,6 +184,7 @@ class GardenCanvasDeletionSteps {
         compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:choose-object"))
         compose.onNodeWithTag("action:inspector:choose-object").performClick()
         compose.onNodeWithTag("inspector:object:area").performClick()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:delete-selection"))
         compose.onNodeWithTag("action:delete-selection").performClick()
         compose.onNodeWithTag("dialog:delete:contents").assertTextContains("North", substring = true)
         compose.onNodeWithTag("dialog:delete:confirm").performClick()
@@ -202,6 +203,7 @@ class GardenCanvasDeletionSteps {
 
     @When("the gardener confirms deletion of the standalone Planting")
     fun deleteStandalone() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:delete-selection"))
         compose.onNodeWithTag("action:delete-selection").performClick()
         compose.onNodeWithTag("dialog:delete:confirm").performClick()
     }
