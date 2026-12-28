@@ -22,14 +22,17 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.click
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.lifecycle.Lifecycle
 import org.junit.Rule
 import org.junit.Test
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import io.github.wetwicky.gardeno.core.GardenPoint
 
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "fr-rCA")
@@ -188,6 +191,35 @@ class GardenMapsScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "fr-rCA-w360dp-h800dp")
+    fun rectanglePlacementUsesTheFullWorkspaceCanvas() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Workspace placement")
+        scrollToScreenTag("action:placement-area-rectangle")
+        compose.onNodeWithTag("action:placement-area-rectangle").performClick()
+        scrollToScreenTag("field:placement-x")
+        val field = compose.onNodeWithTag("field:placement-x")
+        val originalX = field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+
+        val workspace = compose.onNodeWithTag("workspace:canvas")
+        workspace.performTouchInput { click(Offset(width * 0.5f, height * 0.2f)) }
+
+        assertNotEquals(originalX, field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+        assertEquals(
+            workspace.fetchSemanticsNode().boundsInRoot,
+            compose.onNodeWithTag("placement:canvas").fetchSemanticsNode().boundsInRoot,
+        )
+        compose.onAllNodesWithTag("placement:canvas").assertCountEquals(1)
+        compose.onNodeWithTag("map:geometry-preview").assertDoesNotExist()
+        val firstX = field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+        compose.onNodeWithTag("action:menu-close").performClick()
+        compose.onNodeWithTag("placement:canvas").performTouchInput { click(Offset(width * 0.3f, height * 0.3f)) }
+        openWorkspaceMenu("add")
+        scrollToScreenTag("field:placement-x")
+        assertNotEquals(firstX, field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+    }
+
+    @Test
     fun areaPlacementRemainsDraftUntilFinishAndCanBeUndone() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
         createMap("Placement draft")
@@ -238,6 +270,8 @@ class GardenMapsScreenTest {
         compose.onNodeWithTag("action:area-rectangle").performClick()
         scrollToScreenTag("action:placement-bed-rectangle")
         compose.onNodeWithTag("action:placement-bed-rectangle").performClick()
+        positionPlacementOnWorkspace()
+        compose.onNodeWithTag("field:placement-y").performTextInput("0")
         scrollToScreenTag("field:placement-name")
         compose.onNodeWithTag("field:placement-name").performTextInput("North")
         compose.onNodeWithTag("field:placement-x").performTextClearance()
@@ -281,6 +315,33 @@ class GardenMapsScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "fr-rCA-w360dp-h800dp")
+    fun polygonBedPlacementUsesTheWorkspaceCanvas() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Polygon workspace")
+        scrollToScreenTag("action:area-rectangle")
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        scrollToScreenTag("action:placement-bed-polygon")
+        compose.onNodeWithTag("action:placement-bed-polygon").performClick()
+        scrollToScreenTag("field:placement-name")
+        compose.onNodeWithTag("field:placement-name").performTextInput("Workspace polygon")
+        scrollToScreenTag("placement:canvas")
+        val canvas = compose.onNodeWithTag("placement:canvas")
+        assertEquals(compose.onNodeWithTag("workspace:canvas").fetchSemanticsNode().boundsInRoot,
+            canvas.fetchSemanticsNode().boundsInRoot)
+        val pixels = canvas.fetchSemanticsNode().size
+        val size = Size(pixels.width.toFloat(), pixels.height.toFloat())
+        val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+        listOf(GardenPoint(0.5, 1.0), GardenPoint(1.5, 1.0), GardenPoint(1.0, 2.0)).forEach { point ->
+            canvas.performTouchInput { click(viewport.worldToCanvas(point, size)) }
+        }
+        scrollToScreenTag("action:placement-finish")
+        compose.onNodeWithTag("action:placement-finish").assertIsEnabled().performClick()
+        scrollToScreenTag("field:bed:Workspace polygon:0:length")
+        compose.onNodeWithTag("field:bed:Workspace polygon:0:length").assertTextContains("1,00")
+    }
+
+    @Test
     fun plantingPlacementRequiresBedAndCropAndFinishesAtExactCoordinates() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
         createMap("Planting placement")
@@ -289,6 +350,7 @@ class GardenMapsScreenTest {
         addBed("North")
         scrollToScreenTag("action:placement-planting")
         compose.onNodeWithTag("action:placement-planting").performClick()
+        positionPlacementOnWorkspace()
         scrollToScreenTag("action:placement-bed")
         compose.onNodeWithTag("action:placement-bed").performClick()
         compose.onNodeWithTag("placement:bed:North").performClick()
@@ -317,6 +379,7 @@ class GardenMapsScreenTest {
         addBed("North")
         scrollToScreenTag("action:placement-group")
         compose.onNodeWithTag("action:placement-group").performClick()
+        positionPlacementOnWorkspace()
         scrollToScreenTag("action:placement-bed")
         compose.onNodeWithTag("action:placement-bed").performClick()
         compose.onNodeWithTag("placement:bed:North").performClick()
@@ -667,6 +730,23 @@ class GardenMapsScreenTest {
         openWorkspaceMenu("add")
     }
 
+    private fun positionPlacementOnWorkspace() {
+        scrollToScreenTag("field:placement-x")
+        val field = compose.onNodeWithTag("field:placement-x")
+        val originalX = field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+        val workspace = compose.onNodeWithTag("workspace:canvas")
+        compose.onNodeWithTag("action:menu-close").performClick()
+        workspace.performTouchInput { click(Offset(width * 0.5f, height * 0.2f)) }
+        scrollToScreenTag("field:placement-x")
+        assertNotEquals(originalX, field.fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+        assertEquals(
+            workspace.fetchSemanticsNode().boundsInRoot,
+            compose.onNodeWithTag("placement:canvas").fetchSemanticsNode().boundsInRoot,
+        )
+        field.performTextClearance()
+        compose.onNodeWithTag("field:placement-y").performTextClearance()
+    }
+
     private fun addBed(name: String) {
         scrollToScreenTag("field:bed-name")
         compose.onNodeWithTag("field:bed-name").performTextInput(name)
@@ -687,6 +767,10 @@ class GardenMapsScreenTest {
     }
 
     private fun scrollToScreenTag(tag: String) {
+        if (tag == "placement:canvas") {
+            compose.onNodeWithTag("action:menu-close").performClick()
+            return
+        }
         val menu = when {
             tag.startsWith("map:item:") || tag == "map:selected" || tag.startsWith("field:map-") ||
                 tag == "action:rename-map" ||
