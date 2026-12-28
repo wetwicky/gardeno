@@ -11,6 +11,10 @@
     <string name="garden_map_multi_dx">East displacement (%1$s)</string>
     <string name="garden_map_multi_dy">North displacement (%1$s)</string>
     <string name="garden_map_multi_move">Move selection</string>
+    <string name="garden_map_delete">Delete</string>
+    <string name="garden_map_delete_selection">Delete selection</string>
+    <string name="garden_map_delete_title">Confirm deletion</string>
+    <string name="garden_map_delete_message">These objects and their contents will be deleted:</string>
     <string name="boundary_vertex_x">Vertex %1$d X (%2$s)</string>
     <string name="boundary_vertex_y">Vertex %1$d Y (%2$s)</string>
     <string name="boundary_add_vertex">Add after vertex %1$d</string>

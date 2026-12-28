@@ -47,6 +47,35 @@ class GardenMapsPersistenceTest {
     }
 
     @Test
+    fun `member deletion leaves its slot vacant without moving survivors and persists undo and redo`() {
+        val saved = launch {
+            val map = createMap("Delete member")
+            setGrowingArea(GardenPolygon.square(5.0))
+            val bed = addBed("Bed", GardenPolygon.square(4.0))
+            val group = addPlantingGroup(bed.id, CropId("tomatoes"), GardenPoint(1.0, 1.0), 3, 3, 0.4, null, 30.0, 0.2, 0.3)
+            applyMapEdit(map.id) { m ->
+                m.copy(plantings = m.plantings.map {
+                    if (it.id == group.memberIds.last()) it.copy(orientationDegrees = 43.0) else it
+                })
+            }
+            val before = selectedMap!!
+            val targets = setOf(GardenMapMoveTarget.Planting(group.memberIds[1]))
+            applyMapEdit(map.id) { it.deleteSelection(targets) }
+            val deleted = selectedMap!!
+            deleted.plantingGroups.single().memberPositions shouldBe listOf(0, 2)
+            deleted.plantings shouldBe before.plantings.filterNot { it.id == group.memberIds[1] }
+            undo(map.id) shouldBe true
+            selectedMap shouldBe before
+            flush()
+            redo(map.id) shouldBe true
+            selectedMap shouldBe deleted
+            flush()
+            deleted
+        }
+        launch { selectedMap shouldBe saved }
+    }
+
+    @Test
     fun `group transfer preserves vacancies adjustments and guidance through undo redo and reopening`() {
         val saved = launch {
             val map = createMap("Transfer")
@@ -82,6 +111,28 @@ class GardenMapsPersistenceTest {
             moved
         }
         launch { selectedMap shouldBe saved }
+    }
+
+    @Test
+    fun `undo of cascading deletion persists the complete graph`() {
+        val restored = launch {
+            val map = createMap("Undo deletion")
+            setGrowingArea(GardenPolygon.square(5.0))
+            val bed = addBed("Bed", GardenPolygon.square(4.0))
+            val group = addPlantingGroup(bed.id, CropId("tomatoes"), GardenPoint(1.0, 1.0), 3, 3, 0.4, null, 30.0, 0.2, 0.3)
+            removeGroupMember(map.id, group.memberIds[1])
+            applyMapEdit(map.id) { m ->
+                m.copy(plantings = m.plantings.map { it.copy(orientationDegrees = 37.0) })
+            }
+            val before = selectedMap!!
+            applyMapEdit(map.id) { it.deleteSelection(setOf(GardenMapMoveTarget.GrowingArea)) }
+            flush()
+            undo(map.id) shouldBe true
+            selectedMap shouldBe before
+            flush()
+            before
+        }
+        launch { selectedMap shouldBe restored }
     }
 
     @Test
