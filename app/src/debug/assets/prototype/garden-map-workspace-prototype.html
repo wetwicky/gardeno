@@ -1,0 +1,552 @@
+<!doctype html>
+<!-- Throwaway: three Garden Maps workspace layouts on one page, selected by ?variant=A|B|C.
+     Browser approximation of the Android screen; synthetic data, memory-only mutations.
+     Debug assets only: neither this page nor its switcher is included in release builds. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gardeno — prototype du plan immersif</title>
+<style>
+* { box-sizing: border-box; }
+:root { font-family: system-ui, sans-serif; color: #183a2e; background: #edf2e7; }
+body { margin: 0; overflow: hidden; }
+button, input, select { font: inherit; }
+button { cursor: pointer; }
+button:focus-visible, summary:focus-visible { outline: 3px solid #a24eda; outline-offset: 3px; }
+button:disabled { cursor: default; opacity: .4; }
+button svg { width: 23px; height: 23px; pointer-events: none; }
+.icon { width: 48px; height: 48px; border: 0; border-radius: 16px; background: #fffefa; color: #234e3c; display: grid; place-items: center; box-shadow: 0 3px 12px #2542321a; }
+#workspace { position: fixed; inset: 0; background: #eef2e6; overflow: hidden; }
+#canvas { width: 100%; height: 100%; touch-action: none; display: block; }
+.object { cursor: pointer; }
+.selected-outline { fill: none; stroke: #276fda; stroke-width: 3; stroke-dasharray: 8 5; pointer-events: none; }
+.handle { fill: white; stroke: #276fda; stroke-width: 3; cursor: nwse-resize; }
+.map-caption { position: absolute; left: 78px; top: 18px; pointer-events: none; }
+.map-caption strong { display: block; font-size: 17px; }
+.map-caption span { color: #50665b; font-size: 12px; }
+.fixed { position: absolute; display: flex; gap: 8px; z-index: 4; }
+.back { left: 16px; top: max(12px, env(safe-area-inset-top)); }
+.history { bottom: max(20px, env(safe-area-inset-bottom)); left: 16px; }
+.view { left: 16px; bottom: 80px; }
+.rail { position: absolute; right: max(8px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); width: 84px; height: min(390px, 63vh); touch-action: none; z-index: 5; transition: opacity 200ms; }
+.rail-window { position: absolute; inset: 0; overflow: hidden; }
+.rail-item { position: absolute; right: 8px; width: 56px; height: 56px; border: 1px solid #d7e2d7; border-radius: 19px; background: #fffefaee; color: #29563d; box-shadow: 0 5px 16px #223a251a; display: grid; place-items: center; transition: background 150ms; }
+.rail-item.active { background: #29563d; color: white; }
+.rail-item svg { width: 25px; height: 25px; }
+.rail-item .rail-label { display: none; }
+.rail-hint { position: absolute; right: 0; bottom: -52px; width: 84px; text-align: center; font-size: 10px; color: #526756; pointer-events: none; }
+.rail-scroll { position: absolute; right: 11px; width: 48px; height: 28px; border: 0; border-radius: 14px; background: #ffffffc9; color: #3f6349; z-index: 2; }
+.rail-scroll.up { top: -32px; }
+.rail-scroll.down { bottom: -34px; }
+.manipulating .rail { opacity: .4; }
+.manipulating .rail button { pointer-events: none; }
+#properties-trigger { position: absolute; z-index: 4; background: #276fda; color: white; border-radius: 50%; }
+#properties-trigger[hidden], [hidden] { display: none !important; }
+.manipulating #properties-trigger { visibility: hidden; }
+.panel { position: absolute; right: 100px; top: 88px; bottom: 100px; width: 310px; z-index: 6; background: #fffefa; border: 1px solid #d9e1d5; border-radius: 24px; box-shadow: 0 14px 45px #173f2926; display: flex; flex-direction: column; overflow: hidden; }
+.panel header { padding: 18px 18px 10px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e5eadf; }
+.panel header h2 { font-size: 18px; margin: 0; }
+.panel header .icon { box-shadow: none; flex-shrink: 0; }
+.panel-content { padding: 16px 20px; overflow: auto; overscroll-behavior: contain; flex: 1; }
+.panel-content p { font-size: 13px; color: #58705d; line-height: 1.5; }
+.panel-content label { display: block; font-size: 12px; font-weight: 650; margin-bottom: 13px; }
+.panel-content input, .panel-content select { display: block; width: 100%; margin-top: 5px; padding: 11px; border: 1px solid #ccd7c9; background: white; border-radius: 11px; color: #274735; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.panel footer { display: flex; gap: 10px; padding: 14px 20px; border-top: 1px solid #e2e8da; }
+.primary, .secondary, .menu-row { padding: 12px 15px; border: 0; border-radius: 12px; min-height: 48px; }
+.primary { background: #29563d; color: white; }
+.secondary { background: #ecf0e5; color: #31523a; }
+.menu-row { text-align: left; width: 100%; background: #f0f3e9; color: #244b35; margin-bottom: 8px; }
+.menu-row small { display: block; color: #59715f; margin-top: 4px; }
+.danger { color: #a63030; }
+.section-title { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; margin: 24px 0 10px; }
+#toast { position: absolute; left: 50%; top: 72px; transform: translateX(-50%); max-width: 75%; background: #183f2bea; color: white; padding: 10px 16px; border-radius: 16px; font-size: 13px; pointer-events: none; z-index: 8; }
+.prototype-badge { position: fixed; left: 16px; top: 78px; z-index: 9; background: #251d41; color: white; padding: 7px 12px; border-radius: 10px; font-size: 10px; max-width: 270px; }
+.debug { position: fixed; left: 16px; top: 124px; z-index: 9; width: 245px; border-radius: 12px; background: #ffffffdd; border: 1px dashed #765f9c; color: #49365f; font-size: 11px; }
+.debug summary { cursor: pointer; padding: 10px; min-height: 38px; }
+.debug pre { margin: 0; padding: 0 12px 12px; white-space: pre-wrap; max-height: 260px; overflow: auto; font-size: 10px; }
+.switcher { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 12; display: flex; gap: 8px; align-items: center; padding: 6px; border-radius: 22px; background: #251d41; color: white; box-shadow: 0 5px 25px #21173333; }
+.switcher button { color: white; background: #44345e; border: 0; width: 48px; height: 44px; border-radius: 16px; }
+.switcher span { text-align: center; min-width: 180px; font-size: 12px; line-height: 1.5; }
+.switcher small { display: block; color: #cfc1eb; font-size: 10px; }
+dialog { border: 0; border-radius: 24px; padding: 24px; max-width: min(420px, 90vw); color: #254e37; }
+dialog::backdrop { background: #152f2544; }
+dialog p { line-height: 1.5; font-size: 14px; }
+dialog .choices { display: flex; gap: 8px; flex-wrap: wrap; }
+.variant-B { background: #e5ede6; }
+.variant-B .rail { width: 148px; right: -3px; height: min(490px, 72vh); }
+.variant-B .rail-item { width: 124px; height: 68px; border-radius: 24px 0 0 24px; justify-items: start; padding-left: 14px; grid-template-columns: 30px 1fr; border-right: 0; }
+.variant-B .rail-label { display: block; font-size: 10px; }
+.variant-B .rail-hint { width: 105px; right: 8px; }
+.variant-B .rail-scroll { right: 18px; }
+.variant-B .panel { left: 18px; right: auto; top: 170px; width: 340px; border-radius: 10px 26px 26px 10px; }
+.variant-B .history { left: 50%; bottom: 80px; transform: translateX(-50%); padding: 6px; background: #ffffffbb; border-radius: 22px; }
+.variant-B .view { bottom: 20px; }
+.variant-C { background: #f3efdf; }
+.variant-C .rail { height: min(340px, 58vh); width: 92px; top: 43%; }
+.variant-C .rail-item { width: 64px; height: 64px; border-radius: 50%; border: 3px solid white; box-shadow: 0 0 0 1px #c8d6bd, 0 6px 14px #283d231c; }
+.variant-C .panel { width: 275px; right: 106px; top: auto; bottom: 100px; height: min(530px, 70vh); border-radius: 26px 26px 12px 26px; }
+.variant-C .history { top: 16px; left: auto; right: 16px; bottom: auto; }
+.variant-C .map-caption { top: auto; bottom: 22px; left: 18px; }
+.variant-C .view { bottom: 80px; }
+@media (max-width: 650px) {
+  .panel, .variant-B .panel, .variant-C .panel { left: 10px; right: 10px; top: auto; bottom: 80px; width: auto; max-height: 48vh; height: 48vh; border-radius: 24px 24px 16px 16px; }
+  .variant-B .panel { height: 55vh; max-height: 55vh; border-top: 5px solid #29563d; }
+  .variant-C .panel { height: 40vh; max-height: 40vh; border-radius: 30px; }
+  .variant-B .rail { width: 120px; }
+  .variant-B .rail-item { width: 106px; }
+  .map-caption { max-width: 190px; }
+  .debug { width: 195px; top: 120px; }
+  .debug pre { max-height: 180px; }
+  .prototype-badge { max-width: 240px; font-size: 9px; }
+  #toast { top: 178px; max-width: calc(100% - 32px); font-size: 12px; }
+  .switcher { bottom: max(10px, env(safe-area-inset-bottom)); }
+  .switcher span { min-width: 156px; }
+  .history { bottom: 85px; }
+  .view { bottom: 146px; }
+  .variant-B .view { bottom: 86px; }
+  .variant-B .history { bottom: 146px; }
+  .variant-C .history { top: 68px; right: 10px; }
+  .variant-C .map-caption { bottom: 86px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<main id="workspace" aria-label="Maquette du plan de jardin">
+  <svg id="canvas" viewBox="0 0 1200 800" role="img" aria-label="Carte interactive : sélectionner, puis glisser. Glisser le fond pour déplacer la vue.">
+    <defs>
+      <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#a8bba0" stroke-width=".8"/></pattern>
+      <pattern id="soil" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="3" cy="5" r="1" fill="#92715c" opacity=".2"/><circle cx="13" cy="14" r=".8" fill="#92715c" opacity=".2"/></pattern>
+      <symbol id="crop-leaf" viewBox="-25 -25 50 50"><path d="M0 19C-28 2-21-25 0-13C21-25 28 2 0 19Z" fill="#73a66b"/><path d="M0 20V-7M0 7L-11-2M0 1L11-9" stroke="#376442" fill="none" stroke-width="2"/></symbol>
+      <symbol id="crop-tomato" viewBox="-25 -25 50 50"><circle r="18" cy="3" fill="#df7058"/><path d="M0-16L-10-7L0-10L10-7ZM0-17L4-24" stroke="#46754c" stroke-width="3" fill="#46754c"/><circle cx="-6" cy="-2" r="4" fill="#f49e82"/></symbol>
+      <symbol id="crop-carrot" viewBox="-25 -25 50 50"><path d="M-10-8L10-8L0 23Z" fill="#dd9751"/><path d="M0-9L-10-22M0-9V-25M0-9L12-20" stroke="#527f44" stroke-width="5" stroke-linecap="round"/></symbol>
+      <symbol id="crop-pea" viewBox="-25 -25 50 50"><path d="M-20 9Q-1-25 21-9Q8 21-20 9Z" fill="#63915c"/><circle cx="-8" cy="3" r="5" fill="#a8c981"/><circle cx="2" cy="-2" r="5" fill="#a8c981"/><circle cx="12" cy="-7" r="5" fill="#a8c981"/></symbol>
+    </defs>
+    <g id="world"></g>
+  </svg>
+  <div class="map-caption"><strong id="map-title">Mon potager</strong><span>8,5 × 5,2 m · mesures fictives</span></div>
+  <div class="fixed back"><button class="icon" id="back" aria-label="Retour" title="Retour"></button></div>
+  <div class="fixed history"><button class="icon" id="undo" aria-label="Annuler" title="Annuler"></button><button class="icon" id="redo" aria-label="Rétablir" title="Rétablir"></button></div>
+  <div class="fixed view"><button class="icon" id="fit" aria-label="Tout voir" title="Tout voir"></button><button class="icon" id="zoom-in" aria-label="Agrandir" title="Agrandir"></button></div>
+  <nav class="rail" id="rail" aria-label="Menus du plan">
+    <button class="rail-scroll up" id="rail-up" aria-label="Menus précédents">↑</button>
+    <div class="rail-window" id="rail-window"></div>
+    <button class="rail-scroll down" id="rail-down" aria-label="Menus suivants">↓</button>
+    <div class="rail-hint">défiler ↕</div>
+  </nav>
+  <button class="icon" id="properties-trigger" aria-label="Propriétés de la sélection" title="Propriétés" hidden></button>
+  <section class="panel" id="panel" aria-label="Menu du plan" hidden>
+    <header><h2 id="panel-title">Propriétés</h2><button class="icon" id="close-panel" aria-label="Fermer le panneau"></button></header>
+    <div class="panel-content" id="panel-content"></div>
+    <footer id="panel-footer" hidden><button class="primary" id="apply">Appliquer</button><button class="secondary" id="discard">Annuler</button></footer>
+  </section>
+  <div id="toast" role="status">Sélectionner un objet n’ouvre pas ses propriétés.</div>
+</main>
+<div class="prototype-badge">PROTOTYPE JETABLE · Android simulé · aucune sauvegarde</div>
+<details class="debug" id="debug" open><summary>État de la maquette (hors interface)</summary><pre id="state"></pre></details>
+<div class="switcher" id="switcher" aria-label="Comparaison des variantes">
+  <button id="previous-variant" aria-label="Variante précédente">←</button>
+  <span id="variant-label"></span>
+  <button id="next-variant" aria-label="Variante suivante">→</button>
+</div>
+<dialog id="draft-dialog" aria-labelledby="draft-title">
+  <h2 id="draft-title">Champs non appliqués</h2>
+  <p>Appliquer vos modifications, les abandonner, ou rester dans les propriétés ?</p>
+  <div class="choices"><button class="primary" id="draft-apply">Appliquer</button><button class="secondary" id="draft-discard">Abandonner</button><button class="secondary" id="draft-stay">Rester</button></div>
+</dialog>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const names = { A: 'Rail discret', B: 'Éventail + panneau opposé', C: 'Bulles + fiche compacte' };
+const paths = {
+  add: 'M12 4v16M4 12h16', properties: 'M4 5h16M4 12h16M4 19h16M8 2v6M16 9v6M10 16v6',
+  objects: 'M4 4h5v5H4zM4 15h5v5H4zM14 6h7M14 17h7',
+  plans: 'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16',
+  display: 'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18',
+  back: 'M19 12H5M11 6l-6 6 6 6', undo: 'M8 5L3 10l5 5M3 10h10a7 7 0 010 14',
+  redo: 'M16 5l5 5-5 5M21 10H11a7 7 0 000 14', fit: 'M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5M8 8h8v8H8z',
+  zoom: 'M10 4a6 6 0 100 12 6 6 0 000-12M15 15l6 6M10 7v6M7 10h6', close: 'M6 6l12 12M18 6L6 18'
+};
+const icon = key => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[key]}"/></svg>`;
+for (const [id, key] of Object.entries({ back:'back', undo:'undo', redo:'redo', fit:'fit', 'zoom-in':'zoom', 'properties-trigger':'properties', 'close-panel':'close' })) $(id).innerHTML = icon(key);
+const menuEntries = [
+  ['add', 'Ajouter'], ['properties', 'Propriétés'], ['objects', 'Objets'], ['plans', 'Plans'], ['display', 'Affichage']
+];
+let objects = [
+  { id:'area', type:'area', name:'Zone de culture', x:130, y:130, w:850, h:520, parent:null },
+  { id:'bed1', type:'bed', name:'Plate-bande Nord', x:190, y:190, w:330, h:210, parent:'area' },
+  { id:'bed2', type:'bed', name:'Plate-bande Est', x:570, y:190, w:350, h:210, parent:'area' },
+  { id:'bed3', type:'bed', name:'Racines', x:190, y:445, w:730, h:145, parent:'area' },
+  { id:'salad', type:'plant', name:'Laitue', x:270, y:280, r:27, crop:'leaf', parent:'bed1' },
+  { id:'tomato', type:'plant', name:'Tomate', x:425, y:285, r:36, crop:'tomato', parent:'bed1' },
+  { id:'peas', type:'group', name:'Rang de pois', x:630, y:260, w:240, h:75, parent:'bed2' },
+  ...[0,1,2].map(i => ({ id:`pea${i}`, type:'plant', name:`Pois ${i+1}`, x:650+i*90, y:280, r:22, crop:'pea', parent:'peas' })),
+  ...[0,1,2,3,4].map(i => ({ id:`carrot${i}`, type:'plant', name:`Carotte ${i+1}`, x:265+i*140, y:520, r:22, crop:'carrot', parent:'bed3' }))
+];
+let variant = names[new URLSearchParams(location.search).get('variant')] ? new URLSearchParams(location.search).get('variant') : 'A';
+let selected = null, panel = null, draft = null, railPosition = 2, grid = false;
+let view = { x:0, y:0, scale:1 }, gesture = null, mode = null, pending = null;
+let mapName = 'Mon potager', lastAction = 'Initialisation', undoStack = [], redoStack = [];
+const pointers = new Map();
+const copy = value => JSON.parse(JSON.stringify(value));
+const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const object = () => objects.find(o => o.id === selected);
+const dirty = () => draft && JSON.stringify(draft.original) !== JSON.stringify(draft.values);
+function descendants(id) {
+  const result = new Set([id]);
+  for (let i=0; i<objects.length; i++) for (const o of objects) if (result.has(o.parent)) result.add(o.id);
+  return result;
+}
+function snapshot() { return copy({ objects, mapName }); }
+function commit(before) { undoStack.push(before); redoStack = []; if (undoStack.length > 100) undoStack.shift(); }
+function report(action) {
+  lastAction = action;
+  $('state').textContent = JSON.stringify({
+    variant, question:'Comparer les accès aux menus et la place utile de la carte',
+    mapName, selection:selected, selectionProperties:object() || null, objectCount:objects.length,
+    panel, draft:draft ? { dirty:!!dirty(), fields:draft.values } : null,
+    viewport:{ x:Math.round(view.x), y:Math.round(view.y), zoom:+view.scale.toFixed(2) },
+    railPosition:+railPosition.toFixed(2), grid, mode, gesture:gesture?.kind || null,
+    undo:undoStack.length, redo:redoStack.length, lastAction, persistence:'aucune'
+  }, null, 2);
+  $('undo').disabled = !undoStack.length || !!gesture;
+  $('redo').disabled = !redoStack.length || !!gesture;
+}
+function toast(text) { $('toast').textContent = text; }
+function protect(next) {
+  if (dirty()) { pending = next; $('draft-dialog').showModal(); report('Protection du brouillon'); }
+  else next();
+}
+function makeDraft() {
+  const o = object();
+  if (!o) { draft = null; return; }
+  const values = { name:o.name, x:o.x/100, y:o.y/100 };
+  if (o.type === 'plant') values.r = o.r/100;
+  else { values.w = o.w/100; values.h = o.h/100; }
+  draft = { original:copy(values), values:copy(values) };
+}
+function applyDraft() {
+  if (!draft || !object()) return true;
+  const values = draft.values;
+  if (!values.name.trim() || !Object.entries(values).filter(([key]) => key !== 'name').every(([,value]) => Number.isFinite(value)) ||
+      ['w','h','r'].some(key => key in values && values[key] <= 0)) {
+    toast('Saisir un nom et des dimensions positives.'); return false;
+  }
+  if (dirty()) {
+    const before = snapshot(), o = object(), ids = descendants(o.id);
+    const dx = values.x*100-o.x, dy = values.y*100-o.y;
+    objects.forEach(item => { if (ids.has(item.id)) { item.x+=dx; item.y+=dy; } });
+    o.name = values.name;
+    for (const key of ['w','h','r']) if (key in values) o[key] = values[key]*100;
+    commit(before);
+  }
+  makeDraft(); draw(); report('Propriétés appliquées en mémoire'); return true;
+}
+$('draft-apply').onclick = () => { if (applyDraft()) { $('draft-dialog').close(); const next=pending; pending=null; next?.(); } };
+$('draft-discard').onclick = () => { draft=null; $('draft-dialog').close(); const next=pending; pending=null; next?.(); };
+$('draft-stay').onclick = () => { $('draft-dialog').close(); pending=null; report('Brouillon conservé'); };
+$('draft-dialog').addEventListener('cancel', () => { pending=null; report('Brouillon conservé'); });
+function select(id) {
+  protect(() => { selected=id; if (panel === 'properties') { panel=null; $('panel').hidden=true; } draft=null; draw(); report('Sélection sans ouverture de panneau'); });
+}
+function draw() {
+  const markup = [`<rect x="-3000" y="-3000" width="7000" height="7000" fill="${grid?'url(#grid)':'transparent'}"/>`];
+  for (const o of objects) {
+    if (o.type === 'area') markup.push(`<g data-object="${o.id}" class="object"><rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" rx="8" fill="#dfe8cd" stroke="#779765" stroke-width="3"/><text x="${o.x+20}" y="${o.y+o.h-17}" fill="#6d855f" font-size="14">Zone de culture · ${escapeHtml(mapName)}</text></g>`);
+    if (o.type === 'bed') markup.push(`<g data-object="${o.id}" class="object"><rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" rx="8" fill="#e8d8bf" stroke="#b89d7c" stroke-width="2"/><rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" rx="8" fill="url(#soil)"/><text x="${o.x+15}" y="${o.y+24}" fill="#7a654d" font-size="14">${escapeHtml(o.name)}</text></g>`);
+    if (o.type === 'group') markup.push(`<g data-object="${o.id}" class="object"><rect x="${o.x-14}" y="${o.y-10}" width="${o.w+28}" height="${o.h+20}" rx="12" fill="transparent" stroke="#698669" stroke-dasharray="4 6"/><text x="${o.x+4}" y="${o.y+o.h+5}" font-size="11" fill="#658063">${escapeHtml(o.name)}</text></g>`);
+    if (o.type === 'plant') markup.push(`<g data-object="${o.id}" class="object"><circle cx="${o.x}" cy="${o.y}" r="${o.r+24}" fill="#9677b509" stroke="#9677b5" stroke-width="1.5" stroke-dasharray="3 5" pointer-events="none"/><circle cx="${o.x}" cy="${o.y}" r="${o.r}" fill="#789b6525" stroke="#799566" stroke-width="1"/><use href="#crop-${o.crop}" x="${o.x-o.r*.8}" y="${o.y-o.r*.8}" width="${o.r*1.6}" height="${o.r*1.6}" pointer-events="none"/></g>`);
+  }
+  const o = object();
+  if (o) {
+    const x=o.type==='plant'?o.x-o.r:o.x, y=o.type==='plant'?o.y-o.r:o.y;
+    const w=o.type==='plant'?o.r*2:o.w, h=o.type==='plant'?o.r*2:o.h;
+    markup.push(`<rect class="selected-outline" x="${x-7}" y="${y-7}" width="${w+14}" height="${h+14}" rx="5"/>`);
+    if (o.type !== 'group') markup.push(`<circle class="handle" data-resize="${o.id}" cx="${x+w}" cy="${y+h}" r="9"/>`);
+  }
+  $('world').innerHTML=markup.join('');
+  $('world').setAttribute('transform', `translate(${view.x} ${view.y}) scale(${view.scale})`);
+  $('map-title').textContent=mapName;
+  positionProperties();
+  renderRail();
+}
+function positionProperties() {
+  const o=object(), button=$('properties-trigger');
+  if (!o || panel || gesture) { button.hidden=true; return; }
+  const point=$('canvas').createSVGPoint();
+  point.x=o.type==='plant'?o.x+o.r:o.x+o.w;
+  point.y=o.type==='plant'?o.y-o.r:o.y;
+  const screen=point.matrixTransform($('world').getScreenCTM());
+  button.hidden=screen.x<0 || screen.y<0 || screen.x>innerWidth-90 || screen.y>innerHeight;
+  button.style.left=`${Math.max(6,Math.min(innerWidth-100,screen.x+8))}px`;
+  button.style.top=`${Math.max(65,Math.min(innerHeight-120,screen.y-24))}px`;
+}
+function renderRail() {
+  const height=$('rail').clientHeight, spacing=variant==='B'?78:72;
+  const window=$('rail-window');
+  if (!window.children.length) {
+    menuEntries.forEach(([key,label], index) => {
+      const button=document.createElement('button');
+      button.className='rail-item'; button.dataset.menu=key; button.dataset.index=index;
+      button.setAttribute('aria-label',label); button.title=label;
+      button.innerHTML=icon(key)+`<span class="rail-label">${label}</span>`;
+      button.onclick=()=>openPanel(key);
+      button.onfocus=()=>{ if (!gesture && button.matches(':focus-visible')) { railPosition=index; renderRail(); report('Commande du rail focalisée'); } };
+      window.appendChild(button);
+    });
+  }
+  [...window.children].forEach((button,index)=>{
+    const offset=(index-railPosition)*spacing, normalized=Math.abs(offset)/(height/2);
+    const opacity=Math.max(0,1-Math.max(0,normalized-.42)*1.7);
+    const curve=variant==='A'?22:variant==='B'?66:38;
+    button.style.top=`${height/2+offset-button.offsetHeight/2}px`;
+    button.style.transform=`translateX(${Math.min(1,normalized)**2*curve}px)`;
+    button.style.opacity=opacity;
+    const usable=opacity>=.55 && Math.abs(offset)+button.offsetHeight/2<=height/2;
+    button.style.pointerEvents=usable && !gesture?'auto':'none';
+    button.setAttribute('aria-disabled',gesture?'true':'false');
+    button.classList.toggle('active',panel===button.dataset.menu);
+  });
+  $('rail-up').disabled=railPosition<=0 || !!gesture;
+  $('rail-down').disabled=railPosition>=4 || !!gesture;
+}
+function scrollRail(delta) { if (gesture) return; railPosition=Math.max(0,Math.min(4,railPosition+delta)); renderRail(); report('Défilement du rail, carte inchangée'); }
+$('rail-up').onclick=()=>scrollRail(-1);
+$('rail-down').onclick=()=>scrollRail(1);
+$('rail').addEventListener('wheel',event=>{ event.preventDefault(); scrollRail(Math.sign(event.deltaY)*.35); },{passive:false});
+let railDrag=null;
+$('rail-window').addEventListener('pointerdown',event=>{ if (gesture) return; railDrag={y:event.clientY,position:railPosition,moved:false}; });
+$('rail-window').addEventListener('pointermove',event=>{
+  if (!railDrag) return;
+  const dy=event.clientY-railDrag.y;
+  if (Math.abs(dy)>8) { $('rail-window').setPointerCapture(event.pointerId); railDrag.moved=true; railPosition=Math.max(0,Math.min(4,railDrag.position-dy/72)); renderRail(); report('Rail en défilement'); }
+});
+$('rail-window').addEventListener('pointerup',()=>{
+  if (railDrag?.moved) { railPosition=Math.round(railPosition); renderRail(); }
+  railDrag=null;
+});
+$('rail-window').addEventListener('pointercancel',()=>{ railDrag=null; renderRail(); });
+function openPanel(key) {
+  if (gesture) return;
+  protect(()=>{
+    if (key==='properties' && !object()) { toast('Sélectionnez d’abord un objet sur la carte ou dans Objets.'); report('Propriétés sans sélection'); return; }
+    panel=key; mode=null; draft=null;
+    $('panel').hidden=false;
+    $('panel-title').textContent=menuEntries.find(([id])=>id===key)[1];
+    $('panel-footer').hidden=key!=='properties';
+    let html='';
+    if (key==='properties') {
+      makeDraft();
+      const o=object(), values=draft.values;
+      html=`<p>${escapeHtml(o.name)} · ${o.type==='plant'?'Plantation':o.type==='bed'?'Plate-bande':o.type==='group'?'Groupe':'Zone de culture'}. La carte reste navigable ; fermez cette fiche avant de déplacer un objet.</p>
+        <label>Nom<input data-field="name" value="${escapeHtml(values.name)}"></label><div class="pair">
+        <label>X (m)<input data-field="x" type="number" step=".1" value="${values.x}"></label>
+        <label>Y (m)<input data-field="y" type="number" step=".1" value="${values.y}"></label></div>`;
+      html+=o.type==='plant'?`<label>Rayon de silhouette (m)<input data-field="r" type="number" min=".05" step=".05" value="${values.r}"></label>`:
+        `<div class="pair"><label>Largeur (m)<input data-field="w" type="number" min=".1" step=".1" value="${values.w}"></label><label>Hauteur (m)<input data-field="h" type="number" min=".1" step=".1" value="${values.h}"></label></div>`;
+      html+=`<div class="section-title">Actions de la sélection</div><button class="menu-row" data-action="duplicate">Dupliquer<small>Copie fictive en mémoire</small></button><button class="menu-row danger" data-action="delete">Supprimer<small>Descendants compris · Annuler reste possible</small></button>`;
+    }
+    if (key==='add') html=`<p>Choisissez une plantation, puis touchez une plate-bande pour la poser. Cet exemple ne valide pas toutes les contraintes métier.</p>
+      <button class="menu-row" data-action="add-leaf">Laitue</button><button class="menu-row" data-action="add-tomato">Tomate</button><button class="menu-row" data-action="add-carrot">Carotte</button>`;
+    if (key==='objects') html=`<p>Accédez aussi aux objets superposés et à leurs conteneurs.</p>`+objects.map(o=>`<button class="menu-row" data-select="${o.id}">${escapeHtml(o.name)}<small>${o.type==='area'?'Zone de culture':o.type==='bed'?'Plate-bande':o.type==='group'?'Groupe':'Plantation'}</small></button>`).join('');
+    if (key==='plans') html=`<p>Gestion simulée du plan actif, sans base de données.</p><label>Nom du plan<input id="rename-map" value="${escapeHtml(mapName)}"></label>
+      <button class="menu-row" data-action="rename">Renommer ce plan</button><button class="menu-row" data-action="copy-map">Dupliquer ce plan</button><button class="menu-row" data-action="reset">Réinitialiser la démo</button>`;
+    if (key==='display') html=`<p>La grille est visuelle dans ce prototype ; elle n’impose pas de distance de plantation.</p>
+      <button class="menu-row" data-action="grid">${grid?'Masquer':'Afficher'} la grille</button><button class="menu-row" data-action="fit">Tout voir</button><button class="menu-row" data-action="zoom">Agrandir la carte</button>
+      <p>Glissez le fond pour déplacer la vue. Molette ou pincement pour zoomer. Les cercles violets représentent des recommandations fictives.</p>`;
+    $('panel-content').innerHTML=html;
+    $('panel-content').querySelectorAll('[data-field]').forEach(input=>input.addEventListener('input',()=>{
+      draft.values[input.dataset.field]=input.dataset.field==='name'?input.value:Number(input.value);
+      report('Champs modifiés, non appliqués');
+    }));
+    $('panel-content').querySelectorAll('[data-select]').forEach(button=>button.onclick=()=>{ selected=button.dataset.select; panel=null; draft=null; $('panel').hidden=true; draw(); report('Sélection par la liste, sans propriétés'); });
+    $('panel-content').querySelectorAll('[data-action]').forEach(button=>button.onclick=()=>menuAction(button.dataset.action));
+    draw(); report(`Panneau ${key} ouvert volontairement`);
+  });
+}
+function closePanel() { protect(()=>{ panel=null; draft=null; $('panel').hidden=true; draw(); report('Panneau fermé, vue conservée'); }); }
+$('properties-trigger').onclick=()=>openPanel('properties');
+$('close-panel').onclick=closePanel;
+$('apply').onclick=applyDraft;
+$('discard').onclick=()=>{ makeDraft(); openPanel('properties'); report('Champs abandonnés'); };
+function menuAction(action) {
+  if (action.startsWith('add-')) { mode=action.slice(4); panel=null; draft=null; $('panel').hidden=true; toast('Touchez une plate-bande pour poser la plantation. Échap annule.'); draw(); report('Placement en attente'); return; }
+  if (action==='grid') { grid=!grid; openPanel('display'); return; }
+  if (action==='fit') { fit(); return; }
+  if (action==='zoom') { zoom(1.2,600,400); return; }
+  if (action==='reset') { protect(()=>location.reload()); return; }
+  if (action==='rename' || action==='copy-map') {
+    const before=snapshot();
+    mapName=action==='copy-map'?`${mapName} — copie`:$('rename-map').value.trim()||mapName;
+    commit(before); draw(); report(action==='copy-map'?'Copie du plan simulée':'Plan renommé en mémoire'); return;
+  }
+  protect(()=>{
+    const o=object(); if (!o) return;
+    const ids=descendants(o.id), before=snapshot();
+    if (action==='delete') { objects=objects.filter(item=>!ids.has(item.id)); selected=null; }
+    if (action==='duplicate') {
+      if (o.type==='area') { toast('Une zone de culture se copie avec Dupliquer ce plan.'); return; }
+      const suffix=String(Date.now()), remap=new Map([...ids].map(id=>[id,`${id}-${suffix}`]));
+      objects.push(...objects.filter(item=>ids.has(item.id)).map(item=>({...copy(item),id:remap.get(item.id),parent:remap.get(item.parent)||item.parent,x:item.x+45,y:item.y+45,name:`${item.name} — copie`})));
+      selected=remap.get(o.id);
+    }
+    commit(before); panel=null; draft=null; $('panel').hidden=true; draw(); report(`Action ${action} simulée en mémoire`);
+  });
+}
+function svgPoint(event) {
+  const p=$('canvas').createSVGPoint(); p.x=event.clientX; p.y=event.clientY;
+  return p.matrixTransform($('canvas').getScreenCTM().inverse());
+}
+function worldPoint(event) { const p=svgPoint(event); return { x:(p.x-view.x)/view.scale,y:(p.y-view.y)/view.scale }; }
+function setManipulation(active) { $('workspace').classList.toggle('manipulating',active); renderRail(); positionProperties(); }
+$('canvas').addEventListener('pointerdown',event=>{
+  if ($('draft-dialog').open) return;
+  event.preventDefault();
+  const p=svgPoint(event);
+  pointers.set(event.pointerId,{x:p.x,y:p.y});
+  $('canvas').setPointerCapture(event.pointerId);
+  if (pointers.size===2) {
+    if (gesture?.before) objects=copy(gesture.before.objects);
+    const [a,b]=[...pointers.values()];
+    gesture={kind:'pinch',distance:Math.hypot(a.x-b.x,a.y-b.y),center:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},view:copy(view)};
+    setManipulation(true); draw(); report('Zoom pincé'); return;
+  }
+  if (gesture) return;
+  const id=event.target.closest('[data-object]')?.dataset.object;
+  if (mode) {
+    const location=worldPoint(event), target=objects.find(o=>o.id===id);
+    const bed=target?.type==='bed'?target:objects.find(o=>o.type==='bed' && location.x>=o.x && location.x<=o.x+o.w && location.y>=o.y && location.y<=o.y+o.h);
+    if (bed) {
+      const before=snapshot(), newId=`new-${Date.now()}`;
+      objects.push({id:newId,type:'plant',name:mode==='leaf'?'Laitue':mode==='tomato'?'Tomate':'Carotte',x:location.x,y:location.y,r:26,crop:mode,parent:bed.id});
+      selected=newId; mode=null; commit(before); draw(); report('Plantation fictive ajoutée'); toast('Plantation en mémoire. Annuler permet de la retirer.');
+    } else toast('Touchez l’intérieur d’une plate-bande.');
+    return;
+  }
+  const resize=event.target.dataset.resize;
+  if (panel==='properties' && (resize || id===selected)) { toast('Fermez les propriétés avant de manipuler un objet.'); return; }
+  if (resize && resize===selected) gesture={kind:'resize',start:p,before:snapshot(),id:resize};
+  else if (id && id===selected) gesture={kind:'move',start:p,before:snapshot(),id};
+  else if (id) { select(id); return; }
+  else gesture={kind:'pan',start:p,view:copy(view)};
+  setManipulation(true); report(`Geste ${gesture.kind}`);
+});
+document.addEventListener('pointermove',event=>{
+  if (!pointers.has(event.pointerId)) return;
+  const p=svgPoint(event); pointers.set(event.pointerId,{x:p.x,y:p.y});
+  if (!gesture) return;
+  if (gesture.kind==='pinch') {
+    if (pointers.size<2) return;
+    const [a,b]=[...pointers.values()], base=gesture.view;
+    view.scale=Math.max(.35,Math.min(3,base.scale*Math.hypot(a.x-b.x,a.y-b.y)/Math.max(1,gesture.distance)));
+    view.x=(a.x+b.x)/2-(gesture.center.x-base.x)/base.scale*view.scale;
+    view.y=(a.y+b.y)/2-(gesture.center.y-base.y)/base.scale*view.scale;
+  } else if (gesture.kind==='pan') {
+    view.x=gesture.view.x+p.x-gesture.start.x; view.y=gesture.view.y+p.y-gesture.start.y;
+  } else {
+    objects=copy(gesture.before.objects);
+    const o=objects.find(item=>item.id===gesture.id), dx=(p.x-gesture.start.x)/view.scale, dy=(p.y-gesture.start.y)/view.scale;
+    if (gesture.kind==='move') { const ids=descendants(o.id); objects.forEach(item=>{if(ids.has(item.id)){item.x+=dx;item.y+=dy;}}); }
+    if (gesture.kind==='resize') {
+      if (o.type==='plant') o.r=Math.max(12,o.r+Math.max(dx,dy));
+      else { o.w=Math.max(60,o.w+dx); o.h=Math.max(60,o.h+dy); }
+    }
+  }
+  draw(); report('Aperçu transitoire du geste');
+});
+function endGesture(cancel=false) {
+  if (gesture?.before) {
+    if (cancel) objects=copy(gesture.before.objects);
+    else if (JSON.stringify(gesture.before.objects)!==JSON.stringify(objects)) commit(gesture.before);
+  }
+  gesture=null; pointers.clear(); setManipulation(false); draw(); report(cancel?'Geste annulé':'Geste terminé');
+}
+document.addEventListener('pointerup',event=>{
+  pointers.delete(event.pointerId);
+  if (gesture?.kind==='pinch' && pointers.size) return;
+  if (gesture) endGesture(false);
+});
+document.addEventListener('pointercancel',event=>{ if(pointers.has(event.pointerId) || gesture) endGesture(true); });
+window.addEventListener('blur',()=>{ if(gesture) endGesture(true); railDrag=null; });
+let wheelTimer;
+function zoom(factor,x,y) {
+  const before=view.scale;
+  view.scale=Math.max(.35,Math.min(3,view.scale*factor));
+  view.x=x-(x-view.x)*view.scale/before; view.y=y-(y-view.y)*view.scale/before;
+  draw(); report('Zoom de la vue, sans modification du jardin');
+}
+$('canvas').addEventListener('wheel',event=>{
+  event.preventDefault();
+  if (gesture && gesture.kind!=='wheel') return;
+  const p=svgPoint(event); gesture={kind:'wheel'}; setManipulation(true);
+  zoom(Math.exp(-event.deltaY*.0015),p.x,p.y);
+  clearTimeout(wheelTimer); wheelTimer=setTimeout(()=>endGesture(false),120);
+},{passive:false});
+function fit() {
+  if (gesture) return;
+  const area=objects.find(o=>o.type==='area');
+  if (!area) return;
+  const panelWidth=panel && innerWidth>650 ? variant==='B'?340:variant==='C'?275:310 : 0;
+  const usableWidth=1200-(panelWidth?panelWidth/innerWidth*1200:0)-(variant==='B'?170:120);
+  const usableHeight=800-(panel && innerWidth<=650?360:140);
+  view.scale=Math.min(usableWidth/(area.w+90),usableHeight/(area.h+90));
+  view.x=(usableWidth-area.w*view.scale)/2-area.x*view.scale+(panel && variant==='B' && innerWidth>650?panelWidth/innerWidth*1200:0);
+  view.y=100+(usableHeight-area.h*view.scale)/2-area.y*view.scale;
+  draw(); report('Tout voir : cadrage approximatif tenant compte des overlays');
+}
+$('fit').onclick=fit;
+$('zoom-in').onclick=()=>zoom(1.2,600,400);
+$('undo').onclick=()=>protect(()=>{
+  if (!undoStack.length || gesture) return;
+  redoStack.push(snapshot()); const previous=undoStack.pop(); objects=previous.objects; mapName=previous.mapName;
+  if(!object()) selected=null;
+  if(panel==='properties') {draft=null; openPanel('properties');}
+  draw(); report('Annulation en mémoire');
+});
+$('redo').onclick=()=>protect(()=>{
+  if (!redoStack.length || gesture) return;
+  undoStack.push(snapshot()); const next=redoStack.pop(); objects=next.objects; mapName=next.mapName;
+  if(panel==='properties') {draft=null; openPanel('properties');}
+  draw(); report('Rétablissement en mémoire');
+});
+function back() {
+  if(panel) {closePanel(); return;}
+  if(gesture) {endGesture(true); return;}
+  if(mode) {mode=null; toast('Placement annulé.'); report('Mode annulé'); return;}
+  toast('Retour à la navigation Android simulé — cette maquette reste sur sa page.');
+  report('Retour simulé, sans navigation réelle');
+}
+$('back').onclick=back;
+function switchVariant(delta) {
+  protect(()=>{
+    if(gesture) endGesture(true);
+    variant=['A','B','C'][(Object.keys(names).indexOf(variant)+delta+3)%3];
+    const url=new URL(location.href); url.searchParams.set('variant',variant); history.replaceState(null,'',url);
+    renderVariant();
+  });
+}
+function renderVariant() {
+  $('workspace').className=`variant-${variant}`;
+  $('variant-label').innerHTML=`${variant} · ${names[variant]}<small>Comparateur du prototype · ← →</small>`;
+  $('debug').open=innerWidth>650;
+  draw(); report(`Variante ${variant} : ${names[variant]}`);
+}
+$('previous-variant').onclick=()=>switchVariant(-1);
+$('next-variant').onclick=()=>switchVariant(1);
+document.addEventListener('keydown',event=>{
+  if(event.target.closest('input,textarea,select,[contenteditable="true"]') || $('draft-dialog').open) return;
+  if(event.key==='ArrowLeft' || event.key==='ArrowRight') {event.preventDefault(); switchVariant(event.key==='ArrowRight'?1:-1);}
+  if(event.key==='Escape') back();
+});
+window.addEventListener('popstate',()=>{
+  if(gesture) endGesture(true);
+  variant=names[new URLSearchParams(location.search).get('variant')]?new URLSearchParams(location.search).get('variant'):'A';
+  renderVariant();
+});
+window.addEventListener('resize',()=>{draw(); report('Format de fenêtre changé, vue conservée');});
+renderVariant();
+</script>
+</body>
+</html>
