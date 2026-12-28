@@ -32,6 +32,27 @@ class GardenMapsScreenTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
+    fun selectingBedWaitsForExplicitPropertiesAndKeepsSelectionWhenClosed() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Passive selection")
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:area-rectangle"))
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        addBed("North")
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:bed:North"))
+        compose.onNodeWithTag("map:object:bed:North").performClick()
+
+        compose.onNodeWithTag("inspector:sheet").assertDoesNotExist()
+        compose.onNodeWithTag("inspector:panel").assertDoesNotExist()
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:selection-properties"))
+        compose.onNodeWithTag("action:selection-properties").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("inspector:sheet").assertIsDisplayed()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        compose.onNodeWithTag("inspector:sheet").assertDoesNotExist()
+        compose.onNodeWithTag("action:selection-properties").assertIsDisplayed()
+    }
+
+    @Test
     fun measurementGridIsOptionalAndRejectsInvalidSpacing() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
         createMap("Measurement grid")
