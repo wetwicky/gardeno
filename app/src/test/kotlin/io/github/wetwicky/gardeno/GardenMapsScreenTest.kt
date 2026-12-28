@@ -296,6 +296,9 @@ class GardenMapsScreenTest {
             compose.onNodeWithTag("action:add-bed").performClick()
             compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:bed:North"))
             compose.onNodeWithTag("map:object:bed:North").performClick()
+            compose.onNodeWithTag("inspector:panel").assertDoesNotExist()
+            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:selection-properties"))
+            compose.onNodeWithTag("action:selection-properties").performClick()
 
             compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:geometry-preview"))
             val canvas = compose.onNodeWithTag("map:geometry-preview")
