@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -24,6 +26,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -60,6 +63,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -137,6 +141,7 @@ fun GardenMapsScreen(
     var overlappingCandidates by remember(selectedMapId) { mutableStateOf(emptyList<GardenMapObjectReference>()) }
     var chooserExpanded by rememberSaveable(selectedMapId) { mutableStateOf(false) }
     var inspectorDraft by remember { mutableStateOf<InspectorDraft?>(null) }
+    var inspectorVisible by rememberSaveable(selectedMapId) { mutableStateOf(false) }
     var pendingSelection by remember { mutableStateOf<PendingSelection?>(null) }
     var pendingCapacity by remember { mutableStateOf<Pair<List<Int>, () -> Unit>?>(null) }
     var movementPreview by remember(selectedMapId) { mutableStateOf<GardenMap?>(null) }
@@ -151,6 +156,7 @@ fun GardenMapsScreen(
         invalidCanopyPreview = false
         boundaryPreview = null
         if (target.mapId != selectedMapId) {
+            inspectorVisible = false
             selectedObjectKey = ""
             overlappingCandidates = emptyList()
             chooserExpanded = false
@@ -160,6 +166,7 @@ fun GardenMapsScreen(
                 multiKeys = if (target.objectKey in multiKeys) multiKeys - target.objectKey else multiKeys + target.objectKey
             } else {
                 selectedObjectKey = target.objectKey
+                if (target.objectKey.isEmpty()) inspectorVisible = false
             }
             overlappingCandidates = if (multiMode) emptyList() else target.candidates
             chooserExpanded = false
@@ -721,6 +728,7 @@ fun GardenMapsScreen(
             }
             map.growingArea?.let { area ->
                 val previewContent: @Composable (Modifier) -> Unit = { modifier ->
+                    Box(modifier) {
                     GardenMapPreview(
                         map = map,
                         preview = movementPreview,
@@ -748,11 +756,31 @@ fun GardenMapsScreen(
                             requestSelection(PendingSelection(map.id, hits.firstOrNull()?.key.orEmpty(), hits))
                         },
                         onViewportChanged = { viewports[map.id] = it },
-                        modifier = modifier.bringIntoViewRequester(canvasBringIntoViewRequester)
+                        modifier = Modifier.fillMaxSize().bringIntoViewRequester(canvasBringIntoViewRequester)
                             .testTag("map:geometry-preview"),
                     )
+                    if (selectedObject != null && !inspectorVisible && canvasSize != Size.Zero) {
+                        val bounds = map.boundsForSelection(selectedObject)
+                        if (bounds != null) {
+                            val anchor = requireNotNull(viewport).worldToCanvas(
+                                GardenPoint(bounds.maxX, bounds.maxY), canvasSize,
+                            )
+                            val label = stringResource(R.string.garden_map_open_properties)
+                            FloatingActionButton(
+                                onClick = { inspectorVisible = true },
+                                modifier = Modifier.offset {
+                                    IntOffset(
+                                        (anchor.x + 12 * density).coerceIn(0f, (canvasSize.width - 48 * density).coerceAtLeast(0f)).toInt(),
+                                        (anchor.y - 56 * density).coerceIn(0f, (canvasSize.height - 48 * density).coerceAtLeast(0f)).toInt(),
+                                    )
+                                }.size(48.dp).testTag("action:selection-properties")
+                                    .semantics { contentDescription = label },
+                            ) { Text("\u2699") }
+                        }
+                    }
+                    }
                 }
-                if (wideInspector && selectedObject != null && currentDraft != null) {
+                if (inspectorVisible && wideInspector && selectedObject != null && currentDraft != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         previewContent(Modifier.weight(1f).height(320.dp))
                         GardenMapInspectorPanel(
@@ -774,7 +802,11 @@ fun GardenMapsScreen(
                             onDuplicate = { startDuplicate(setOf(selectedObject)) },
                             onSelectObject = { requestSelection(PendingSelection(map.id, it.key, emptyList())) },
                             onSelectMap = { requestSelection(PendingSelection(it.id, "", emptyList())) },
-                            onClose = { requestSelection(PendingSelection(map.id, "", emptyList())) },
+                            onClose = {
+                                requestSelection(PendingSelection(map.id, selectedObjectKey, overlappingCandidates) {
+                                    inspectorVisible = false
+                                })
+                            },
                             modifier = Modifier.weight(1f).heightIn(max = 380.dp),
                         )
                     }
@@ -939,9 +971,13 @@ fun GardenMapsScreen(
             }
             }
 
-            if (placementKind == null && !wideInspector && selectedObject != null && currentDraft != null) {
+            if (inspectorVisible && placementKind == null && !wideInspector && selectedObject != null && currentDraft != null) {
                 ModalBottomSheet(
-                    onDismissRequest = { requestSelection(PendingSelection(map.id, "", emptyList())) },
+                    onDismissRequest = {
+                        requestSelection(PendingSelection(map.id, selectedObjectKey, overlappingCandidates) {
+                            inspectorVisible = false
+                        })
+                    },
                     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
                     modifier = Modifier.testTag("inspector:sheet"),
                 ) {
@@ -964,7 +1000,11 @@ fun GardenMapsScreen(
                         onDuplicate = { startDuplicate(setOf(selectedObject)) },
                         onSelectObject = { requestSelection(PendingSelection(map.id, it.key, emptyList())) },
                         onSelectMap = { requestSelection(PendingSelection(it.id, "", emptyList())) },
-                        onClose = { requestSelection(PendingSelection(map.id, "", emptyList())) },
+                        onClose = {
+                            requestSelection(PendingSelection(map.id, selectedObjectKey, overlappingCandidates) {
+                                inspectorVisible = false
+                            })
+                        },
                         modifier = Modifier,
                     )
                 }
