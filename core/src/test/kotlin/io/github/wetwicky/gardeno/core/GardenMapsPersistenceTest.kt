@@ -20,6 +20,40 @@ class GardenMapsPersistenceTest {
         DataStoreGardenMapsRepository(file).use { repository -> GardenMapsService(repository).block() }
 
     @Test
+    fun `complete group addition is atomic undoable and persists after redo`() {
+        val saved = launch {
+            val map = createMap("Placed group")
+            createGrowingArea(map.id, GardenPolygon.square(4.0))
+            val bed = addBed("Main", GardenPolygon.square(2.0))
+            val ids = List(3) { UUID.randomUUID() }
+            val group = PlantingGroup(
+                UUID.randomUUID(), bed.id, CropId("tomatoes"), GardenPoint(0.5, 0.5),
+                3, 2, 0.3, 0.4, 0.0, 0.2, 0.2, ids,
+            )
+            val members = ids.mapIndexed { index, id ->
+                Planting(id, bed.id, group.cropId, group.position(index), group.widthMeters, group.heightMeters)
+            }
+            applyMapEdit(map.id) { it.copy(plantingGroups = it.plantingGroups + group, plantings = it.plantings + members) }
+            val after = selectedMap!!
+            runCatching {
+                applyMapEdit(map.id) {
+                    it.copy(plantings = it.plantings + Planting(
+                        UUID.randomUUID(), bed.id, group.cropId, GardenPoint(10.0, 10.0), 0.2, 0.2,
+                    ))
+                }
+            }.isFailure shouldBe true
+            selectedMap shouldBe after
+            undo(map.id) shouldBe true
+            selectedMap!!.plantingGroups shouldBe emptyList()
+            selectedMap!!.plantings shouldBe emptyList()
+            redo(map.id) shouldBe true
+            flush()
+            after
+        }
+        launch { selectedMap shouldBe saved }
+    }
+
+    @Test
     fun `moving a growing area persists all descendants and redo after reopening`() {
         val moved = launch {
             val map = createMap("Move")

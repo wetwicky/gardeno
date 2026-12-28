@@ -17,7 +17,9 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.cucumber.java.en.Given
 import io.cucumber.java.en.Then
@@ -26,6 +28,7 @@ import io.github.wetwicky.gardeno.DayWidth
 import io.github.wetwicky.gardeno.GardenMapCanvasViewport
 import io.github.wetwicky.gardeno.GardenMapWorldBounds
 import io.github.wetwicky.gardeno.MainActivity
+import io.github.wetwicky.gardeno.core.GardenPoint
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -36,6 +39,7 @@ import org.robolectric.annotation.Config
 private object ScreenScenario {
     var compose: ComposeTestRule? = null
     var completed = false
+    var recreate: (() -> Unit)? = null
 }
 
 @RunWith(AndroidJUnit4::class)
@@ -66,11 +70,15 @@ class ScreenStoriesTest {
     fun canvasInspectorScenario() = runScenario("US-APP-42-canvas-inspector.feature")
 
     @Test
+    fun canvasPlacementScenario() = runScenario("US-APP-44-canvas-placement.feature")
+
+    @Test
     fun canvasMovementScenario() = runScenario("US-APP-43-canvas-movement.feature")
 
     private fun runScenario(feature: String) {
         ScreenScenario.compose = compose
         ScreenScenario.completed = false
+        ScreenScenario.recreate = { compose.activityRule.scenario.recreate() }
         try {
             val result = io.cucumber.core.cli.Main.run(
                 arrayOf("--glue", "io.github.wetwicky.gardeno.bdd", "--plugin", "summary", "classpath:features/$feature"),
@@ -80,6 +88,7 @@ class ScreenStoriesTest {
             assertTrue("The scenario did not complete", ScreenScenario.completed)
         } finally {
             ScreenScenario.compose = null
+            ScreenScenario.recreate = null
         }
     }
 }
@@ -251,6 +260,199 @@ class GardenCanvasMovementSteps {
         inspector("action:map-redo").performClick()
         inspector("field:inspector:x").assertTextContains("0,9")
         ScreenScenario.completed = true
+    }
+}
+
+class GardenCanvasPlacementSteps {
+    private val compose get() = requireNotNull(ScreenScenario.compose)
+    private val mapName = "Placement story ${System.nanoTime()}"
+    private fun node(tag: String) = compose.onNodeWithTag(tag).also {
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag(tag))
+    }
+
+    @Given("the gardener creates a Garden Map for placement")
+    fun createMap() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        node("field:map-name").performTextInput(mapName)
+        node("action:create-map").performClick()
+    }
+
+    @When("the gardener cancels a Growing Area rectangle preview")
+    fun cancelPreview() {
+        node("action:placement-area-rectangle").performClick()
+        node("placement:canvas").assertIsDisplayed()
+        node("action:placement-cancel").performClick()
+    }
+
+    @Then("no Growing Area has been created")
+    fun noArea() {
+        compose.onNodeWithTag("map:geometry-preview").assertDoesNotExist()
+    }
+
+    @When("the gardener finishes the Growing Area rectangle")
+    fun finishArea() {
+        node("action:placement-area-rectangle").performClick()
+        node("action:placement-finish").assertIsEnabled().performClick()
+        node("map:geometry-preview").assertIsDisplayed()
+    }
+
+    @Then("the creation can be undone and redone")
+    fun undoRedo() {
+        node("action:placement-undo").assertIsEnabled().performClick()
+        compose.onNodeWithTag("map:geometry-preview").assertDoesNotExist()
+        node("action:placement-redo").assertIsEnabled().performClick()
+        node("map:geometry-preview").assertIsDisplayed()
+    }
+
+    @When("the gardener reopens the Garden Map")
+    fun reopen() {
+        requireNotNull(ScreenScenario.recreate).invoke()
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+    }
+
+    @Then("the finished Growing Area is still visible")
+    fun savedArea() {
+        node("map:geometry-preview").assertIsDisplayed()
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener taps three Growing Area polygon vertices")
+    fun polygonVertices() {
+        node("action:placement-area-polygon").performClick()
+        node("placement:canvas").performTouchInput {
+            click(Offset(width * 0.2f, height * 0.2f))
+            click(Offset(width * 0.8f, height * 0.2f))
+            click(Offset(width * 0.5f, height * 0.8f))
+        }
+    }
+
+    @Then("the polygon can be finished as a Growing Area")
+    fun finishPolygon() {
+        node("action:placement-finish").assertIsEnabled().performClick()
+        node("map:geometry-preview").assertIsDisplayed()
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener enters three polygon coordinates")
+    fun numericPolygon() {
+        node("action:placement-area-polygon").performClick()
+        listOf("0" to "0", "2" to "0", "1" to "1").forEach { (x, y) ->
+            node("field:placement-x").performTextClearance()
+            compose.onNodeWithTag("field:placement-x").performTextInput(x)
+            node("field:placement-y").performTextClearance()
+            compose.onNodeWithTag("field:placement-y").performTextInput(y)
+            node("action:placement-add-vertex").performClick()
+        }
+        node("action:placement-finish").assertIsEnabled().performClick()
+    }
+
+    @Then("the polygon has the entered first edge length")
+    fun polygonEdgeLength() {
+        node("field:area:0:length").assertTextContains("2,00")
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener switches maps during a rectangle preview")
+    fun switchDuringPreview() {
+        node("action:placement-area-rectangle").performClick()
+        node("field:map-name").performTextInput("Other placement ${System.nanoTime()}")
+        node("action:create-map").performClick()
+        node("map:item:$mapName").performClick()
+    }
+
+    @Then("returning to the first map shows no unfinished preview")
+    fun previewWasCancelled() {
+        compose.onNodeWithTag("placement:canvas").assertDoesNotExist()
+        compose.onNodeWithTag("map:geometry-preview").assertDoesNotExist()
+        node("action:placement-area-rectangle").assertIsDisplayed()
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener previews a Bed outside the Growing Area")
+    fun invalidBed() {
+        node("action:placement-bed-rectangle").performClick()
+        node("field:placement-name").performTextInput("Story bed")
+        node("field:placement-x").performTextClearance()
+        compose.onNodeWithTag("field:placement-x").performTextInput("10")
+        node("action:placement-finish").performClick()
+    }
+
+    @Then("the invalid Bed is not saved")
+    fun bedRejected() {
+        node("message:placement-invalid").assertIsDisplayed()
+        compose.onNodeWithTag("map:bed:Story bed").assertDoesNotExist()
+    }
+
+    @When("the gardener places that Bed inside the Growing Area")
+    fun validBed() {
+        node("field:placement-x").performTextClearance()
+        compose.onNodeWithTag("field:placement-x").performTextInput("0,5")
+        node("action:placement-finish").performClick()
+        node("map:bed:Story bed").assertIsDisplayed()
+    }
+
+    @When("the gardener finishes a grid Group in the Bed")
+    fun gridGroup() {
+        node("action:placement-group").performClick()
+        node("action:placement-bed").performClick()
+        compose.onNodeWithTag("placement:bed:Story bed").performClick()
+        node("action:placement-crop").performClick()
+        compose.onNodeWithTag("placement:crop-menu").performScrollToNode(hasTestTag("placement:crop:tomatoes"))
+        compose.onNodeWithTag("placement:crop:tomatoes").performClick()
+        node("action:placement-grid").performClick()
+        listOf("x" to "0,7", "y" to "0,3", "width" to "0,2", "height" to "0,2",
+            "count" to "3", "columns" to "2", "in-row" to "0,3", "between-rows" to "0,4").forEach { (field, value) ->
+            node("field:placement-$field").performTextClearance()
+            compose.onNodeWithTag("field:placement-$field").performTextInput(value)
+        }
+        tapPlacement(0.9, 0.3)
+        node("field:placement-x").assertTextContains("0,9")
+        node("action:placement-finish").assertIsEnabled().performClick()
+    }
+
+    @Then("the grid and its Plantings undo and redo together")
+    fun groupHistory() {
+        node("field:planting-edit:2-y").assertTextContains("0,7")
+        node("action:placement-undo").performClick()
+        compose.onNodeWithTag("field:planting-edit:0-y").assertDoesNotExist()
+        node("action:placement-redo").performClick()
+        node("field:planting-edit:2-y").assertTextContains("0,7")
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener positions a Planting preview inside that Bed")
+    fun plantingPreview() {
+        node("action:placement-planting").performClick()
+        node("action:placement-bed").performClick()
+        compose.onNodeWithTag("placement:bed:Story bed").performClick()
+        node("action:placement-crop").performClick()
+        compose.onNodeWithTag("placement:crop-menu").performScrollToNode(hasTestTag("placement:crop:tomatoes"))
+        compose.onNodeWithTag("placement:crop:tomatoes").performClick()
+        listOf("width" to "0,2", "height" to "0,2").forEach { (field, value) ->
+            node("field:placement-$field").performTextInput(value)
+        }
+        node("field:placement-x").performTextInput("10")
+        node("field:placement-y").performTextInput("0,5")
+        node("message:placement-invalid").assertIsDisplayed()
+        node("action:placement-finish").performClick()
+        node("placement:canvas").assertIsDisplayed()
+        tapPlacement(1.0, 0.5)
+        node("field:placement-x").assertTextContains("1")
+        node("action:placement-finish").assertIsEnabled().performClick()
+    }
+
+    @Then("the Planting finishes at that position")
+    fun planted() {
+        node("field:planting-edit:0-x").assertTextContains("1")
+        node("field:planting-edit:0-y").assertTextContains("0,5")
+        ScreenScenario.completed = true
+    }
+
+    private fun tapPlacement(x: Double, y: Double) {
+        node("placement:canvas").performTouchInput {
+            val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+            click(viewport.worldToCanvas(GardenPoint(x, y), Size(width.toFloat(), height.toFloat())))
+        }
     }
 }
 

@@ -32,11 +32,14 @@
     <string name="garden_map_apply">Apply</string>
     <string name="garden_map_cancel">Cancel</string>
     <string name="placement_area_rectangle">Add Growing Area rectangle</string>
+    <string name="placement_palette">Add to map</string>
     <string name="placement_area_polygon">Add Growing Area polygon</string>
     <string name="placement_bed_rectangle">Add Bed rectangle</string>
     <string name="placement_bed_polygon">Add Bed polygon</string>
     <string name="placement_planting">Add Planting</string>
     <string name="placement_choose_bed">Choose destination Bed</string>
+    <string name="placement_tap_position">Tap the canvas to position the preview, or enter coordinates.</string>
+    <string name="placement_tap_vertices">Tap successive vertices, or enter each coordinate and add it.</string>
     <string name="placement_add_vertex">Add vertex</string>
     <string name="placement_finish">Finish</string>
     <string name="garden_map_inspector_title">Properties · %1$s</string>
