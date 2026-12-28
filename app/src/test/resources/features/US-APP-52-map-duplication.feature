@@ -14,3 +14,27 @@ Feature: Duplicate a Garden Map
     Then the original Planting remains unchanged
     When the gardener reopens the Garden Map
     Then the copied Planting retains its independent edit
+
+  Scenario: Starting a Bed transfer cancels an unfinished map copy
+    Given the gardener creates a Garden Map for placement
+    And the gardener finishes the Growing Area rectangle
+    And the gardener previews a Bed outside the Growing Area
+    And the gardener places that Bed inside the Growing Area
+    And the gardener positions a Planting preview inside that Bed
+    And the gardener creates a second Bed for transfer
+    When the gardener starts a map duplication draft
+    And the gardener previews moving the Planting to the second Bed
+    Then the map copy draft is cancelled before the transfer
+    When the gardener duplicates the map as "After cancelled transfer"
+    Then the copied map named "After cancelled transfer" contains the original untransferred Planting
+
+  Scenario: Duplicating cancels an unfinished Bed transfer
+    Given the gardener creates a Garden Map for placement
+    And the gardener finishes the Growing Area rectangle
+    And the gardener previews a Bed outside the Growing Area
+    And the gardener places that Bed inside the Growing Area
+    And the gardener positions a Planting preview inside that Bed
+    And the gardener creates a second Bed for transfer
+    When the gardener previews moving the Planting to the second Bed
+    And the gardener duplicates the map as "After transfer"
+    Then the copied map named "After transfer" contains the original untransferred Planting

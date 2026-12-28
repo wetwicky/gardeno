@@ -80,6 +80,8 @@ import io.github.wetwicky.gardeno.core.toMeters
 import io.github.wetwicky.gardeno.core.formatMeters
 import io.github.wetwicky.gardeno.core.toDisplay
 import io.github.wetwicky.gardeno.core.translate
+import io.github.wetwicky.gardeno.core.transferToBed
+import io.github.wetwicky.gardeno.core.GardenMapMoveTarget
 import io.github.wetwicky.gardeno.core.canopyCorners
 import java.util.Locale
 import java.util.UUID
@@ -240,6 +242,7 @@ fun GardenMapsScreen(
             var placementKind by remember(map.id) { mutableStateOf<String?>(null) }
             var duplicateOpen by remember(map.id) { mutableStateOf(false) }
             var duplicateName by remember(map.id) { mutableStateOf("") }
+            var transferSource by remember(map.id) { mutableStateOf<Pair<GardenMap, GardenMapObjectReference>?>(null) }
             val lifecycleOwner = LocalLifecycleOwner.current
             DisposableEffect(lifecycleOwner, map.id) {
                 val observer = LifecycleEventObserver { _, event ->
@@ -247,6 +250,7 @@ fun GardenMapsScreen(
                         placementKind = null
                         duplicateOpen = false
                         duplicateName = ""
+                        transferSource = null
                     }
                 }
                 lifecycleOwner.lifecycle.addObserver(observer)
@@ -272,7 +276,21 @@ fun GardenMapsScreen(
                 requestSelection(PendingSelection(map.id, "", emptyList()) {
                     multiMode = false
                     multiKeys = emptySet()
+                    duplicateOpen = false
+                    duplicateName = ""
+                    transferSource = null
                     placementKind = kind
+                })
+            }
+            fun startTransfer() {
+                val selection = selectedObject ?: return
+                requestSelection(PendingSelection(map.id, "", emptyList()) {
+                    multiMode = false
+                    multiKeys = emptySet()
+                    duplicateOpen = false
+                    duplicateName = ""
+                    transferSource = map to selection
+                    placementKind = "transfer"
                 })
             }
             fun applyVisibleInspectorDraft() {
@@ -368,6 +386,7 @@ fun GardenMapsScreen(
                             placementKind = null
                             multiMode = false
                             multiKeys = emptySet()
+                            transferSource = null
                             duplicateOpen = true
                         })
                     },
@@ -492,7 +511,25 @@ fun GardenMapsScreen(
                     }
                 }
             }
-            if (placementKind == "planting" || placementKind == "group") {
+            if (placementKind == "transfer" && transferSource != null) {
+                val (source, selection) = requireNotNull(transferSource)
+                BedTransferPlacement(
+                    map = source,
+                    selection = selection,
+                    onValidate = { map == source && onValidateMapEdit(map.id, it) },
+                    viewport = placementViewport,
+                    onViewportChanged = { viewports[map.id] = it },
+                    onCancel = { placementKind = null; transferSource = null },
+                    onFinish = { preview ->
+                        val applied = onApplyMapEdit(map.id) { current ->
+                            require(current == source)
+                            preview
+                        }
+                        if (applied) { placementKind = null; transferSource = null }
+                        applied
+                    },
+                )
+            } else if (placementKind == "planting" || placementKind == "group") {
                 PlantingPlacementEditor(
                     map = map,
                     groupMode = placementKind == "group",
@@ -601,6 +638,7 @@ fun GardenMapsScreen(
                             onUndo = ::undoMapEdit,
                             onRedo = ::redoMapEdit,
                             onGroupMemberEdit = ::editGroupMember,
+                            onMoveToBed = ::startTransfer,
                             onGroupReset = { onGroupReset(map.id, selectedObject.id) },
                             onSelectObject = { requestSelection(PendingSelection(map.id, it.key, emptyList())) },
                             onSelectMap = { requestSelection(PendingSelection(it.id, "", emptyList())) },
@@ -784,7 +822,7 @@ fun GardenMapsScreen(
             }
             }
 
-            if (!wideInspector && selectedObject != null && currentDraft != null) {
+            if (placementKind == null && !wideInspector && selectedObject != null && currentDraft != null) {
                 ModalBottomSheet(
                     onDismissRequest = { requestSelection(PendingSelection(map.id, "", emptyList())) },
                     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
@@ -803,6 +841,7 @@ fun GardenMapsScreen(
                         onUndo = ::undoMapEdit,
                         onRedo = ::redoMapEdit,
                         onGroupMemberEdit = ::editGroupMember,
+                        onMoveToBed = ::startTransfer,
                         onGroupReset = { onGroupReset(map.id, selectedObject.id) },
                         onSelectObject = { requestSelection(PendingSelection(map.id, it.key, emptyList())) },
                         onSelectMap = { requestSelection(PendingSelection(it.id, "", emptyList())) },
@@ -850,6 +889,102 @@ fun GardenMapsScreen(
                 pendingCapacity = null
                 confirm()
             })
+        }
+    }
+}
+
+@Composable
+private fun BedTransferPlacement(
+    map: GardenMap,
+    selection: GardenMapObjectReference,
+    onValidate: (GardenMap) -> Boolean,
+    viewport: GardenMapCanvasViewport,
+    onViewportChanged: (GardenMapCanvasViewport) -> Unit,
+    onCancel: () -> Unit,
+    onFinish: (GardenMap) -> Boolean,
+) {
+    val target = selection.moveTarget()
+    val sourceBedId: UUID
+    val origin: GardenPoint
+    when (target) {
+        is GardenMapMoveTarget.Planting -> {
+            val planting = map.plantings.first { it.id == target.id }
+            sourceBedId = planting.bedId
+            origin = planting.center
+        }
+        is GardenMapMoveTarget.Group -> {
+            val group = map.plantingGroups.first { it.id == target.id }
+            sourceBedId = group.bedId
+            origin = group.origin
+        }
+        else -> return
+    }
+    val units = map.displayUnits
+    val locale = currentLocale()
+    var bedId by remember { mutableStateOf<UUID?>(null) }
+    var expanded by remember { mutableStateOf(false) }
+    val initialX = remember { formatMapNumber(origin.xMeters, units, locale) }
+    val initialY = remember { formatMapNumber(origin.yMeters, units, locale) }
+    var x by remember { mutableStateOf(initialX) }
+    var y by remember { mutableStateOf(initialY) }
+    var error by remember { mutableStateOf(false) }
+    val preview = runCatching {
+        map.transferToBed(target, requireNotNull(bedId), GardenPoint(
+            if (x == initialX) origin.xMeters else units.toMeters(requireNotNull(parseNumber(x))),
+            if (y == initialY) origin.yMeters else units.toMeters(requireNotNull(parseNumber(y))),
+        ))
+    }.getOrNull()
+    val invalid = preview != null && !onValidate(preview)
+    val changed = preview?.plantings?.filter { planting ->
+        map.plantings.firstOrNull { it.id == planting.id } != planting
+    }.orEmpty()
+    val warnings = changed.flatMap { preview!!.plantingWarnings(it.id) }.toSet()
+    Text(stringResource(R.string.move_to_bed), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.placement_tap_position))
+    if (PlantingWarning.OUTSIDE_BED in warnings) Text(stringResource(R.string.planting_outside),
+        modifier = Modifier.testTag("message:transfer-outside"))
+    if (PlantingWarning.OVERLAP in warnings) Text(stringResource(R.string.planting_overlap),
+        modifier = Modifier.testTag("message:transfer-overlap"))
+    if (error || invalid) Text(stringResource(R.string.planting_invalid), color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.testTag("message:placement-invalid"))
+    GardenMapPreview(
+        map = preview ?: map,
+        viewport = viewport,
+        selectedObject = selection,
+        onCanvasSizeChanged = {},
+        onTap = { position, size ->
+            val point = viewport.canvasToWorld(position, size)
+            x = formatMapNumber(point.xMeters, units, locale)
+            y = formatMapNumber(point.yMeters, units, locale)
+            error = false
+        },
+        onViewportChanged = onViewportChanged,
+        modifier = Modifier.fillMaxWidth().height(220.dp).testTag("placement:canvas"),
+    )
+    Box {
+        Button(onClick = { expanded = true }, modifier = Modifier.testTag("action:placement-bed")) {
+            Text(map.beds.firstOrNull { it.id == bedId }?.name ?: stringResource(R.string.placement_choose_bed))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            map.beds.filter { it.id != sourceBedId }.forEach { bed ->
+                DropdownMenuItem(text = { Text(bed.name) }, onClick = { bedId = bed.id; expanded = false },
+                    modifier = Modifier.testTag("placement:bed:${bed.name}"))
+            }
+        }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(x, { x = it; error = false }, label = { Text(stringResource(R.string.planting_x, units.unitLabel())) },
+            modifier = Modifier.weight(1f).testTag("field:placement-x"), singleLine = true)
+        OutlinedTextField(y, { y = it; error = false }, label = { Text(stringResource(R.string.planting_y, units.unitLabel())) },
+            modifier = Modifier.weight(1f).testTag("field:placement-y"), singleLine = true)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = onCancel, modifier = Modifier.testTag("action:placement-cancel")) {
+            Text(stringResource(R.string.garden_map_cancel))
+        }
+        Button(onClick = { error = preview == null || invalid || !onFinish(preview) },
+            enabled = preview != null, modifier = Modifier.testTag("action:placement-finish")) {
+            Text(stringResource(R.string.placement_finish))
         }
     }
 }
@@ -1285,6 +1420,7 @@ private fun GardenMapInspectorPanel(
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onGroupMemberEdit: (Boolean) -> Unit,
+    onMoveToBed: () -> Unit,
     onGroupReset: () -> Boolean,
     onSelectObject: (GardenMapObjectReference) -> Unit,
     onSelectMap: (GardenMap) -> Unit,
@@ -1330,6 +1466,17 @@ private fun GardenMapInspectorPanel(
             stringResource(R.string.garden_map_inspector_title, gardenMapObjectLabel(map, selection)),
             style = MaterialTheme.typography.titleMedium,
         )
+        val sourceBedId = when (selection.kind) {
+            GardenMapObjectKind.PLANTING -> map.plantings.firstOrNull { it.id == selection.id }
+                ?.takeIf { planting -> map.plantingGroups.none { planting.id in it.memberIds } }?.bedId
+            GardenMapObjectKind.PLANTING_GROUP -> map.plantingGroups.firstOrNull { it.id == selection.id }?.bedId
+            else -> null
+        }
+        if (sourceBedId != null && map.beds.any { it.id != sourceBedId }) {
+            Button(onClick = onMoveToBed, enabled = !draft.isDirty, modifier = Modifier.testTag("action:move-to-bed")) {
+                Text(stringResource(R.string.move_to_bed))
+            }
+        }
         if (selection.kind == GardenMapObjectKind.PLANTING &&
             map.plantingGroups.any { selection.id in it.memberIds }) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
