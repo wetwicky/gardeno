@@ -19,6 +19,7 @@ import io.github.wetwicky.gardeno.core.LocationProvider
 import io.github.wetwicky.gardeno.core.Place
 import io.github.wetwicky.gardeno.core.PlantingGuidance
 import io.github.wetwicky.gardeno.core.PlantingGroup
+import io.github.wetwicky.gardeno.core.PlantingPlacement
 import io.github.wetwicky.gardeno.core.SeasonCalendar
 import io.github.wetwicky.gardeno.core.SeasonPreview
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -107,6 +108,12 @@ class GardenViewModel(
         refresh()
     }
 
+    fun onGardenMapRenamed(id: UUID, name: String) {
+        if (name.isBlank()) return
+        gardenMaps.renameMap(id, name)
+        refresh()
+    }
+
     fun onGardenMapSelected(id: UUID) {
         gardenMaps.selectMap(id)
         refresh()
@@ -132,13 +139,13 @@ class GardenViewModel(
         refresh()
     }
 
-    fun onPlantingAdded(bed: UUID, crop: CropId, center: GardenPoint, width: Double, height: Double) {
-        gardenMaps.addPlanting(bed, crop, center, width, height)
+    fun onPlantingAdded(bed: UUID, crop: CropId, placement: PlantingPlacement) {
+        gardenMaps.addPlanting(bed, crop, placement)
         refresh()
     }
 
-    fun onPlantingChanged(id: UUID, center: GardenPoint, width: Double, height: Double) {
-        gardenMaps.updatePlanting(id, center, width, height)
+    fun onPlantingChanged(id: UUID, placement: PlantingPlacement) {
+        gardenMaps.updatePlanting(id, placement)
         refresh()
     }
 

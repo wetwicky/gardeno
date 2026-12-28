@@ -28,6 +28,28 @@ class GardenMapsScreenTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
+    fun gardenerRenamesSelectedMapAndKeepsItsVisibleContents() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Kitchen")
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:area-rectangle"))
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        addBed("Main")
+
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:map-rename"))
+        compose.onNodeWithTag("field:map-rename").performTextClearance()
+        compose.onNodeWithTag("field:map-rename").performTextInput("Kitchen garden")
+        compose.onNodeWithTag("action:rename-map").performClick()
+
+        compose.onAllNodesWithTag("map:item:Kitchen").assertCountEquals(0)
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:item:Kitchen garden"))
+        compose.onNodeWithTag("map:item:Kitchen garden").assertIsDisplayed()
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:selected"))
+        compose.onNodeWithTag("map:selected").assertTextContains("Kitchen garden", substring = true)
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:bed:Main"))
+        compose.onNodeWithTag("map:bed:Main").assertIsDisplayed()
+    }
+
+    @Test
     fun gardenerCreatesAndMovesAPlantingGroup() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
         createMap("Group garden")

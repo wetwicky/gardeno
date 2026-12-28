@@ -44,6 +44,7 @@ import io.github.wetwicky.gardeno.core.CropId
 import io.github.wetwicky.gardeno.core.Planting
 import io.github.wetwicky.gardeno.core.PlantingGuidance
 import io.github.wetwicky.gardeno.core.PlantingGroup
+import io.github.wetwicky.gardeno.core.PlantingPlacement
 import io.github.wetwicky.gardeno.core.PlantingWarning
 import io.github.wetwicky.gardeno.core.GardenMapUnits
 import io.github.wetwicky.gardeno.core.GardenPoint
@@ -52,6 +53,7 @@ import io.github.wetwicky.gardeno.core.GardenSegment
 import io.github.wetwicky.gardeno.core.toMeters
 import io.github.wetwicky.gardeno.core.formatMeters
 import io.github.wetwicky.gardeno.core.toDisplay
+import java.util.Locale
 import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.cos
@@ -62,13 +64,14 @@ fun GardenMapsScreen(
     maps: List<GardenMap>,
     selectedMapId: UUID?,
     onCreateMap: (String) -> Unit,
+    onRenameMap: (UUID, String) -> Unit,
     onSelectMap: (UUID) -> Unit,
     onUnitsChanged: (GardenMapUnits) -> Unit,
     onGrowingAreaChanged: (GardenPolygon) -> Unit,
     onBedAdded: (String, GardenPolygon) -> Unit,
     onBedChanged: (UUID, GardenPolygon) -> Unit,
-    onPlantingAdded: (UUID, CropId, GardenPoint, Double, Double) -> Unit,
-    onPlantingChanged: (UUID, GardenPoint, Double, Double) -> Unit,
+    onPlantingAdded: (UUID, CropId, PlantingPlacement) -> Unit,
+    onPlantingChanged: (UUID, PlantingPlacement) -> Unit,
     onGuidanceChanged: (UUID, PlantingGuidance?) -> Unit,
     onGroupAdded: (PlantingGroup) -> Unit,
     onGroupChanged: (PlantingGroup) -> Unit,
@@ -122,11 +125,24 @@ fun GardenMapsScreen(
 
         selectedMap?.let { map ->
             var geometryError by rememberSaveable(map.id) { mutableStateOf(false) }
+            var renamedMapName by rememberSaveable(map.id, map.name) { mutableStateOf(map.name) }
             Text(
                 stringResource(R.string.garden_map_selected_named, map.name),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.testTag("map:selected"),
             )
+            OutlinedTextField(
+                value = renamedMapName,
+                onValueChange = { renamedMapName = it },
+                label = { Text(stringResource(R.string.garden_map_rename)) },
+                modifier = Modifier.fillMaxWidth().testTag("field:map-rename"),
+                singleLine = true,
+            )
+            Button(
+                onClick = { onRenameMap(map.id, renamedMapName) },
+                enabled = renamedMapName.isNotBlank() && renamedMapName.trim() != map.name,
+                modifier = Modifier.testTag("action:rename-map"),
+            ) { Text(stringResource(R.string.garden_map_rename_action)) }
             Text(stringResource(R.string.garden_map_display_units))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GardenMapUnits.entries.forEach { units ->
@@ -186,8 +202,8 @@ fun GardenMapsScreen(
 @Composable
 private fun PlantingsEditor(
     map: GardenMap,
-    onAdd: (UUID, CropId, GardenPoint, Double, Double) -> Unit,
-    onChange: (UUID, GardenPoint, Double, Double) -> Unit,
+    onAdd: (UUID, CropId, PlantingPlacement) -> Unit,
+    onChange: (UUID, PlantingPlacement) -> Unit,
     onGuidanceChange: (UUID, PlantingGuidance?) -> Unit,
     onGroupAdd: (PlantingGroup) -> Unit,
     onGroupChange: (PlantingGroup) -> Unit,
@@ -229,8 +245,8 @@ private fun PlantingsEditor(
     Text(stringResource(R.string.planting_custom))
     Text(stringResource(R.string.planting_coordinates))
     Text(stringResource(R.string.planting_autosave))
-    PlantingFields("planting", map.id, map.displayUnits, null, cropId.isNotEmpty(), R.string.planting_add) { center, width, height ->
-        attemptGeometryChange({}) { onAdd(bed.id, CropId(cropId), center, width, height) }
+    PlantingFields("planting", map.id, map.displayUnits, null, cropId.isNotEmpty(), R.string.planting_add) { placement ->
+        attemptGeometryChange({}) { onAdd(bed.id, CropId(cropId), placement) }
     }
     Text(stringResource(R.string.group_create), style = MaterialTheme.typography.titleMedium)
     GroupFields("group-new", map, null, bed.id, cropId) { onGroupAdd(it) }
@@ -254,8 +270,8 @@ private fun PlantingsEditor(
         if (PlantingWarning.OVERLAP in warnings) {
             Text(stringResource(R.string.planting_overlap), modifier = Modifier.testTag("message:planting-overlap"))
         }
-        PlantingFields("planting-edit:$index", map.id, map.displayUnits, planting, true, R.string.garden_map_apply) { center, width, height ->
-            attemptGeometryChange({}) { onChange(planting.id, center, width, height) }
+        PlantingFields("planting-edit:$index", map.id, map.displayUnits, planting, true, R.string.garden_map_apply) { placement ->
+            attemptGeometryChange({}) { onChange(planting.id, placement) }
         }
         GuidanceEditor(planting, index.toString(), map.displayUnits) { onGuidanceChange(planting.id, it) }
     }
@@ -272,17 +288,16 @@ private fun GroupFields(
 ) {
     val units = map.displayUnits
     val locale = currentLocale()
-    fun format(value: Double?) = value?.let { "%.4f".format(locale, units.toDisplay(it)).trimEnd('0').trimEnd('.', ',') } ?: ""
     var grid by rememberSaveable(map.id, tag, group) { mutableStateOf(group != null && group.columns < group.count) }
-    var x by rememberSaveable(map.id, tag, group, units) { mutableStateOf(format(group?.origin?.xMeters)) }
-    var y by rememberSaveable(map.id, tag, group, units) { mutableStateOf(format(group?.origin?.yMeters)) }
+    var x by rememberSaveable(map.id, tag, group, units) { mutableStateOf(formatMapNumber(group?.origin?.xMeters, units, locale)) }
+    var y by rememberSaveable(map.id, tag, group, units) { mutableStateOf(formatMapNumber(group?.origin?.yMeters, units, locale)) }
     var count by rememberSaveable(map.id, tag, group) { mutableStateOf(group?.count?.toString() ?: "") }
     var columns by rememberSaveable(map.id, tag, group) { mutableStateOf(group?.columns?.toString() ?: "") }
-    var spacing by rememberSaveable(map.id, tag, group, units) { mutableStateOf(format(group?.inRowMeters)) }
-    var rows by rememberSaveable(map.id, tag, group, units) { mutableStateOf(format(group?.betweenRowsMeters)) }
+    var spacing by rememberSaveable(map.id, tag, group, units) { mutableStateOf(formatMapNumber(group?.inRowMeters, units, locale)) }
+    var rows by rememberSaveable(map.id, tag, group, units) { mutableStateOf(formatMapNumber(group?.betweenRowsMeters, units, locale)) }
     var orientation by rememberSaveable(map.id, tag, group) { mutableStateOf(group?.orientationDegrees?.toString() ?: "") }
-    var width by rememberSaveable(map.id, tag, group, units) { mutableStateOf(format(group?.widthMeters)) }
-    var height by rememberSaveable(map.id, tag, group, units) { mutableStateOf(format(group?.heightMeters)) }
+    var width by rememberSaveable(map.id, tag, group, units) { mutableStateOf(formatMapNumber(group?.widthMeters, units, locale)) }
+    var height by rememberSaveable(map.id, tag, group, units) { mutableStateOf(formatMapNumber(group?.heightMeters, units, locale)) }
     var error by rememberSaveable(map.id, tag) { mutableStateOf(false) }
     Text(stringResource(R.string.group_coordinates))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -305,21 +320,21 @@ private fun GroupFields(
     val cols = if (grid) columns.toIntOrNull() else n
     val px = parseNumber(x)
     val py = parseNumber(y)
-    val a = parseNumber(spacing)
-    val b = if (grid) parseNumber(rows) else null
+    val inRowSpacing = parseNumber(spacing)
+    val betweenRowSpacing = if (grid) parseNumber(rows) else null
     val angle = parseNumber(orientation)
     val w = parseNumber(width)
     val h = parseNumber(height)
     val valid = cropId.isNotBlank() && n != null && n in 1..1000 && cols != null && cols in 1..n &&
-        (!grid || (cols < n && b != null && b > 0.0)) &&
-        px != null && py != null && a != null && a > 0.0 && angle != null &&
+        (!grid || (cols < n && betweenRowSpacing != null && betweenRowSpacing > 0.0)) &&
+        px != null && py != null && inRowSpacing != null && inRowSpacing > 0.0 && angle != null &&
         w != null && w > 0.0 && h != null && h > 0.0
     Button(enabled = valid, modifier = Modifier.testTag("action:$tag:apply"), onClick = {
         error = !attemptGeometryChange({}) {
             val draft = PlantingGroup(
                 group?.id ?: UUID.randomUUID(), bedId, CropId(cropId),
                 GardenPoint(units.toMeters(px!!), units.toMeters(py!!)), n!!, cols!!,
-                units.toMeters(a!!), b?.let(units::toMeters), angle!!,
+                units.toMeters(inRowSpacing!!), betweenRowSpacing?.let(units::toMeters), angle!!,
                 units.toMeters(w!!), units.toMeters(h!!), group?.memberIds ?: emptyList(), group?.guidance,
             )
             onApply(draft)
@@ -331,10 +346,9 @@ private fun GroupFields(
 @Composable
 private fun GuidanceEditor(planting: Planting, index: String, units: GardenMapUnits, onApply: (PlantingGuidance?) -> Unit) {
     val locale = currentLocale()
-    fun formatted(value: Double?) = value?.let { "%.4f".format(locale, units.toDisplay(it)).trimEnd('0').trimEnd('.', ',') } ?: ""
     val saved = planting.guidance
-    var inRow by rememberSaveable(planting.id, units, saved) { mutableStateOf(formatted(saved?.inRowMeters)) }
-    var betweenRows by rememberSaveable(planting.id, units, saved) { mutableStateOf(formatted(saved?.betweenRowsMeters)) }
+    var inRow by rememberSaveable(planting.id, units, saved) { mutableStateOf(formatMapNumber(saved?.inRowMeters, units, locale)) }
+    var betweenRows by rememberSaveable(planting.id, units, saved) { mutableStateOf(formatMapNumber(saved?.betweenRowsMeters, units, locale)) }
     var method by rememberSaveable(planting.id, saved) { mutableStateOf(saved?.growingMethod ?: "") }
     var harvest by rememberSaveable(planting.id, saved) { mutableStateOf(saved?.harvestStage ?: "") }
     var source by rememberSaveable(planting.id, saved) { mutableStateOf(saved?.source ?: "") }
@@ -355,15 +369,15 @@ private fun GuidanceEditor(planting: Planting, index: String, units: GardenMapUn
         modifier = Modifier.fillMaxWidth().testTag("field:guidance:$index:harvest"), singleLine = true)
     OutlinedTextField(source, { source = it }, label = { Text(stringResource(R.string.guidance_source)) },
         modifier = Modifier.fillMaxWidth().testTag("field:guidance:$index:source"), singleLine = true)
-    val a = parseNumber(inRow)
-    val b = parseNumber(betweenRows)
-    val valid = (inRow.isBlank() || a?.let { it > 0.0 && units.toMeters(it).isFinite() } == true) &&
-        (betweenRows.isBlank() || b?.let { it > 0.0 && units.toMeters(it).isFinite() } == true)
+    val inRowSpacing = parseNumber(inRow)
+    val betweenRowSpacing = parseNumber(betweenRows)
+    val valid = (inRow.isBlank() || inRowSpacing?.let { it > 0.0 && units.toMeters(it).isFinite() } == true) &&
+        (betweenRows.isBlank() || betweenRowSpacing?.let { it > 0.0 && units.toMeters(it).isFinite() } == true)
     Button(
         enabled = valid,
         onClick = {
-            onApply(if (a == null && b == null) null else PlantingGuidance(
-                a?.let(units::toMeters), b?.let(units::toMeters), method.trim(), harvest.trim(), source.trim(),
+            onApply(if (inRowSpacing == null && betweenRowSpacing == null) null else PlantingGuidance(
+                inRowSpacing?.let(units::toMeters), betweenRowSpacing?.let(units::toMeters), method.trim(), harvest.trim(), source.trim(),
             ))
         },
         modifier = Modifier.testTag("action:guidance:$index:apply"),
@@ -378,14 +392,13 @@ private fun PlantingFields(
     planting: Planting?,
     cropChosen: Boolean,
     buttonText: Int,
-    onApply: (GardenPoint, Double, Double) -> Boolean,
+    onApply: (PlantingPlacement) -> Boolean,
 ) {
     val locale = currentLocale()
-    fun formatted(value: Double) = "%.4f".format(locale, units.toDisplay(value)).trimEnd('0').trimEnd('.', ',')
-    var x by rememberSaveable(mapId, tag, planting?.id, planting?.center, units) { mutableStateOf(planting?.let { formatted(it.center.xMeters) } ?: "") }
-    var y by rememberSaveable(mapId, tag, planting?.id, planting?.center, units) { mutableStateOf(planting?.let { formatted(it.center.yMeters) } ?: "") }
-    var width by rememberSaveable(mapId, tag, planting?.id, planting?.widthMeters, units) { mutableStateOf(planting?.let { formatted(it.widthMeters) } ?: "") }
-    var height by rememberSaveable(mapId, tag, planting?.id, planting?.heightMeters, units) { mutableStateOf(planting?.let { formatted(it.heightMeters) } ?: "") }
+    var x by rememberSaveable(mapId, tag, planting?.id, planting?.center, units) { mutableStateOf(formatMapNumber(planting?.center?.xMeters, units, locale)) }
+    var y by rememberSaveable(mapId, tag, planting?.id, planting?.center, units) { mutableStateOf(formatMapNumber(planting?.center?.yMeters, units, locale)) }
+    var width by rememberSaveable(mapId, tag, planting?.id, planting?.widthMeters, units) { mutableStateOf(formatMapNumber(planting?.widthMeters, units, locale)) }
+    var height by rememberSaveable(mapId, tag, planting?.id, planting?.heightMeters, units) { mutableStateOf(formatMapNumber(planting?.heightMeters, units, locale)) }
     var error by rememberSaveable(mapId, tag, planting?.id) { mutableStateOf(false) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(x, { x = it }, label = { Text(stringResource(R.string.planting_x, units.unitLabel())) },
@@ -402,7 +415,13 @@ private fun PlantingFields(
         enabled = cropChosen && px != null && py != null && w != null && w > 0 && h != null && h > 0,
         onClick = {
             if (px != null && py != null && w != null && h != null) {
-                error = !onApply(GardenPoint(units.toMeters(px), units.toMeters(py)), units.toMeters(w), units.toMeters(h))
+                error = !onApply(
+                    PlantingPlacement(
+                        GardenPoint(units.toMeters(px), units.toMeters(py)),
+                        units.toMeters(w),
+                        units.toMeters(h),
+                    ),
+                )
             }
         },
         modifier = Modifier.testTag(if (planting == null) "action:add-planting" else "action:$tag:apply"),
@@ -727,6 +746,9 @@ private fun createShortcut(
 }
 
 private fun parseNumber(value: String): Double? = value.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() }
+
+private fun formatMapNumber(value: Double?, units: GardenMapUnits, locale: Locale): String =
+    value?.let { "%.4f".format(locale, units.toDisplay(it)).trimEnd('0').trimEnd('.', ',') } ?: ""
 
 private inline fun attemptGeometryChange(onErrorChanged: (Boolean) -> Unit, action: () -> Unit): Boolean =
     try {
