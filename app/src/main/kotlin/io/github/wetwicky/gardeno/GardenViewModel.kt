@@ -1,6 +1,7 @@
 package io.github.wetwicky.gardeno
 
 import androidx.lifecycle.ViewModel
+import androidx.compose.runtime.mutableStateMapOf
 import io.github.wetwicky.gardeno.core.Clock
 import io.github.wetwicky.gardeno.core.Crop
 import io.github.wetwicky.gardeno.core.CropId
@@ -46,6 +47,9 @@ data class GardenUiState(
     val gardenWasReset: Boolean = false,
     val gardenMaps: List<GardenMap> = emptyList(),
     val selectedGardenMapId: UUID? = null,
+    val canUndoGardenMapEdit: Boolean = false,
+    val canRedoGardenMapEdit: Boolean = false,
+    val redoableGardenMapCopies: List<GardenMap> = emptyList(),
 )
 
 /** One per Activity. Screens are stateless: they read [state] and call the handlers. */
@@ -55,6 +59,7 @@ class GardenViewModel(
     private val clock: Clock,
     private val gardenMaps: GardenMapsService = GardenMapsService(),
 ) : ViewModel() {
+    val gardenMapViewports = mutableStateMapOf<UUID, GardenMapCanvasViewport>()
     private val season = SeasonPreview(clock)
     private val _state = MutableStateFlow(
         GardenUiState(
@@ -114,9 +119,48 @@ class GardenViewModel(
         refresh()
     }
 
+    fun onGardenMapDuplicated(id: UUID, name: String): Boolean = runCatching {
+        gardenMaps.duplicateMap(id, name)
+        refresh()
+    }.isSuccess
+
     fun onGardenMapSelected(id: UUID) {
         gardenMaps.selectMap(id)
         refresh()
+    }
+
+    fun onGardenMapEdit(mapId: UUID, edit: (GardenMap) -> GardenMap): Boolean = runCatching {
+        gardenMaps.applyMapEdit(mapId, edit)
+        refresh()
+    }.isSuccess
+
+    fun isGardenMapEditValid(mapId: UUID, preview: GardenMap): Boolean = gardenMaps.isValidMapEdit(mapId, preview)
+
+    fun onGardenMapGroupEdit(mapId: UUID, group: PlantingGroup, confirm: Boolean): Boolean = runCatching {
+        gardenMaps.updatePlantingGroup(mapId, group, confirm)
+        refresh()
+    }.isSuccess
+
+    fun onGroupMemberEdit(mapId: UUID, memberId: UUID, detach: Boolean): Boolean = runCatching {
+        if (detach) gardenMaps.detachGroupMember(mapId, memberId) else gardenMaps.removeGroupMember(mapId, memberId)
+        refresh()
+    }.isSuccess
+
+    fun onGroupReset(mapId: UUID, groupId: UUID): Boolean = runCatching {
+        gardenMaps.resetGroupLayout(mapId, groupId)
+        refresh()
+    }.isSuccess
+
+    fun onGardenMapUndo(mapId: UUID): GardenMap? {
+        if (!gardenMaps.undo(mapId)) return null
+        refresh()
+        return gardenMaps.maps.firstOrNull { it.id == mapId }
+    }
+
+    fun onGardenMapRedo(mapId: UUID): GardenMap? {
+        if (!gardenMaps.redo(mapId)) return null
+        refresh()
+        return gardenMaps.maps.firstOrNull { it.id == mapId }
     }
 
     fun onGardenMapUnitsChanged(units: GardenMapUnits) {
@@ -160,8 +204,8 @@ class GardenViewModel(
         refresh()
     }
 
-    fun onPlantingGroupChanged(group: PlantingGroup) {
-        gardenMaps.updatePlantingGroup(group)
+    fun onPlantingGroupChanged(group: PlantingGroup, confirm: Boolean) {
+        gardenMaps.updatePlantingGroup(requireNotNull(gardenMaps.selectedMap).id, group, confirm)
         refresh()
     }
 
@@ -207,6 +251,9 @@ class GardenViewModel(
             previewingNextSeason = season.isNext,
             gardenMaps = gardenMaps.maps,
             selectedGardenMapId = gardenMaps.selectedMap?.id,
+            canUndoGardenMapEdit = gardenMaps.selectedMap?.id?.let(gardenMaps::canUndo) == true,
+            canRedoGardenMapEdit = gardenMaps.selectedMap?.id?.let(gardenMaps::canRedo) == true,
+            redoableGardenMapCopies = gardenMaps.selectedMap?.id?.let(gardenMaps::redoableCopies) ?: emptyList(),
         )
     }
 }

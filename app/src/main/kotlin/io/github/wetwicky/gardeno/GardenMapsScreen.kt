@@ -1,31 +1,49 @@
 package io.github.wetwicky.gardeno
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -33,39 +51,73 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.wetwicky.gardeno.core.GardenMap
+import io.github.wetwicky.gardeno.core.GardenBed
 import io.github.wetwicky.gardeno.core.CropCatalog
 import io.github.wetwicky.gardeno.core.CropId
+import io.github.wetwicky.gardeno.core.GardenPoint
 import io.github.wetwicky.gardeno.core.Planting
 import io.github.wetwicky.gardeno.core.PlantingGuidance
 import io.github.wetwicky.gardeno.core.PlantingGroup
+import io.github.wetwicky.gardeno.core.rotatePlantingGroup
 import io.github.wetwicky.gardeno.core.PlantingPlacement
 import io.github.wetwicky.gardeno.core.PlantingWarning
 import io.github.wetwicky.gardeno.core.GardenMapUnits
-import io.github.wetwicky.gardeno.core.GardenPoint
 import io.github.wetwicky.gardeno.core.GardenPolygon
 import io.github.wetwicky.gardeno.core.GardenSegment
 import io.github.wetwicky.gardeno.core.toMeters
 import io.github.wetwicky.gardeno.core.formatMeters
 import io.github.wetwicky.gardeno.core.toDisplay
+import io.github.wetwicky.gardeno.core.translate
+import io.github.wetwicky.gardeno.core.duplicateSelection
+import io.github.wetwicky.gardeno.core.transferToBed
+import io.github.wetwicky.gardeno.core.GardenMapMoveTarget
+import io.github.wetwicky.gardeno.core.canopyCorners
+import io.github.wetwicky.gardeno.core.deletionSelection
+import io.github.wetwicky.gardeno.core.deleteSelection
 import java.util.Locale
 import java.util.UUID
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 
+private enum class PlacementKind {
+    AREA_RECTANGLE, AREA_POLYGON, BED_RECTANGLE, BED_POLYGON, PLANTING, GROUP, DUPLICATE, TRANSFER
+}
+
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 fun GardenMapsScreen(
     maps: List<GardenMap>,
     selectedMapId: UUID?,
+    viewportSession: SnapshotStateMap<UUID, GardenMapCanvasViewport>,
+    canUndoMapEdit: Boolean,
+    canRedoMapEdit: Boolean,
+    redoableMapCopies: List<GardenMap>,
     onCreateMap: (String) -> Unit,
+    onDuplicateMap: (UUID, String) -> Boolean,
     onRenameMap: (UUID, String) -> Unit,
     onSelectMap: (UUID) -> Unit,
+    onApplyMapEdit: (UUID, (GardenMap) -> GardenMap) -> Boolean,
+    onValidateMapEdit: (UUID, GardenMap) -> Boolean,
+    onApplyGroupEdit: (UUID, PlantingGroup, Boolean) -> Boolean,
+    onGroupMemberEdit: (UUID, UUID, Boolean) -> Boolean,
+    onGroupReset: (UUID, UUID) -> Boolean,
+    onUndoMapEdit: (UUID) -> GardenMap?,
+    onRedoMapEdit: (UUID) -> GardenMap?,
     onUnitsChanged: (GardenMapUnits) -> Unit,
     onGrowingAreaChanged: (GardenPolygon) -> Unit,
     onBedAdded: (String, GardenPolygon) -> Unit,
@@ -74,11 +126,84 @@ fun GardenMapsScreen(
     onPlantingChanged: (UUID, PlantingPlacement) -> Unit,
     onGuidanceChanged: (UUID, PlantingGuidance?) -> Unit,
     onGroupAdded: (PlantingGroup) -> Unit,
-    onGroupChanged: (PlantingGroup) -> Unit,
+    onGroupChanged: (PlantingGroup, Boolean) -> Unit,
     onGroupGuidanceChanged: (UUID, PlantingGuidance?) -> Unit,
 ) {
     var mapName by rememberSaveable { mutableStateOf("") }
+    val density = LocalDensity.current.density
     val selectedMap = maps.firstOrNull { it.id == selectedMapId }
+    val viewports = viewportSession
+    var selectedObjectKey by rememberSaveable(selectedMapId) { mutableStateOf("") }
+    var overlappingCandidates by remember(selectedMapId) { mutableStateOf(emptyList<GardenMapObjectReference>()) }
+    var chooserExpanded by rememberSaveable(selectedMapId) { mutableStateOf(false) }
+    var inspectorDraft by remember { mutableStateOf<InspectorDraft?>(null) }
+    var pendingSelection by remember { mutableStateOf<PendingSelection?>(null) }
+    var pendingCapacity by remember { mutableStateOf<Pair<List<Int>, () -> Unit>?>(null) }
+    var movementPreview by remember(selectedMapId) { mutableStateOf<GardenMap?>(null) }
+    var invalidCanopyPreview by remember(selectedMapId) { mutableStateOf(false) }
+    var multiMode by remember(selectedMapId) { mutableStateOf(false) }
+    var multiKeys by remember(selectedMapId) { mutableStateOf(emptySet<String>()) }
+    var pendingDeletion by remember(selectedMapId) { mutableStateOf<PendingDeletion?>(null) }
+    var boundaryPreview by remember(selectedMapId) { mutableStateOf<List<GardenPoint>?>(null) }
+
+    fun commitSelection(target: PendingSelection) {
+        movementPreview = null
+        invalidCanopyPreview = false
+        boundaryPreview = null
+        if (target.mapId != selectedMapId) {
+            selectedObjectKey = ""
+            overlappingCandidates = emptyList()
+            chooserExpanded = false
+            onSelectMap(target.mapId)
+        } else {
+            if (multiMode && target.objectKey.isNotEmpty()) {
+                multiKeys = if (target.objectKey in multiKeys) multiKeys - target.objectKey else multiKeys + target.objectKey
+            } else {
+                selectedObjectKey = target.objectKey
+            }
+            overlappingCandidates = if (multiMode) emptyList() else target.candidates
+            chooserExpanded = false
+        }
+        target.afterResolution?.invoke()
+    }
+
+    fun requestSelection(target: PendingSelection) {
+        if (inspectorDraft?.isDirty == true) pendingSelection = target else commitSelection(target)
+    }
+
+    fun applyDraft(targetMap: GardenMap, targetObject: GardenMapObjectReference, draft: InspectorDraft, confirmed: Boolean = false): Boolean {
+        val group = targetMap.plantingGroups.firstOrNull { targetObject.kind == GardenMapObjectKind.PLANTING_GROUP && it.id == targetObject.id }
+        val count = draft.values["count"]?.toIntOrNull()
+        val affected = if (group != null && count != null) group.memberPositions.filter { it >= count }.map { it + 1 } else emptyList()
+        if (affected.isNotEmpty() && !confirmed) {
+            pendingCapacity = affected to {
+                if (applyDraft(targetMap, targetObject, draft, true)) {
+                    pendingSelection?.let { target ->
+                        pendingSelection = null
+                        commitSelection(target)
+                    }
+                }
+            }
+            return false
+        }
+        val applied = applyInspectorDraft(targetMap, targetObject, draft, onApplyMapEdit) { id, changed ->
+            onApplyGroupEdit(id, changed, confirmed)
+        }
+        if (applied) inspectorDraft = draft.copy(original = draft.values, invalid = false)
+        else inspectorDraft = draft.copy(invalid = true)
+        return applied
+    }
+
+    fun resolvePendingSelection(apply: Boolean) {
+        val target = pendingSelection ?: return
+        val map = maps.firstOrNull { it.id == selectedMapId }
+        val objectReference = map?.selectableObjects()?.firstOrNull { it.key == selectedObjectKey }
+        val draft = inspectorDraft
+        if (apply && map != null && objectReference != null && draft != null && !applyDraft(map, objectReference, draft)) return
+        if (!apply) inspectorDraft = null
+        pendingSelection = null
+        commitSelection(target)
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("screen:garden-maps").padding(16.dp),
@@ -108,7 +233,7 @@ fun GardenMapsScreen(
             maps.forEach { map ->
                 val isSelected = map.id == selectedMapId
                 Card(
-                    onClick = { onSelectMap(map.id) },
+                    onClick = { requestSelection(PendingSelection(map.id, "", emptyList())) },
                     modifier = Modifier.fillMaxWidth().testTag("map:item:${map.name}"),
                     colors = CardDefaults.cardColors(
                         containerColor = if (isSelected) MaterialTheme.colorScheme.secondaryContainer
@@ -125,12 +250,224 @@ fun GardenMapsScreen(
 
         selectedMap?.let { map ->
             var geometryError by rememberSaveable(map.id) { mutableStateOf(false) }
+            var gridEnabled by rememberSaveable(map.id) { mutableStateOf(false) }
+            var gridSpacingMeters by rememberSaveable(map.id) { mutableStateOf(0.25) }
+            var gridSpacingText by rememberSaveable(map.id, map.displayUnits) {
+                mutableStateOf(map.displayUnits.toDisplay(gridSpacingMeters).toString())
+            }
+            var placementKind by remember(map.id) { mutableStateOf<PlacementKind?>(null) }
+            var duplicateOpen by remember(map.id) { mutableStateOf(false) }
+            var duplicateName by remember(map.id) { mutableStateOf("") }
+            var duplicateTargets by remember(map.id) { mutableStateOf(emptySet<GardenMapObjectReference>()) }
+            var duplicateBase by remember(map.id) { mutableStateOf<GardenMap?>(null) }
+            var duplicateAreaError by remember(map.id) { mutableStateOf(false) }
+            var transferSource by remember(map.id) { mutableStateOf<Pair<GardenMap, GardenMapObjectReference>?>(null) }
+            var interactionActive by remember(map.id) { mutableStateOf(true) }
+            val lifecycleOwner = LocalLifecycleOwner.current
+            DisposableEffect(lifecycleOwner, map.id) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_STOP) {
+                        placementKind = null
+                        duplicateOpen = false
+                        duplicateName = ""
+                        duplicateTargets = emptySet()
+                        duplicateBase = null
+                        duplicateAreaError = false
+                        transferSource = null
+                        interactionActive = false
+                        movementPreview = null
+                        boundaryPreview = null
+                        invalidCanopyPreview = false
+                    } else if (event == Lifecycle.Event.ON_START) {
+                        interactionActive = true
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
             var renamedMapName by rememberSaveable(map.id, map.name) { mutableStateOf(map.name) }
+            val selectableObjects = map.selectableObjects()
+            val multiSelection = selectableObjects.filter { it.key in multiKeys }.toSet()
+            LaunchedEffect(selectableObjects) {
+                multiKeys = multiKeys.intersect(selectableObjects.map { it.key }.toSet())
+            }
+            val selectedObject = selectableObjects.firstOrNull { it.key == selectedObjectKey }
+            val selectedObjectSnapshot = selectedObject?.let { map.objectSnapshot(it) }
+            val locale = currentLocale()
+            val currentDraft = inspectorDraft?.takeIf { it.mapId == map.id && it.objectKey == selectedObjectKey }
+            fun reloadInspectorDraft(updated: GardenMap?) {
+                val selection = selectedObject ?: return
+                if (updated?.id == map.id) inspectorDraft = createInspectorDraft(updated, selection, locale)
+            }
+            fun undoMapEdit() = reloadInspectorDraft(onUndoMapEdit(map.id))
+            fun redoMapEdit() = reloadInspectorDraft(onRedoMapEdit(map.id))
+            fun startPlacement(kind: PlacementKind) {
+                requestSelection(PendingSelection(map.id, "", emptyList()) {
+                    multiMode = false
+                    multiKeys = emptySet()
+                    duplicateOpen = false
+                    duplicateName = ""
+                    duplicateTargets = emptySet()
+                    duplicateBase = null
+                    transferSource = null
+                    placementKind = kind
+                })
+            }
+            fun startDuplicate(targets: Set<GardenMapObjectReference>) {
+                if (targets.any { it.kind == GardenMapObjectKind.GROWING_AREA }) {
+                    duplicateAreaError = true
+                } else if (targets.isNotEmpty()) {
+                    duplicateAreaError = false
+                    requestSelection(PendingSelection(map.id, "", emptyList()) {
+                        duplicateOpen = false
+                        duplicateName = ""
+                        transferSource = null
+                        duplicateTargets = targets
+                        duplicateBase = map
+                        placementKind = PlacementKind.DUPLICATE
+                    })
+                }
+            }
+            fun startTransfer() {
+                val selection = selectedObject ?: return
+                requestSelection(PendingSelection(map.id, "", emptyList()) {
+                    multiMode = false
+                    multiKeys = emptySet()
+                    duplicateOpen = false
+                    duplicateName = ""
+                    duplicateTargets = emptySet()
+                    duplicateBase = null
+                    transferSource = map to selection
+                    placementKind = PlacementKind.TRANSFER
+                })
+            }
+            fun applyVisibleInspectorDraft() {
+                val selection = selectedObject ?: return
+                val draft = currentDraft ?: return
+                applyDraft(map, selection, draft)
+            }
+            fun discardVisibleInspectorDraft() {
+                val selection = selectedObject ?: return
+                inspectorDraft = createInspectorDraft(map, selection, locale)
+            }
+            fun editGroupMember(detach: Boolean) {
+                val selection = selectedObject ?: return
+                val group = map.plantingGroups.firstOrNull { selection.id in it.memberIds } ?: return
+                if (!detach) {
+                    pendingDeletion = PendingDeletion(map, setOf(selection), group.id)
+                    return
+                }
+                if (onGroupMemberEdit(map.id, selection.id, detach)) {
+                    inspectorDraft = null
+                    selectedObjectKey = GardenMapObjectReference(GardenMapObjectKind.PLANTING_GROUP, group.id).key
+                }
+            }
+            fun commitMovement(startMap: GardenMap, selection: GardenMapObjectReference, dx: Double, dy: Double) {
+                if (!interactionActive) return
+                geometryError = !onApplyMapEdit(map.id) { current ->
+                    require(current == startMap)
+                    current.translate(selection.moveTarget(), dx, dy)
+                }
+            }
+            fun commitCanopy(startMap: GardenMap, proposed: GardenMap) {
+                if (!interactionActive) return
+                geometryError = !onApplyMapEdit(map.id) { current ->
+                    require(current == startMap)
+                    proposed
+                }
+            }
+            fun commitMultiMovement(startMap: GardenMap, selection: Set<GardenMapObjectReference>, dx: Double, dy: Double) {
+                if (!interactionActive) return
+                geometryError = !onApplyMapEdit(map.id) { current ->
+                    require(current == startMap)
+                    current.translate(selection.map { it.moveTarget() }.toSet(), dx, dy)
+                }
+            }
+            fun commitBoundary(startMap: GardenMap, selection: GardenMapObjectReference, handle: BoundaryHandle, dx: Double, dy: Double) {
+                if (!interactionActive || multiMode || selectedObjectKey != selection.key || inspectorDraft?.isDirty == true) return
+                geometryError = !onApplyMapEdit(map.id) { current ->
+                    require(current == startMap)
+                    current.withBoundary(selection, requireNotNull(current.boundary(selection)).reshape(handle, dx, dy))
+                }
+            }
+            LaunchedEffect(map.id, selectedObjectKey, selectedObjectSnapshot, map.displayUnits) {
+                if (inspectorDraft?.isDirty != true) {
+                    inspectorDraft = selectedObject?.let { createInspectorDraft(map, it, locale) }
+                }
+            }
+            val wideInspector = LocalConfiguration.current.screenWidthDp >= 600
+            val canvasBringIntoViewRequester = remember(map.id) { BringIntoViewRequester() }
+            LaunchedEffect(selectedObjectKey) {
+                if (selectedObject != null) canvasBringIntoViewRequester.bringIntoView()
+            }
+            val currentBounds = map.canvasBounds()
+            val viewport = currentBounds?.let { viewports[map.id] ?: GardenMapCanvasViewport(it) }
+            val placementViewport = viewports[map.id] ?: GardenMapCanvasViewport(
+                currentBounds ?: GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0),
+            )
+            var canvasSize by remember { mutableStateOf(Size.Zero) }
+            SideEffect {
+                if (currentBounds != null) viewports.putIfAbsent(map.id, GardenMapCanvasViewport(currentBounds))
+            }
             Text(
                 stringResource(R.string.garden_map_selected_named, map.name),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.testTag("map:selected"),
             )
+            if (duplicateOpen) {
+                Text(stringResource(R.string.garden_map_duplicate_preview))
+                OutlinedTextField(
+                    value = duplicateName,
+                    onValueChange = { duplicateName = it },
+                    label = { Text(stringResource(R.string.garden_map_duplicate_name)) },
+                    modifier = Modifier.fillMaxWidth().testTag("field:duplicate-map-name"),
+                    singleLine = true,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            if (onDuplicateMap(map.id, duplicateName)) {
+                                duplicateOpen = false
+                                duplicateName = ""
+                                inspectorDraft = null
+                            }
+                        },
+                        enabled = duplicateName.isNotBlank() &&
+                            maps.none { it.name.equals(duplicateName.trim(), ignoreCase = true) },
+                        modifier = Modifier.testTag("action:finish-duplicate-map"),
+                    ) { Text(stringResource(R.string.garden_map_duplicate_finish)) }
+                    Button(
+                        onClick = { duplicateOpen = false; duplicateName = "" },
+                        modifier = Modifier.testTag("action:cancel-duplicate-map"),
+                    ) { Text(stringResource(R.string.garden_map_cancel)) }
+                }
+            } else {
+                Button(
+                    onClick = {
+                        requestSelection(PendingSelection(map.id, "", emptyList()) {
+                            placementKind = null
+                            multiMode = false
+                            multiKeys = emptySet()
+                            duplicateTargets = emptySet()
+                            duplicateBase = null
+                            duplicateAreaError = false
+                            transferSource = null
+                            duplicateOpen = true
+                        })
+                    },
+                    modifier = Modifier.testTag("action:duplicate-map"),
+                ) { Text(stringResource(R.string.garden_map_duplicate)) }
+            }
+            redoableMapCopies.forEach { copy ->
+                Button(
+                    onClick = {
+                        requestSelection(PendingSelection(map.id, "", emptyList()) {
+                            if (onRedoMapEdit(copy.id) != null) inspectorDraft = null
+                        })
+                    },
+                    modifier = Modifier.testTag("action:redo-duplicate-map"),
+                ) { Text(stringResource(R.string.garden_map_duplicate_redo, copy.name)) }
+            }
             OutlinedTextField(
                 value = renamedMapName,
                 onValueChange = { renamedMapName = it },
@@ -147,13 +484,40 @@ fun GardenMapsScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GardenMapUnits.entries.forEach { units ->
                     Button(
-                        onClick = { onUnitsChanged(units) },
+                        onClick = {
+                            requestSelection(
+                                PendingSelection(map.id, selectedObjectKey, overlappingCandidates) {
+                                    placementKind = null
+                                    onUnitsChanged(units)
+                                },
+                            )
+                        },
                         enabled = map.displayUnits != units,
                         modifier = Modifier.testTag("map:unit:$units"),
                     ) {
                         Text(stringResource(if (units == GardenMapUnits.METRIC) R.string.garden_map_metric else R.string.garden_map_imperial))
                     }
                 }
+            }
+            OutlinedTextField(
+                value = gridSpacingText,
+                onValueChange = { gridSpacingText = it },
+                enabled = !gridEnabled,
+                label = { Text(stringResource(R.string.measurement_grid_spacing, map.displayUnits.unitLabel())) },
+                modifier = Modifier.fillMaxWidth().testTag("field:grid-spacing"),
+                singleLine = true,
+            )
+            if (gridEnabled) {
+                Button(onClick = { gridEnabled = false }, modifier = Modifier.testTag("action:grid-disable")) {
+                    Text(stringResource(R.string.measurement_grid_disable))
+                }
+            } else {
+                val spacing = parseNumber(gridSpacingText)?.let(map.displayUnits::toMeters)
+                Button(
+                    onClick = { gridSpacingMeters = requireNotNull(spacing); gridEnabled = true },
+                    enabled = spacing != null && spacing.isFinite() && spacing > 0.0,
+                    modifier = Modifier.testTag("action:grid-enable"),
+                ) { Text(stringResource(R.string.measurement_grid_enable)) }
             }
             if (geometryError) {
                 Text(
@@ -162,8 +526,386 @@ fun GardenMapsScreen(
                     modifier = Modifier.testTag("message:map-geometry-error"),
                 )
             }
+            if (duplicateAreaError) {
+                AlertDialog(
+                    onDismissRequest = { duplicateAreaError = false },
+                    text = { Text(stringResource(R.string.duplicate_area_error), modifier = Modifier.testTag("message:duplicate-area")) },
+                    confirmButton = {
+                        TextButton(onClick = { duplicateAreaError = false }) {
+                            Text(stringResource(R.string.garden_map_apply))
+                        }
+                    },
+                )
+            }
+            if (placementKind == null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = {
+                        requestSelection(PendingSelection(map.id, selectedObjectKey, overlappingCandidates) { undoMapEdit() })
+                    }, enabled = canUndoMapEdit,
+                        modifier = Modifier.testTag("action:placement-undo")) {
+                        Text(stringResource(R.string.garden_map_undo))
+                    }
+                    Button(onClick = {
+                        requestSelection(PendingSelection(map.id, selectedObjectKey, overlappingCandidates) { redoMapEdit() })
+                    }, enabled = canRedoMapEdit,
+                        modifier = Modifier.testTag("action:placement-redo")) {
+                        Text(stringResource(R.string.garden_map_redo))
+                    }
+                }
+            }
+            if (placementKind == null) {
+                Button(
+                    onClick = {
+                        if (multiMode) {
+                            multiMode = false
+                            multiKeys = emptySet()
+                        } else {
+                            requestSelection(PendingSelection(map.id, "", emptyList()) {
+                                inspectorDraft = null
+                                multiMode = true
+                                multiKeys = emptySet()
+                            })
+                        }
+                    },
+                    modifier = Modifier.testTag("action:multi-mode"),
+                ) { Text(stringResource(if (multiMode) R.string.garden_map_multi_done else R.string.garden_map_multi_mode)) }
+                if (multiMode) {
+                    var moveX by remember(map.id) { mutableStateOf("0") }
+                    var moveY by remember(map.id) { mutableStateOf("0") }
+                    Text(stringResource(R.string.garden_map_multi_count, multiSelection.size), modifier = Modifier.testTag("multi:count"))
+                    Button(onClick = { startDuplicate(multiSelection) }, enabled = multiSelection.isNotEmpty(),
+                        modifier = Modifier.testTag("action:duplicate")) {
+                        Text(stringResource(R.string.duplicate_action))
+                    }
+                    Button(onClick = { multiKeys = emptySet() }, modifier = Modifier.testTag("action:multi-clear")) {
+                        Text(stringResource(R.string.garden_map_multi_clear))
+                    }
+                    Button(
+                        onClick = { pendingDeletion = PendingDeletion(map, multiSelection) },
+                        enabled = multiSelection.isNotEmpty(),
+                        modifier = Modifier.testTag("action:multi-delete"),
+                    ) { Text(stringResource(R.string.garden_map_delete_selection)) }
+                    OutlinedTextField(
+                        value = moveX, onValueChange = { moveX = it },
+                        label = { Text(stringResource(R.string.garden_map_multi_dx, map.displayUnits.unitLabel())) },
+                        modifier = Modifier.testTag("field:multi-dx"), singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = moveY, onValueChange = { moveY = it },
+                        label = { Text(stringResource(R.string.garden_map_multi_dy, map.displayUnits.unitLabel())) },
+                        modifier = Modifier.testTag("field:multi-dy"), singleLine = true,
+                    )
+                    Button(
+                        onClick = {
+                            commitMultiMovement(
+                                map, multiSelection,
+                                map.displayUnits.toMeters(parseNumber(moveX)!!),
+                                map.displayUnits.toMeters(parseNumber(moveY)!!),
+                            )
+                        },
+                        enabled = multiSelection.isNotEmpty() && parseNumber(moveX) != null && parseNumber(moveY) != null,
+                        modifier = Modifier.testTag("action:multi-move"),
+                    ) { Text(stringResource(R.string.garden_map_multi_move)) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = ::undoMapEdit, enabled = canUndoMapEdit, modifier = Modifier.testTag("action:multi-undo")) {
+                            Text(stringResource(R.string.garden_map_undo))
+                        }
+                        Button(onClick = ::redoMapEdit, enabled = canRedoMapEdit, modifier = Modifier.testTag("action:multi-redo")) {
+                            Text(stringResource(R.string.garden_map_redo))
+                        }
+                    }
+                }
+            }
+            if (placementKind == PlacementKind.DUPLICATE) {
+                DuplicatePlacement(
+                    map = requireNotNull(duplicateBase), targets = duplicateTargets,
+                    viewport = placementViewport, onViewportChanged = { viewports[map.id] = it },
+                    onValidate = { onValidateMapEdit(map.id, it) },
+                    onCancel = { placementKind = null },
+                    onFinish = { dx, dy ->
+                        val applied = onApplyMapEdit(map.id) { current ->
+                            require(current == duplicateBase)
+                            current.duplicateSelection(duplicateTargets.map { it.moveTarget() }.toSet(), dx, dy)
+                        }
+                        if (applied) placementKind = null
+                        applied
+                    },
+                )
+            } else if (placementKind == PlacementKind.TRANSFER && transferSource != null) {
+                val (source, selection) = requireNotNull(transferSource)
+                BedTransferPlacement(
+                    map = source,
+                    selection = selection,
+                    onValidate = { map == source && onValidateMapEdit(map.id, it) },
+                    viewport = placementViewport,
+                    onViewportChanged = { viewports[map.id] = it },
+                    onCancel = { placementKind = null; transferSource = null },
+                    onFinish = { preview ->
+                        val applied = onApplyMapEdit(map.id) { current ->
+                            require(current == source)
+                            preview
+                        }
+                        if (applied) { placementKind = null; transferSource = null }
+                        applied
+                    },
+                )
+            } else if (placementKind == PlacementKind.PLANTING || placementKind == PlacementKind.GROUP) {
+                PlantingPlacementEditor(
+                    map = map,
+                    groupMode = placementKind == PlacementKind.GROUP,
+                    onValidate = { onValidateMapEdit(map.id, it) },
+                    viewport = placementViewport,
+                    onViewportChanged = { viewports[map.id] = it },
+                    onCancel = { placementKind = null },
+                    onFinish = { group, plantings ->
+                        val applied = onApplyMapEdit(map.id) {
+                            it.copy(plantings = it.plantings + plantings,
+                                plantingGroups = it.plantingGroups + listOfNotNull(group))
+                        }
+                        if (applied) placementKind = null
+                        applied
+                    },
+                )
+            } else if (placementKind != null) {
+                GrowingAreaPlacement(
+                    map = map,
+                    polygonMode = placementKind == PlacementKind.AREA_POLYGON || placementKind == PlacementKind.BED_POLYGON,
+                    bedMode = placementKind == PlacementKind.BED_RECTANGLE || placementKind == PlacementKind.BED_POLYGON,
+                    onValidate = { onValidateMapEdit(map.id, it) },
+                    viewport = placementViewport,
+                    onViewportChanged = { viewports[map.id] = it },
+                    onCancel = { placementKind = null },
+                    onFinish = { area, name ->
+                        val applied = onApplyMapEdit(map.id) {
+                            if (placementKind == PlacementKind.BED_RECTANGLE || placementKind == PlacementKind.BED_POLYGON) {
+                                require(name.isNotBlank())
+                                it.copy(beds = it.beds + GardenBed(UUID.randomUUID(), name.trim(), area))
+                            } else {
+                                require(it.growingArea == null)
+                                it.copy(growingArea = area)
+                            }
+                        }
+                        if (applied) placementKind = null
+                        applied
+                    },
+                )
+            } else {
+            Text(stringResource(R.string.placement_palette), style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.testTag("placement:palette"))
+            if (map.growingArea == null) {
+                Button(
+                    onClick = { startPlacement(PlacementKind.AREA_RECTANGLE) },
+                    modifier = Modifier.testTag("action:placement-area-rectangle"),
+                ) { Text(stringResource(R.string.placement_area_rectangle)) }
+                Button(
+                    onClick = { startPlacement(PlacementKind.AREA_POLYGON) },
+                    modifier = Modifier.testTag("action:placement-area-polygon"),
+                ) { Text(stringResource(R.string.placement_area_polygon)) }
+            } else {
+                Button(onClick = { startPlacement(PlacementKind.BED_RECTANGLE) },
+                    modifier = Modifier.testTag("action:placement-bed-rectangle")) {
+                    Text(stringResource(R.string.placement_bed_rectangle))
+                }
+                Button(onClick = { startPlacement(PlacementKind.BED_POLYGON) },
+                    modifier = Modifier.testTag("action:placement-bed-polygon")) {
+                    Text(stringResource(R.string.placement_bed_polygon))
+                }
+                Button(onClick = { startPlacement(PlacementKind.PLANTING) }, enabled = map.beds.isNotEmpty(),
+                    modifier = Modifier.testTag("action:placement-planting")) {
+                    Text(stringResource(R.string.placement_planting))
+                }
+                Button(onClick = { startPlacement(PlacementKind.GROUP) }, enabled = map.beds.isNotEmpty(),
+                    modifier = Modifier.testTag("action:placement-group")) {
+                    Text(stringResource(R.string.group_create))
+                }
+            }
             map.growingArea?.let { area ->
-                GardenMapPreview(map, Modifier.fillMaxWidth().height(220.dp).testTag("map:geometry-preview"))
+                val previewContent: @Composable (Modifier) -> Unit = { modifier ->
+                    GardenMapPreview(
+                        map = map,
+                        preview = movementPreview,
+                        viewport = requireNotNull(viewport),
+                        selectedObject = selectedObject,
+                        gridSpacingMeters = gridSpacingMeters.takeIf { gridEnabled },
+                        multiMode = multiMode,
+                        multiSelection = multiSelection,
+                        onMultiSelection = { multiKeys = (multiKeys + it.map { item -> item.key }) },
+                        onMultiMovementCommit = ::commitMultiMovement,
+                        interactionEnabled = interactionActive,
+                        movementEnabled = currentDraft?.isDirty != true,
+                        onMovementPreview = { movementPreview = it },
+                        boundaryPreview = boundaryPreview,
+                        onBoundaryPreview = { boundaryPreview = it },
+                        invalidBoundaryPreview = boundaryPreview != null &&
+                            (movementPreview == null || !onValidateMapEdit(map.id, requireNotNull(movementPreview))),
+                        onMovementCommit = ::commitMovement,
+                        onCanopyCommit = ::commitCanopy,
+                        onCanopyInvalid = { invalidCanopyPreview = it },
+                        onBoundaryCommit = ::commitBoundary,
+                        onCanvasSizeChanged = { canvasSize = it },
+                        onTap = { position, size ->
+                            val hits = requireNotNull(viewport).hitTest(map, position, size, density)
+                            requestSelection(PendingSelection(map.id, hits.firstOrNull()?.key.orEmpty(), hits))
+                        },
+                        onViewportChanged = { viewports[map.id] = it },
+                        modifier = modifier.bringIntoViewRequester(canvasBringIntoViewRequester)
+                            .testTag("map:geometry-preview"),
+                    )
+                }
+                if (wideInspector && selectedObject != null && currentDraft != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        previewContent(Modifier.weight(1f).height(320.dp))
+                        GardenMapInspectorPanel(
+                            map = map,
+                            maps = maps,
+                            selection = selectedObject,
+                            draft = currentDraft,
+                            canUndo = canUndoMapEdit,
+                            canRedo = canRedoMapEdit,
+                            onDraftChanged = { inspectorDraft = it },
+                            onApply = ::applyVisibleInspectorDraft,
+                            onDiscard = ::discardVisibleInspectorDraft,
+                            onUndo = ::undoMapEdit,
+                            onRedo = ::redoMapEdit,
+                            onGroupMemberEdit = ::editGroupMember,
+                            onDelete = { pendingDeletion = PendingDeletion(map, setOf(selectedObject)) },
+                            onMoveToBed = ::startTransfer,
+                            onGroupReset = { onGroupReset(map.id, selectedObject.id) },
+                            onDuplicate = { startDuplicate(setOf(selectedObject)) },
+                            onSelectObject = { requestSelection(PendingSelection(map.id, it.key, emptyList())) },
+                            onSelectMap = { requestSelection(PendingSelection(it.id, "", emptyList())) },
+                            onClose = { requestSelection(PendingSelection(map.id, "", emptyList())) },
+                            modifier = Modifier.weight(1f).heightIn(max = 380.dp),
+                        )
+                    }
+                } else {
+                    previewContent(Modifier.fillMaxWidth().height(220.dp))
+                }
+                movementPreview?.let { preview ->
+                    if (invalidCanopyPreview || !onValidateMapEdit(map.id, preview)) {
+                        Text(
+                            stringResource(R.string.garden_map_invalid_geometry),
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.testTag("message:movement-preview-invalid"),
+                        )
+                    }
+                    val oldPlantings = map.plantings.associateBy { it.id }
+                    val warnings = preview.plantings.filter { boundaryPreview != null || oldPlantings[it.id] != it }
+                        .flatMap { preview.plantingWarnings(it.id) }.toSet()
+                    if (PlantingWarning.OUTSIDE_BED in warnings) {
+                        Text(stringResource(R.string.planting_outside), modifier = Modifier.testTag("message:movement-preview-outside"))
+                    }
+                    if (PlantingWarning.OVERLAP in warnings) {
+                        Text(stringResource(R.string.planting_overlap), modifier = Modifier.testTag("message:movement-preview-overlap"))
+                    }
+                }
+                if (boundaryPreview != null && movementPreview == null) {
+                    Text(
+                        stringResource(R.string.garden_map_invalid_geometry),
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.testTag("message:movement-preview-invalid"),
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { viewports[map.id] = requireNotNull(viewport).fit(requireNotNull(map.canvasBounds())) },
+                        modifier = Modifier.testTag("action:fit-map"),
+                    ) { Text(stringResource(R.string.garden_map_fit)) }
+                    Button(
+                        onClick = {
+                            val bounds = selectedObject?.let(map::boundsForSelection)
+                            if (bounds != null) viewports[map.id] = requireNotNull(viewport).focus(bounds, canvasSize)
+                        },
+                        enabled = selectedObject != null && canvasSize != Size.Zero,
+                        modifier = Modifier.testTag("action:focus-selection"),
+                    ) { Text(stringResource(R.string.garden_map_focus)) }
+                }
+                Text(
+                    stringResource(R.string.garden_map_viewport_zoom, (requireNotNull(viewport).zoom * 100).toInt()),
+                    modifier = Modifier.testTag("map:viewport-zoom"),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            val size = canvasSize
+                            viewports[map.id] = requireNotNull(viewport).zoomBy(1.25f, Offset(size.width / 2, size.height / 2), size)
+                        },
+                        modifier = Modifier.testTag("action:zoom-in"),
+                    ) { Text(stringResource(R.string.garden_map_zoom_in)) }
+                    Button(
+                        onClick = {
+                            val size = canvasSize
+                            viewports[map.id] = requireNotNull(viewport).zoomBy(0.8f, Offset(size.width / 2, size.height / 2), size)
+                        },
+                        modifier = Modifier.testTag("action:zoom-out"),
+                    ) { Text(stringResource(R.string.garden_map_zoom_out)) }
+                }
+                val panControls = listOf(
+                    "left" to (Offset(-32f, 0f) to R.string.garden_map_pan_left),
+                    "right" to (Offset(32f, 0f) to R.string.garden_map_pan_right),
+                    "up" to (Offset(0f, -32f) to R.string.garden_map_pan_up),
+                    "down" to (Offset(0f, 32f) to R.string.garden_map_pan_down),
+                )
+                panControls.chunked(2).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { (direction, control) ->
+                            Button(
+                                onClick = { viewports[map.id] = requireNotNull(viewport).panBy(control.first) },
+                                modifier = Modifier.weight(1f).testTag("action:pan-$direction"),
+                            ) { Text(stringResource(control.second)) }
+                        }
+                    }
+                }
+                selectedObject?.let {
+                    Text(
+                        stringResource(R.string.garden_map_selection, gardenMapObjectLabel(map, it)),
+                        modifier = Modifier.testTag("map:selection"),
+                    )
+                }
+                if (overlappingCandidates.size > 1) {
+                    Box {
+                        Button(
+                            onClick = { chooserExpanded = true },
+                            modifier = Modifier.testTag("action:select-object"),
+                        ) { Text(stringResource(R.string.garden_map_select_object)) }
+                        DropdownMenu(expanded = chooserExpanded, onDismissRequest = { chooserExpanded = false }) {
+                            overlappingCandidates.forEach { candidate ->
+                                DropdownMenuItem(
+                                    text = { Text(gardenMapObjectLabel(map, candidate)) },
+                                    onClick = {
+                                        requestSelection(PendingSelection(map.id, candidate.key, overlappingCandidates))
+                                    },
+                                    modifier = Modifier.testTag(
+                                        "map:choose-object:${gardenMapObjectTestTag(map, candidate).removePrefix("map:object:")}",
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth().testTag("map:objects"),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(stringResource(R.string.garden_map_objects), style = MaterialTheme.typography.titleSmall)
+                    selectableObjects.forEach { item ->
+                        val isSelected = if (multiMode) item.key in multiKeys else item.key == selectedObjectKey
+                        Button(
+                            onClick = {
+                                requestSelection(PendingSelection(map.id, item.key, emptyList()))
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer
+                                else MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSecondaryContainer,
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                                .testTag(gardenMapObjectTestTag(map, item))
+                                .semantics { selected = isSelected },
+                        ) { Text(gardenMapObjectLabel(map, item)) }
+                    }
+                }
                 if (map.plantings.any { it.guidance != null }) {
                     Text(stringResource(R.string.guidance_legend), modifier = Modifier.testTag("map:guidance-legend"))
                 }
@@ -195,6 +937,1117 @@ fun GardenMapsScreen(
             if (map.beds.isNotEmpty()) {
                 PlantingsEditor(map, onPlantingAdded, onPlantingChanged, onGuidanceChanged, onGroupAdded, onGroupChanged, onGroupGuidanceChanged)
             }
+            }
+
+            if (placementKind == null && !wideInspector && selectedObject != null && currentDraft != null) {
+                ModalBottomSheet(
+                    onDismissRequest = { requestSelection(PendingSelection(map.id, "", emptyList())) },
+                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
+                    modifier = Modifier.testTag("inspector:sheet"),
+                ) {
+                    GardenMapInspectorPanel(
+                        map = map,
+                        maps = maps,
+                        selection = selectedObject,
+                        draft = currentDraft,
+                        canUndo = canUndoMapEdit,
+                        canRedo = canRedoMapEdit,
+                        onDraftChanged = { inspectorDraft = it },
+                        onApply = ::applyVisibleInspectorDraft,
+                        onDiscard = ::discardVisibleInspectorDraft,
+                        onUndo = ::undoMapEdit,
+                        onRedo = ::redoMapEdit,
+                        onGroupMemberEdit = ::editGroupMember,
+                        onDelete = { pendingDeletion = PendingDeletion(map, setOf(selectedObject)) },
+                        onMoveToBed = ::startTransfer,
+                        onGroupReset = { onGroupReset(map.id, selectedObject.id) },
+                        onDuplicate = { startDuplicate(setOf(selectedObject)) },
+                        onSelectObject = { requestSelection(PendingSelection(map.id, it.key, emptyList())) },
+                        onSelectMap = { requestSelection(PendingSelection(it.id, "", emptyList())) },
+                        onClose = { requestSelection(PendingSelection(map.id, "", emptyList())) },
+                        modifier = Modifier,
+                    )
+                }
+            }
+
+            pendingDeletion?.takeIf { it.map.id == map.id }?.let { pending ->
+                val targets = pending.selection.map { it.moveTarget() }.toSet()
+                val affected = pending.map.deletionSelection(targets)
+                val affectedObjects = pending.map.selectableObjects().filter {
+                    when (it.kind) {
+                        GardenMapObjectKind.GROWING_AREA -> affected.growingArea
+                        GardenMapObjectKind.BED -> it.id in affected.bedIds
+                        GardenMapObjectKind.PLANTING_GROUP -> it.id in affected.groupIds
+                        GardenMapObjectKind.PLANTING -> it.id in affected.plantingIds
+                    }
+                }
+                AlertDialog(
+                    onDismissRequest = { pendingDeletion = null },
+                    title = { Text(stringResource(R.string.garden_map_delete_title)) },
+                    text = {
+                        Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())
+                            .testTag("dialog:delete:contents").semantics(mergeDescendants = true) {}) {
+                            Text(stringResource(R.string.garden_map_delete_message))
+                            affectedObjects.forEach { Text("• ${gardenMapObjectLabel(pending.map, it)}") }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            val applied = onApplyMapEdit(map.id) { current ->
+                                require(current == pending.map)
+                                current.deleteSelection(targets)
+                            }
+                            pendingDeletion = null
+                            geometryError = !applied
+                            if (applied) {
+                                selectedObjectKey = pending.returnGroupId?.let {
+                                    GardenMapObjectReference(GardenMapObjectKind.PLANTING_GROUP, it).key
+                                }.orEmpty()
+                                inspectorDraft = null
+                                multiKeys = emptySet()
+                                overlappingCandidates = emptyList()
+                            }
+                        }, modifier = Modifier.testTag("dialog:delete:confirm")) {
+                            Text(stringResource(R.string.garden_map_delete))
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { pendingDeletion = null },
+                            modifier = Modifier.testTag("dialog:delete:cancel")) {
+                            Text(stringResource(R.string.garden_map_cancel))
+                        }
+                    },
+                    modifier = Modifier.testTag("dialog:delete"),
+                )
+            }
+        }
+
+        pendingSelection?.let {
+            AlertDialog(
+                onDismissRequest = { pendingSelection = null },
+                title = { Text(stringResource(R.string.garden_map_draft_title)) },
+                text = { Text(stringResource(R.string.garden_map_draft_message)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = { resolvePendingSelection(apply = true) },
+                        modifier = Modifier.testTag("dialog:draft:apply"),
+                    ) {
+                        Text(stringResource(R.string.garden_map_draft_apply))
+                    }
+                },
+                dismissButton = {
+                    Row {
+                        TextButton(
+                            onClick = { resolvePendingSelection(apply = false) },
+                            modifier = Modifier.testTag("dialog:draft:discard"),
+                        ) {
+                            Text(stringResource(R.string.garden_map_draft_discard))
+                        }
+                        TextButton(
+                            onClick = { pendingSelection = null },
+                            modifier = Modifier.testTag("dialog:draft:stay"),
+                        ) {
+                            Text(stringResource(R.string.garden_map_draft_stay))
+                        }
+                    }
+                },
+                modifier = Modifier.testTag("dialog:inspector-draft"),
+            )
+        }
+        pendingCapacity?.let { (positions, confirm) ->
+            CapacityConfirmation(positions, onCancel = { pendingCapacity = null }, onConfirm = {
+                pendingCapacity = null
+                confirm()
+            })
+        }
+    }
+}
+
+@Composable
+private fun DuplicatePlacement(
+    map: GardenMap,
+    targets: Set<GardenMapObjectReference>,
+    viewport: GardenMapCanvasViewport,
+    onViewportChanged: (GardenMapCanvasViewport) -> Unit,
+    onValidate: (GardenMap) -> Boolean,
+    onCancel: () -> Unit,
+    onFinish: (Double, Double) -> Boolean,
+) {
+    val locale = currentLocale()
+    val units = map.displayUnits
+    val bounds = targets.mapNotNull { target ->
+        map.boundsForSelection(target) ?: map.plantingGroups.firstOrNull { it.id == target.id }?.origin?.let {
+            GardenMapWorldBounds(it.xMeters, it.yMeters, it.xMeters, it.yMeters)
+        }
+    }
+    val anchorX = bounds.minOf { it.minX }
+    val anchorY = bounds.minOf { it.minY }
+    var x by remember { mutableStateOf("") }
+    var y by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf(false) }
+    val dx = parseNumber(x)?.let { units.toMeters(it) - anchorX }
+    val dy = parseNumber(y)?.let { units.toMeters(it) - anchorY }
+    val preview = remember(map, targets, dx, dy) {
+        if (dx == null || dy == null) null else runCatching {
+            map.duplicateSelection(targets.map { it.moveTarget() }.toSet(), dx, dy)
+        }.getOrNull()
+    }
+    val valid = preview != null && onValidate(preview)
+    Text(stringResource(R.string.duplicate_destination), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.placement_tap_position))
+    val selectedBeds = targets.filter { it.kind == GardenMapObjectKind.BED }.map { it.id }.toSet()
+    val selectedGroups = targets.filter { it.kind == GardenMapObjectKind.PLANTING_GROUP }.map { it.id }.toSet()
+    if (map.plantingGroups.any { group ->
+            group.id !in selectedGroups && group.bedId !in selectedBeds &&
+                targets.any { it.kind == GardenMapObjectKind.PLANTING && it.id in group.memberIds }
+        }) {
+        Text(stringResource(R.string.duplicate_group_member_note))
+    }
+    if (error || (dx != null && dy != null && !valid)) {
+        Text(stringResource(R.string.garden_map_invalid_geometry), color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.testTag("message:placement-invalid"))
+    }
+    val copiedObjects = preview?.selectableObjects()?.toSet().orEmpty() - map.selectableObjects().toSet()
+    val warnings = preview?.plantings?.filter { planting -> map.plantings.none { it.id == planting.id } }
+        ?.flatMap { preview.plantingWarnings(it.id) }?.toSet().orEmpty()
+    if (PlantingWarning.OUTSIDE_BED in warnings) Text(stringResource(R.string.planting_outside))
+    if (PlantingWarning.OVERLAP in warnings) Text(stringResource(R.string.planting_overlap))
+    GardenMapPreview(
+        map = preview ?: map, viewport = viewport, selectedObject = null, onCanvasSizeChanged = {},
+        additionalHighlights = copiedObjects,
+        onTap = { position, size ->
+            val point = viewport.canvasToWorld(position, size)
+            x = formatMapNumber(point.xMeters, units, locale)
+            y = formatMapNumber(point.yMeters, units, locale)
+        },
+        onViewportChanged = onViewportChanged,
+        modifier = Modifier.fillMaxWidth().height(220.dp).testTag("placement:canvas"),
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(x, { x = it; error = false },
+            label = { Text(stringResource(R.string.duplicate_x, units.unitLabel())) },
+            modifier = Modifier.weight(1f).testTag("field:duplicate-x"), singleLine = true)
+        OutlinedTextField(y, { y = it; error = false },
+            label = { Text(stringResource(R.string.duplicate_y, units.unitLabel())) },
+            modifier = Modifier.weight(1f).testTag("field:duplicate-y"), singleLine = true)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = onCancel, modifier = Modifier.testTag("action:placement-cancel")) {
+            Text(stringResource(R.string.garden_map_cancel))
+        }
+        Button(onClick = { error = !onFinish(requireNotNull(dx), requireNotNull(dy)) },
+            enabled = valid, modifier = Modifier.testTag("action:placement-finish")) {
+            Text(stringResource(R.string.placement_finish))
+        }
+    }
+}
+
+@Composable
+private fun BedTransferPlacement(
+    map: GardenMap,
+    selection: GardenMapObjectReference,
+    onValidate: (GardenMap) -> Boolean,
+    viewport: GardenMapCanvasViewport,
+    onViewportChanged: (GardenMapCanvasViewport) -> Unit,
+    onCancel: () -> Unit,
+    onFinish: (GardenMap) -> Boolean,
+) {
+    val target = selection.moveTarget()
+    val sourceBedId: UUID
+    val origin: GardenPoint
+    when (target) {
+        is GardenMapMoveTarget.Planting -> {
+            val planting = map.plantings.first { it.id == target.id }
+            sourceBedId = planting.bedId
+            origin = planting.center
+        }
+        is GardenMapMoveTarget.Group -> {
+            val group = map.plantingGroups.first { it.id == target.id }
+            sourceBedId = group.bedId
+            origin = group.origin
+        }
+        else -> return
+    }
+    val units = map.displayUnits
+    val locale = currentLocale()
+    var bedId by remember { mutableStateOf<UUID?>(null) }
+    var expanded by remember { mutableStateOf(false) }
+    val initialX = remember { formatMapNumber(origin.xMeters, units, locale) }
+    val initialY = remember { formatMapNumber(origin.yMeters, units, locale) }
+    var x by remember { mutableStateOf(initialX) }
+    var y by remember { mutableStateOf(initialY) }
+    var error by remember { mutableStateOf(false) }
+    val preview = runCatching {
+        map.transferToBed(target, requireNotNull(bedId), GardenPoint(
+            if (x == initialX) origin.xMeters else units.toMeters(requireNotNull(parseNumber(x))),
+            if (y == initialY) origin.yMeters else units.toMeters(requireNotNull(parseNumber(y))),
+        ))
+    }.getOrNull()
+    val invalid = preview != null && !onValidate(preview)
+    val changed = preview?.plantings?.filter { planting ->
+        map.plantings.firstOrNull { it.id == planting.id } != planting
+    }.orEmpty()
+    val warnings = changed.flatMap { preview!!.plantingWarnings(it.id) }.toSet()
+    Text(stringResource(R.string.move_to_bed), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.placement_tap_position))
+    if (PlantingWarning.OUTSIDE_BED in warnings) Text(stringResource(R.string.planting_outside),
+        modifier = Modifier.testTag("message:transfer-outside"))
+    if (PlantingWarning.OVERLAP in warnings) Text(stringResource(R.string.planting_overlap),
+        modifier = Modifier.testTag("message:transfer-overlap"))
+    if (error || invalid) Text(stringResource(R.string.planting_invalid), color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.testTag("message:placement-invalid"))
+    GardenMapPreview(
+        map = preview ?: map,
+        viewport = viewport,
+        selectedObject = selection,
+        onCanvasSizeChanged = {},
+        onTap = { position, size ->
+            val point = viewport.canvasToWorld(position, size)
+            x = formatMapNumber(point.xMeters, units, locale)
+            y = formatMapNumber(point.yMeters, units, locale)
+            error = false
+        },
+        onViewportChanged = onViewportChanged,
+        modifier = Modifier.fillMaxWidth().height(220.dp).testTag("placement:canvas"),
+    )
+    Box {
+        Button(onClick = { expanded = true }, modifier = Modifier.testTag("action:placement-bed")) {
+            Text(map.beds.firstOrNull { it.id == bedId }?.name ?: stringResource(R.string.placement_choose_bed))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            map.beds.filter { it.id != sourceBedId }.forEach { bed ->
+                DropdownMenuItem(text = { Text(bed.name) }, onClick = { bedId = bed.id; expanded = false },
+                    modifier = Modifier.testTag("placement:bed:${bed.name}"))
+            }
+        }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(x, { x = it; error = false }, label = { Text(stringResource(R.string.planting_x, units.unitLabel())) },
+            modifier = Modifier.weight(1f).testTag("field:placement-x"), singleLine = true)
+        OutlinedTextField(y, { y = it; error = false }, label = { Text(stringResource(R.string.planting_y, units.unitLabel())) },
+            modifier = Modifier.weight(1f).testTag("field:placement-y"), singleLine = true)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = onCancel, modifier = Modifier.testTag("action:placement-cancel")) {
+            Text(stringResource(R.string.garden_map_cancel))
+        }
+        Button(onClick = { error = preview == null || invalid || !onFinish(preview) },
+            enabled = preview != null, modifier = Modifier.testTag("action:placement-finish")) {
+            Text(stringResource(R.string.placement_finish))
+        }
+    }
+}
+
+@Composable
+private fun PlantingPlacementEditor(
+    map: GardenMap, groupMode: Boolean, onCancel: () -> Unit,
+    onValidate: (GardenMap) -> Boolean,
+    viewport: GardenMapCanvasViewport, onViewportChanged: (GardenMapCanvasViewport) -> Unit,
+    onFinish: (PlantingGroup?, List<Planting>) -> Boolean,
+) {
+    val units = map.displayUnits
+    val locale = currentLocale()
+    var bedId by remember { mutableStateOf<UUID?>(null) }
+    var cropId by remember { mutableStateOf<CropId?>(null) }
+    var bedExpanded by remember { mutableStateOf(false) }
+    var cropExpanded by remember { mutableStateOf(false) }
+    var x by remember { mutableStateOf("") }
+    var y by remember { mutableStateOf("") }
+    var width by remember { mutableStateOf("") }
+    var height by remember { mutableStateOf("") }
+    var count by remember { mutableStateOf("") }
+    var columns by remember { mutableStateOf("") }
+    var inRow by remember { mutableStateOf("") }
+    var betweenRows by remember { mutableStateOf("") }
+    var orientation by remember { mutableStateOf("0") }
+    var grid by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf(false) }
+    val id = remember { UUID.randomUUID() }
+    val groupId = remember { UUID.randomUUID() }
+    val memberIds = remember(count) {
+        count.toIntOrNull()?.takeIf { it in 1..1000 }?.let { n -> List(n) { UUID.randomUUID() } }.orEmpty()
+    }
+    val planting = runCatching {
+        Planting(id, requireNotNull(bedId), requireNotNull(cropId),
+            GardenPoint(units.toMeters(requireNotNull(parseNumber(x))), units.toMeters(requireNotNull(parseNumber(y)))),
+            units.toMeters(requireNotNull(parseNumber(width))), units.toMeters(requireNotNull(parseNumber(height))))
+    }.getOrNull()
+    val group = if (groupMode) runCatching {
+        val base = requireNotNull(planting)
+        val n = requireNotNull(count.toIntOrNull())
+        val cols = if (grid) requireNotNull(columns.toIntOrNull()) else n
+        if (grid) require(cols < n)
+        PlantingGroup(groupId, base.bedId, base.cropId, base.center, n, cols,
+            units.toMeters(requireNotNull(parseNumber(inRow))),
+            if (grid) units.toMeters(requireNotNull(parseNumber(betweenRows))) else null,
+            requireNotNull(parseNumber(orientation)), base.widthMeters, base.heightMeters, memberIds)
+    }.getOrNull() else null
+    val members = when {
+        group != null -> group.memberIds.mapIndexed { index, memberId ->
+            Planting(memberId, group.bedId, group.cropId, group.position(index), group.widthMeters, group.heightMeters,
+                guidanceOffsetDegrees = group.orientationDegrees)
+        }
+        !groupMode && planting != null -> listOf(planting)
+        else -> emptyList()
+    }
+    val preview = map.copy(plantings = map.plantings + members, plantingGroups = map.plantingGroups + listOfNotNull(group))
+    val invalidPreview = members.isNotEmpty() && !onValidate(preview)
+    val warnings = members.flatMap { preview.plantingWarnings(it.id) }.toSet()
+    LaunchedEffect(preview) { error = false }
+    Text(stringResource(if (groupMode) R.string.group_create else R.string.placement_planting), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.placement_tap_position))
+    if (PlantingWarning.OUTSIDE_BED in warnings) Text(stringResource(R.string.planting_outside))
+    if (PlantingWarning.OVERLAP in warnings) Text(stringResource(R.string.planting_overlap))
+    if (error || invalidPreview) Text(stringResource(R.string.planting_invalid), color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.testTag("message:placement-invalid"))
+    GardenMapPreview(
+        map = preview,
+        viewport = viewport,
+        selectedObject = when {
+            group != null -> GardenMapObjectReference(GardenMapObjectKind.PLANTING_GROUP, group.id)
+            !groupMode && planting != null -> GardenMapObjectReference(GardenMapObjectKind.PLANTING, planting.id)
+            else -> null
+        },
+        onCanvasSizeChanged = {},
+        onTap = { position, size ->
+            val point = viewport.canvasToWorld(position, size)
+            x = formatMapNumber(point.xMeters, units, locale)
+            y = formatMapNumber(point.yMeters, units, locale)
+        },
+        onViewportChanged = onViewportChanged,
+        placementVertices = listOfNotNull(runCatching {
+            GardenPoint(units.toMeters(requireNotNull(parseNumber(x))), units.toMeters(requireNotNull(parseNumber(y))))
+        }.getOrNull()),
+        modifier = Modifier.fillMaxWidth().height(220.dp).testTag("placement:canvas"),
+    )
+    Box {
+        Button(onClick = { bedExpanded = true }, modifier = Modifier.testTag("action:placement-bed")) {
+            Text(map.beds.firstOrNull { it.id == bedId }?.name ?: stringResource(R.string.placement_choose_bed))
+        }
+        DropdownMenu(expanded = bedExpanded, onDismissRequest = { bedExpanded = false }) {
+            map.beds.forEach { bed ->
+                DropdownMenuItem(text = { Text(bed.name) }, onClick = { bedId = bed.id; bedExpanded = false },
+                    modifier = Modifier.testTag("placement:bed:${bed.name}"))
+            }
+        }
+    }
+    Box {
+        Button(onClick = { cropExpanded = true }, modifier = Modifier.testTag("action:placement-crop")) {
+            Text(cropId?.let { stringResource(cropNameRes(it)) } ?: stringResource(R.string.planting_choose_crop))
+        }
+        DropdownMenu(expanded = cropExpanded, onDismissRequest = { cropExpanded = false },
+            modifier = Modifier.testTag("placement:crop-menu")) {
+            CropCatalog.crops.forEach { crop ->
+                DropdownMenuItem(text = { Text(stringResource(cropNameRes(crop.id))) },
+                    onClick = { cropId = crop.id; cropExpanded = false },
+                    modifier = Modifier.testTag("placement:crop:${crop.id.value}"))
+            }
+        }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(x, { x = it }, label = { Text(stringResource(R.string.planting_x, units.unitLabel())) },
+            modifier = Modifier.weight(1f).testTag("field:placement-x"), singleLine = true)
+        OutlinedTextField(y, { y = it }, label = { Text(stringResource(R.string.planting_y, units.unitLabel())) },
+            modifier = Modifier.weight(1f).testTag("field:placement-y"), singleLine = true)
+    }
+    DimensionInputs(width, { width = it }, height, { height = it }, units, "placement")
+    if (groupMode) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { grid = false }, enabled = grid, modifier = Modifier.testTag("action:placement-row")) {
+                Text(stringResource(R.string.group_row))
+            }
+            Button(onClick = { grid = true }, enabled = !grid, modifier = Modifier.testTag("action:placement-grid")) {
+                Text(stringResource(R.string.group_grid))
+            }
+        }
+        OutlinedTextField(count, { count = it }, label = { Text(stringResource(R.string.group_count)) },
+            modifier = Modifier.fillMaxWidth().testTag("field:placement-count"), singleLine = true)
+        if (grid) OutlinedTextField(columns, { columns = it }, label = { Text(stringResource(R.string.group_columns)) },
+            modifier = Modifier.fillMaxWidth().testTag("field:placement-columns"), singleLine = true)
+        OutlinedTextField(inRow, { inRow = it }, label = { Text(stringResource(R.string.guidance_in_row, units.unitLabel())) },
+            modifier = Modifier.fillMaxWidth().testTag("field:placement-in-row"), singleLine = true)
+        if (grid) OutlinedTextField(betweenRows, { betweenRows = it }, label = { Text(stringResource(R.string.guidance_between_rows, units.unitLabel())) },
+            modifier = Modifier.fillMaxWidth().testTag("field:placement-between-rows"), singleLine = true)
+        OutlinedTextField(orientation, { orientation = it }, label = { Text(stringResource(R.string.group_orientation)) },
+            modifier = Modifier.fillMaxWidth().testTag("field:placement-orientation"), singleLine = true)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = onCancel, modifier = Modifier.testTag("action:placement-cancel")) {
+            Text(stringResource(R.string.garden_map_cancel))
+        }
+        Button(onClick = { error = !onFinish(group, members) },
+            enabled = if (groupMode) group != null else planting != null,
+            modifier = Modifier.testTag("action:placement-finish")) { Text(stringResource(R.string.placement_finish)) }
+    }
+}
+
+@Composable
+private fun GrowingAreaPlacement(
+    map: GardenMap, polygonMode: Boolean, bedMode: Boolean,
+    onValidate: (GardenMap) -> Boolean,
+    viewport: GardenMapCanvasViewport, onViewportChanged: (GardenMapCanvasViewport) -> Unit,
+    onCancel: () -> Unit, onFinish: (GardenPolygon, String) -> Boolean,
+) {
+    val units = map.displayUnits
+    val locale = currentLocale()
+    var x by remember { mutableStateOf("0") }
+    var y by remember { mutableStateOf("0") }
+    var width by remember { mutableStateOf(if (bedMode) "1" else "4") }
+    var height by remember { mutableStateOf(if (bedMode) "1" else "3") }
+    var name by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf(false) }
+    var vertices by remember { mutableStateOf(emptyList<GardenPoint>()) }
+    val previewBedId = remember { UUID.randomUUID() }
+    val polygon = runCatching {
+        if (polygonMode) GardenPolygon(vertices) else GardenPolygon.rectangle(
+            units.toMeters(requireNotNull(parseNumber(width))),
+            units.toMeters(requireNotNull(parseNumber(height))),
+            units.toMeters(requireNotNull(parseNumber(x))),
+            units.toMeters(requireNotNull(parseNumber(y))),
+        )
+    }.getOrNull()
+    val title = when {
+        bedMode && polygonMode -> R.string.placement_bed_polygon
+        bedMode -> R.string.placement_bed_rectangle
+        polygonMode -> R.string.placement_area_polygon
+        else -> R.string.placement_area_rectangle
+    }
+    val preview = if (bedMode && polygon != null) {
+        map.copy(beds = map.beds + GardenBed(previewBedId, name, polygon))
+    } else if (bedMode) map else map.copy(growingArea = polygon)
+    val invalidPreview = (!polygonMode && polygon == null) ||
+        (polygonMode && vertices.size >= 3 && polygon == null) ||
+        (polygon != null && !onValidate(preview))
+    LaunchedEffect(preview, vertices, width, height, x, y) { error = false }
+    Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(if (polygonMode) R.string.placement_tap_vertices else R.string.placement_tap_position))
+    if (error || invalidPreview) Text(stringResource(R.string.garden_map_invalid_geometry), color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.testTag("message:placement-invalid"))
+    GardenMapPreview(
+        map = preview,
+        viewport = viewport,
+        selectedObject = if (polygon == null) null else if (bedMode) {
+            GardenMapObjectReference(GardenMapObjectKind.BED, previewBedId)
+        } else GardenMapObjectReference(GardenMapObjectKind.GROWING_AREA, map.id),
+        onCanvasSizeChanged = {},
+        onTap = { position, size ->
+            val point = viewport.canvasToWorld(position, size)
+            if (polygonMode) vertices = vertices + point else {
+                x = formatMapNumber(point.xMeters, units, locale)
+                y = formatMapNumber(point.yMeters, units, locale)
+            }
+        },
+        onViewportChanged = onViewportChanged,
+        placementVertices = if (polygonMode) vertices else emptyList(),
+        modifier = Modifier.fillMaxWidth().height(220.dp).testTag("placement:canvas"),
+    )
+    if (bedMode) {
+        OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.garden_map_bed_name)) },
+            modifier = Modifier.fillMaxWidth().testTag("field:placement-name"), singleLine = true)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(x, { x = it }, label = { Text(stringResource(R.string.planting_x, units.unitLabel())) },
+            modifier = Modifier.weight(1f).testTag("field:placement-x"), singleLine = true)
+        OutlinedTextField(y, { y = it }, label = { Text(stringResource(R.string.planting_y, units.unitLabel())) },
+            modifier = Modifier.weight(1f).testTag("field:placement-y"), singleLine = true)
+    }
+    if (polygonMode) {
+        Button(onClick = {
+            val px = parseNumber(x)
+            val py = parseNumber(y)
+            if (px != null && py != null) vertices = vertices + GardenPoint(units.toMeters(px), units.toMeters(py))
+        }, enabled = parseNumber(x) != null && parseNumber(y) != null,
+            modifier = Modifier.testTag("action:placement-add-vertex")) {
+            Text(stringResource(R.string.placement_add_vertex))
+        }
+    } else {
+        DimensionInputs(width, { width = it }, height, { height = it }, units, "placement")
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = onCancel, modifier = Modifier.testTag("action:placement-cancel")) {
+            Text(stringResource(R.string.garden_map_cancel))
+        }
+        Button(onClick = { error = polygon == null || !onFinish(polygon, name) },
+            enabled = polygon != null && (!bedMode || name.isNotBlank()),
+            modifier = Modifier.testTag("action:placement-finish")) {
+            Text(stringResource(R.string.placement_finish))
+        }
+    }
+}
+
+private data class InspectorDraft(
+    val mapId: UUID,
+    val objectKey: String,
+    val original: Map<String, String>,
+    val values: Map<String, String>,
+    val invalid: Boolean = false,
+) {
+    val isDirty: Boolean get() = original != values
+}
+
+private data class PendingSelection(
+    val mapId: UUID,
+    val objectKey: String,
+    val candidates: List<GardenMapObjectReference>,
+    val afterResolution: (() -> Unit)? = null,
+)
+
+private data class PendingDeletion(
+    val map: GardenMap,
+    val selection: Set<GardenMapObjectReference>,
+    val returnGroupId: UUID? = null,
+)
+
+private fun GardenMap.objectSnapshot(selection: GardenMapObjectReference): Any? = when (selection.kind) {
+    GardenMapObjectKind.GROWING_AREA -> growingArea
+    GardenMapObjectKind.BED -> beds.firstOrNull { it.id == selection.id }
+    GardenMapObjectKind.PLANTING -> plantings.firstOrNull { it.id == selection.id }
+    GardenMapObjectKind.PLANTING_GROUP -> plantingGroups.firstOrNull { it.id == selection.id }
+}
+
+private fun createInspectorDraft(
+    map: GardenMap,
+    selection: GardenMapObjectReference,
+    locale: Locale,
+): InspectorDraft? {
+    val values = when (selection.kind) {
+        GardenMapObjectKind.GROWING_AREA -> map.growingArea?.let { boundaryValues(it, map.displayUnits, locale) }
+        GardenMapObjectKind.BED -> map.beds.firstOrNull { it.id == selection.id }?.polygon?.let {
+            boundaryValues(it, map.displayUnits, locale)
+        }
+        GardenMapObjectKind.PLANTING -> map.plantings.firstOrNull { it.id == selection.id }?.let {
+            linkedMapOf(
+                "x" to formatMapNumber(it.center.xMeters, map.displayUnits, locale),
+                "y" to formatMapNumber(it.center.yMeters, map.displayUnits, locale),
+                "width" to formatMapNumber(it.widthMeters, map.displayUnits, locale),
+                "height" to formatMapNumber(it.heightMeters, map.displayUnits, locale),
+                "orientation" to it.orientationDegrees.toString().replace('.', java.text.DecimalFormatSymbols.getInstance(locale).decimalSeparator),
+            )
+        }
+        GardenMapObjectKind.PLANTING_GROUP -> map.plantingGroups.firstOrNull { it.id == selection.id }?.let {
+            linkedMapOf(
+                "x" to formatMapNumber(it.origin.xMeters, map.displayUnits, locale),
+                "y" to formatMapNumber(it.origin.yMeters, map.displayUnits, locale),
+                "count" to it.count.toString(),
+                "columns" to it.columns.toString(),
+                "in-row" to formatMapNumber(it.inRowMeters, map.displayUnits, locale),
+                "between-rows" to formatMapNumber(it.betweenRowsMeters, map.displayUnits, locale),
+                "orientation" to it.orientationDegrees.toString().replace('.', java.text.DecimalFormatSymbols.getInstance(locale).decimalSeparator),
+            )
+        }
+    } ?: return null
+    return InspectorDraft(map.id, selection.key, values, values)
+}
+
+private fun boundaryValues(polygon: GardenPolygon, units: GardenMapUnits, locale: Locale): Map<String, String> {
+    val minX = polygon.vertices.minOf { it.xMeters }
+    val maxX = polygon.vertices.maxOf { it.xMeters }
+    val minY = polygon.vertices.minOf { it.yMeters }
+    val maxY = polygon.vertices.maxOf { it.yMeters }
+    return linkedMapOf(
+        "x" to formatMapNumber(minX, units, locale),
+        "y" to formatMapNumber(minY, units, locale),
+        "width" to formatMapNumber(maxX - minX, units, locale),
+        "height" to formatMapNumber(maxY - minY, units, locale),
+        "vertex-count" to polygon.vertices.size.toString(),
+    ).apply {
+        polygon.vertices.forEachIndexed { index, point ->
+            put("vertex-$index-x", formatMapNumber(point.xMeters, units, locale))
+            put("vertex-$index-y", formatMapNumber(point.yMeters, units, locale))
+            put("vertex-$index-source", index.toString())
+            put("edge-$index-dx", "0")
+            put("edge-$index-dy", "0")
+        }
+    }
+}
+
+private fun GardenPolygon.withInspectorVertices(draft: InspectorDraft, units: GardenMapUnits): GardenPolygon {
+    val count = requireNotNull(draft.values["vertex-count"]?.toIntOrNull())
+    val changed = draft.values.filterKeys { it.startsWith("vertex-") } != draft.original.filterKeys { it.startsWith("vertex-") }
+    if (!changed) return this
+    return GardenPolygon((0 until count).map { draft.vertexPoint(it, this, units) })
+}
+
+private fun InspectorDraft.vertexPoint(index: Int, polygon: GardenPolygon, units: GardenMapUnits): GardenPoint {
+    val source = values["vertex-$index-source"]?.toIntOrNull()
+    val old = source?.let(polygon.vertices::getOrNull)
+    fun coordinate(axis: String, previous: Double?): Double {
+        val key = "vertex-$index-$axis"
+        return if (previous != null && values[key] == original["vertex-$source-$axis"]) previous
+        else units.toMeters(requireNotNull(values[key]?.let(::parseNumber)))
+    }
+    return GardenPoint(coordinate("x", old?.xMeters), coordinate("y", old?.yMeters))
+}
+
+private fun preciseDisplayNumber(meters: Double, units: GardenMapUnits, locale: Locale): String =
+    java.math.BigDecimal.valueOf(units.toDisplay(meters)).stripTrailingZeros().toPlainString()
+        .replace('.', java.text.DecimalFormatSymbols.getInstance(locale).decimalSeparator)
+
+private fun InspectorDraft.withVertexRows(rows: List<Map<String, String>>): InspectorDraft {
+    val updated = values.filterKeys { !it.startsWith("vertex-") && !it.startsWith("edge-") }.toMutableMap()
+    updated["vertex-count"] = rows.size.toString()
+    rows.forEachIndexed { index, row ->
+        row.forEach { (key, value) -> updated["vertex-$index-$key"] = value }
+        listOf("dx", "dy").forEach { axis ->
+            updated["edge-$index-$axis"] = values["edge-$index-$axis"] ?: "0"
+        }
+    }
+    return copy(values = updated, invalid = false)
+}
+
+private fun InspectorDraft.vertexRows(): List<Map<String, String>> =
+    (0 until (values["vertex-count"]?.toIntOrNull() ?: 0)).map { index ->
+        listOf("x", "y", "source").associateWith { values["vertex-$index-$it"].orEmpty() }
+    }
+
+private fun InspectorDraft.edgeOffsetsAreClear(): Boolean =
+    values.filterKeys { it.startsWith("edge-") }.values.all { parseNumber(it) == 0.0 }
+
+private fun applyInspectorDraft(
+    map: GardenMap,
+    selection: GardenMapObjectReference,
+    draft: InspectorDraft,
+    applyMapEdit: (UUID, (GardenMap) -> GardenMap) -> Boolean,
+    applyGroupEdit: (UUID, PlantingGroup) -> Boolean,
+): Boolean {
+    val numbers = draft.values.mapValues { (_, value) -> parseNumber(value) }
+    fun number(key: String) = requireNotNull(numbers[key]) { "Enter a valid number." }
+    fun meters(key: String) = map.displayUnits.toMeters(number(key))
+    return runCatching {
+        if (selection.kind == GardenMapObjectKind.GROWING_AREA || selection.kind == GardenMapObjectKind.BED) {
+            require(draft.edgeOffsetsAreClear())
+        }
+        when (selection.kind) {
+            GardenMapObjectKind.GROWING_AREA -> {
+                val polygon = requireNotNull(map.growingArea)
+                val bounds = GardenMapWorldBounds.of(polygon)
+                val dx = if (draft.values["x"] != draft.original["x"]) meters("x") - bounds.minX else 0.0
+                val dy = if (draft.values["y"] != draft.original["y"]) meters("y") - bounds.minY else 0.0
+                applyMapEdit(map.id) { current ->
+                    val moved = current.translate(selection.moveTarget(), dx, dy)
+                    val edited = polygon.withInspectorVertices(draft, map.displayUnits)
+                    val boundary = GardenPolygon(edited.vertices.map { GardenPoint(it.xMeters + dx, it.yMeters + dy) })
+                    val changed = if (draft.values["width"] != draft.original["width"] || draft.values["height"] != draft.original["height"]) {
+                        boundary.withInspectorBounds(
+                            bounds.minX + dx, bounds.minY + dy,
+                            if (draft.values["width"] != draft.original["width"]) meters("width") else bounds.maxX - bounds.minX,
+                            if (draft.values["height"] != draft.original["height"]) meters("height") else bounds.maxY - bounds.minY,
+                        )
+                    } else boundary
+                    moved.copy(growingArea = changed)
+                }
+            }
+            GardenMapObjectKind.BED -> {
+                val bed = requireNotNull(map.beds.firstOrNull { it.id == selection.id })
+                val bounds = GardenMapWorldBounds.of(bed.polygon)
+                val dx = if (draft.values["x"] != draft.original["x"]) meters("x") - bounds.minX else 0.0
+                val dy = if (draft.values["y"] != draft.original["y"]) meters("y") - bounds.minY else 0.0
+                applyMapEdit(map.id) { current ->
+                    val moved = current.translate(selection.moveTarget(), dx, dy)
+                    val edited = bed.polygon.withInspectorVertices(draft, map.displayUnits)
+                    val boundary = GardenPolygon(edited.vertices.map { GardenPoint(it.xMeters + dx, it.yMeters + dy) })
+                    moved.copy(beds = moved.beds.map {
+                        if (it.id == bed.id) {
+                            it.copy(polygon = if (draft.values["width"] != draft.original["width"] || draft.values["height"] != draft.original["height"]) boundary.withInspectorBounds(
+                                bounds.minX + dx, bounds.minY + dy,
+                                if (draft.values["width"] != draft.original["width"]) meters("width") else bounds.maxX - bounds.minX,
+                                if (draft.values["height"] != draft.original["height"]) meters("height") else bounds.maxY - bounds.minY,
+                            ) else boundary)
+                        } else it
+                    })
+                }
+            }
+            GardenMapObjectKind.PLANTING -> {
+                val planting = requireNotNull(map.plantings.firstOrNull { it.id == selection.id })
+                val changed = PlantingPlacement(
+                    GardenPoint(
+                        if (draft.values["x"] != draft.original["x"]) meters("x") else planting.center.xMeters,
+                        if (draft.values["y"] != draft.original["y"]) meters("y") else planting.center.yMeters,
+                    ),
+                    if (draft.values["width"] != draft.original["width"]) meters("width") else planting.widthMeters,
+                    if (draft.values["height"] != draft.original["height"]) meters("height") else planting.heightMeters,
+                )
+                applyMapEdit(map.id) { current ->
+                    current.copy(plantings = current.plantings.map {
+                        if (it.id == planting.id) it.copy(
+                            center = changed.center,
+                            widthMeters = changed.widthMeters,
+                            heightMeters = changed.heightMeters,
+                            orientationDegrees = if (draft.values["orientation"] != draft.original["orientation"]) number("orientation") else it.orientationDegrees,
+                        ) else it
+                    })
+                }
+            }
+            GardenMapObjectKind.PLANTING_GROUP -> {
+                val group = requireNotNull(map.plantingGroups.firstOrNull { it.id == selection.id })
+                val changed = group.copy(
+                    origin = GardenPoint(
+                        if (draft.values["x"] != draft.original["x"]) meters("x") else group.origin.xMeters,
+                        if (draft.values["y"] != draft.original["y"]) meters("y") else group.origin.yMeters,
+                    ),
+                    count = requireNotNull(draft.values["count"]?.toIntOrNull()),
+                    columns = requireNotNull(draft.values["columns"]?.toIntOrNull()),
+                    inRowMeters = if (draft.values["in-row"] != draft.original["in-row"]) meters("in-row") else group.inRowMeters,
+                    betweenRowsMeters = if (draft.values["between-rows"] == draft.original["between-rows"]) group.betweenRowsMeters else draft.values["between-rows"]?.takeIf(String::isNotBlank)?.let {
+                        map.displayUnits.toMeters(requireNotNull(parseNumber(it)))
+                    },
+                    orientationDegrees = if (draft.values["orientation"] != draft.original["orientation"]) number("orientation") else group.orientationDegrees,
+                )
+                applyGroupEdit(map.id, changed)
+            }
+        }
+    }.getOrDefault(false)
+}
+
+private fun GardenPolygon.withInspectorBounds(x: Double, y: Double, width: Double, height: Double): GardenPolygon {
+    require(width.isFinite() && width > 0.0 && height.isFinite() && height > 0.0)
+    val minX = vertices.minOf { it.xMeters }
+    val minY = vertices.minOf { it.yMeters }
+    val oldWidth = vertices.maxOf { it.xMeters } - minX
+    val oldHeight = vertices.maxOf { it.yMeters } - minY
+    require(oldWidth > 0.0 && oldHeight > 0.0)
+    return GardenPolygon(vertices.map { point ->
+        GardenPoint(
+            x + (point.xMeters - minX) / oldWidth * width,
+            y + (point.yMeters - minY) / oldHeight * height,
+        )
+    })
+}
+
+@Composable
+private fun GardenMapInspectorPanel(
+    map: GardenMap,
+    maps: List<GardenMap>,
+    selection: GardenMapObjectReference,
+    draft: InspectorDraft,
+    canUndo: Boolean,
+    canRedo: Boolean,
+    onDraftChanged: (InspectorDraft) -> Unit,
+    onApply: () -> Unit,
+    onDiscard: () -> Unit,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
+    onGroupMemberEdit: (Boolean) -> Unit,
+    onDelete: () -> Unit,
+    onMoveToBed: () -> Unit,
+    onGroupReset: () -> Boolean,
+    onDuplicate: () -> Unit,
+    onSelectObject: (GardenMapObjectReference) -> Unit,
+    onSelectMap: (GardenMap) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val units = map.displayUnits
+    val locale = currentLocale()
+    var objectsExpanded by remember(map.id, selection.key) { mutableStateOf(false) }
+    var mapsExpanded by remember(map.id) { mutableStateOf(false) }
+    var confirmReset by remember(map.id, selection.key) { mutableStateOf(false) }
+    val fields = when (selection.kind) {
+        GardenMapObjectKind.GROWING_AREA, GardenMapObjectKind.BED -> listOf(
+            "x" to stringResource(R.string.planting_x, units.unitLabel()),
+            "y" to stringResource(R.string.planting_y, units.unitLabel()),
+            "width" to stringResource(R.string.garden_map_width, units.unitLabel()),
+            "height" to stringResource(R.string.garden_map_height, units.unitLabel()),
+        )
+        GardenMapObjectKind.PLANTING -> listOf(
+            "x" to stringResource(R.string.planting_x, units.unitLabel()),
+            "y" to stringResource(R.string.planting_y, units.unitLabel()),
+            "width" to stringResource(R.string.garden_map_width, units.unitLabel()),
+            "height" to stringResource(R.string.garden_map_height, units.unitLabel()),
+            "orientation" to stringResource(R.string.group_orientation),
+        )
+        GardenMapObjectKind.PLANTING_GROUP -> listOf(
+            "x" to stringResource(R.string.planting_x, units.unitLabel()),
+            "y" to stringResource(R.string.planting_y, units.unitLabel()),
+            "count" to stringResource(R.string.group_count),
+            "columns" to stringResource(R.string.group_columns),
+            "in-row" to stringResource(R.string.guidance_in_row, units.unitLabel()),
+            "between-rows" to stringResource(R.string.guidance_between_rows, units.unitLabel()),
+            "orientation" to stringResource(R.string.group_orientation),
+        )
+    }
+    val valid = inspectorDraftIsValid(selection.kind, draft)
+    Column(
+        modifier = modifier.fillMaxWidth().testTag("inspector:panel").padding(16.dp).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            stringResource(R.string.garden_map_inspector_title, gardenMapObjectLabel(map, selection)),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        val sourceBedId = when (selection.kind) {
+            GardenMapObjectKind.PLANTING -> map.plantings.firstOrNull { it.id == selection.id }
+                ?.takeIf { planting -> map.plantingGroups.none { planting.id in it.memberIds } }?.bedId
+            GardenMapObjectKind.PLANTING_GROUP -> map.plantingGroups.firstOrNull { it.id == selection.id }?.bedId
+            else -> null
+        }
+        if (sourceBedId != null && map.beds.any { it.id != sourceBedId }) {
+            Button(onClick = onMoveToBed, enabled = !draft.isDirty, modifier = Modifier.testTag("action:move-to-bed")) {
+                Text(stringResource(R.string.move_to_bed))
+            }
+        }
+        val isGroupMember = selection.kind == GardenMapObjectKind.PLANTING &&
+            map.plantingGroups.any { selection.id in it.memberIds }
+        if (isGroupMember) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { onGroupMemberEdit(false) }, enabled = !draft.isDirty,
+                    modifier = Modifier.testTag("action:group-member:delete")) {
+                    Text(stringResource(R.string.group_member_delete))
+                }
+                Button(onClick = { onGroupMemberEdit(true) }, enabled = !draft.isDirty,
+                    modifier = Modifier.testTag("action:group-member:detach")) {
+                    Text(stringResource(R.string.group_member_detach))
+                }
+            }
+        }
+        if (confirmReset) {
+            AlertDialog(
+                onDismissRequest = { confirmReset = false },
+                title = { Text(stringResource(R.string.group_reset)) },
+                text = { Text(stringResource(R.string.group_reset_message)) },
+                confirmButton = {
+                    TextButton(onClick = { onGroupReset(); confirmReset = false },
+                        modifier = Modifier.testTag("dialog:group-reset:confirm")) {
+                        Text(stringResource(R.string.group_reset))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmReset = false },
+                        modifier = Modifier.testTag("dialog:group-reset:cancel")) {
+                        Text(stringResource(R.string.garden_map_cancel))
+                    }
+                },
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box {
+                Button(
+                    onClick = { objectsExpanded = true },
+                    modifier = Modifier.testTag("action:inspector:choose-object"),
+                ) { Text(stringResource(R.string.garden_map_switch_object)) }
+                DropdownMenu(expanded = objectsExpanded, onDismissRequest = { objectsExpanded = false }) {
+                    map.selectableObjects().filterNot { it.key == selection.key }.forEach { objectChoice ->
+                        DropdownMenuItem(
+                            text = { Text(gardenMapObjectLabel(map, objectChoice)) },
+                            onClick = {
+                                objectsExpanded = false
+                                onSelectObject(objectChoice)
+                            },
+                            modifier = Modifier.testTag("inspector:object:${gardenMapObjectTestTag(map, objectChoice).removePrefix("map:object:")}"),
+                        )
+                    }
+                }
+            }
+            if (maps.size > 1) {
+                Box {
+                    Button(
+                        onClick = { mapsExpanded = true },
+                        modifier = Modifier.testTag("action:inspector:switch-map"),
+                    ) { Text(stringResource(R.string.garden_map_switch_map)) }
+                    DropdownMenu(expanded = mapsExpanded, onDismissRequest = { mapsExpanded = false }) {
+                        maps.filterNot { it.id == map.id }.forEach { mapChoice ->
+                            DropdownMenuItem(
+                                text = { Text(mapChoice.name) },
+                                onClick = {
+                                    mapsExpanded = false
+                                    onSelectMap(mapChoice)
+                                },
+                                modifier = Modifier.testTag("inspector:map:${mapChoice.name}"),
+                            )
+                        }
+                    }
+                }
+            }
+            TextButton(
+                onClick = onClose,
+                modifier = Modifier.testTag("action:inspector:close"),
+            ) { Text(stringResource(R.string.garden_map_close_inspector)) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = onUndo,
+                enabled = canUndo && !draft.isDirty,
+                modifier = Modifier.testTag("action:map-undo"),
+            ) { Text(stringResource(R.string.garden_map_undo)) }
+            Button(
+                onClick = onRedo,
+                enabled = canRedo && !draft.isDirty,
+                modifier = Modifier.testTag("action:map-redo"),
+            ) { Text(stringResource(R.string.garden_map_redo)) }
+        }
+        fields.forEach { (key, label) ->
+            OutlinedTextField(
+                value = draft.values[key].orEmpty(),
+                onValueChange = { value ->
+                    onDraftChanged(draft.copy(values = draft.values + (key to value), invalid = false))
+                },
+                label = { Text(label) },
+                modifier = Modifier.fillMaxWidth().testTag("field:inspector:$key"),
+                singleLine = true,
+            )
+        }
+        if (selection.kind == GardenMapObjectKind.GROWING_AREA || selection.kind == GardenMapObjectKind.BED) {
+            val count = draft.values["vertex-count"]?.toIntOrNull() ?: 0
+            repeat(count) { index ->
+                listOf("x", "y").forEach { axis ->
+                    val key = "vertex-$index-$axis"
+                    OutlinedTextField(
+                        value = draft.values[key].orEmpty(),
+                        onValueChange = { onDraftChanged(draft.copy(values = draft.values + (key to it), invalid = false)) },
+                        label = { Text(stringResource(if (axis == "x") R.string.boundary_vertex_x else R.string.boundary_vertex_y, index + 1, units.unitLabel())) },
+                        modifier = Modifier.fillMaxWidth().testTag("field:inspector:$key"),
+                        singleLine = true,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            val rows = draft.vertexRows().toMutableList()
+                            val polygon = requireNotNull(map.boundary(selection))
+                            val first = draft.vertexPoint(index, polygon, units)
+                            val next = draft.vertexPoint((index + 1) % rows.size, polygon, units)
+                            val midpoint = mapOf(
+                                "x" to preciseDisplayNumber((first.xMeters + next.xMeters) / 2, units, locale),
+                                "y" to preciseDisplayNumber((first.yMeters + next.yMeters) / 2, units, locale),
+                                "source" to "",
+                            )
+                            rows.add(index + 1, midpoint)
+                            onDraftChanged(draft.withVertexRows(rows))
+                        },
+                        enabled = draft.edgeOffsetsAreClear() && listOf(index, (index + 1) % count).all { i ->
+                            listOf("x", "y").all { axis -> draft.values["vertex-$i-$axis"]?.let(::parseNumber) != null }
+                        },
+                        modifier = Modifier.testTag("action:boundary:add-$index"),
+                    ) { Text(stringResource(R.string.boundary_add_vertex, index + 1)) }
+                    Button(
+                        onClick = {
+                            val rows = draft.vertexRows().toMutableList()
+                            rows.removeAt(index)
+                            onDraftChanged(draft.withVertexRows(rows))
+                        },
+                        enabled = count > 3 && draft.edgeOffsetsAreClear(),
+                        modifier = Modifier.testTag("action:boundary:remove-$index"),
+                    ) { Text(stringResource(R.string.boundary_remove_vertex, index + 1)) }
+                }
+                val offsets = draft.values["edge-$index-dx"].orEmpty() to draft.values["edge-$index-dy"].orEmpty()
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = offsets.first,
+                        onValueChange = { onDraftChanged(draft.copy(values = draft.values + ("edge-$index-dx" to it), invalid = false)) },
+                        label = { Text(stringResource(R.string.boundary_edge_dx, index + 1, units.unitLabel())) },
+                        modifier = Modifier.weight(1f).testTag("field:boundary:edge-$index-dx"),
+                        singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = offsets.second,
+                        onValueChange = { onDraftChanged(draft.copy(values = draft.values + ("edge-$index-dy" to it), invalid = false)) },
+                        label = { Text(stringResource(R.string.boundary_edge_dy, index + 1, units.unitLabel())) },
+                        modifier = Modifier.weight(1f).testTag("field:boundary:edge-$index-dy"),
+                        singleLine = true,
+                    )
+                }
+                val dx = parseNumber(offsets.first)
+                val dy = parseNumber(offsets.second)
+                val endpoints = listOf(index, (index + 1) % count)
+                Button(
+                    onClick = {
+                        val rows = draft.vertexRows().toMutableList()
+                        val polygon = requireNotNull(map.boundary(selection))
+                        endpoints.forEach { endpoint ->
+                            val row = rows[endpoint]
+                            val point = draft.vertexPoint(endpoint, polygon, units)
+                            val x = point.xMeters + units.toMeters(requireNotNull(dx))
+                            val y = point.yMeters + units.toMeters(requireNotNull(dy))
+                            rows[endpoint] = row + mapOf(
+                                "x" to if (dx == 0.0) row.getValue("x") else preciseDisplayNumber(x, units, locale),
+                                "y" to if (dy == 0.0) row.getValue("y") else preciseDisplayNumber(y, units, locale),
+                            )
+                        }
+                        val changed = draft.withVertexRows(rows)
+                        onDraftChanged(changed.copy(values = changed.values + mapOf(
+                            "edge-$index-dx" to "0",
+                            "edge-$index-dy" to "0",
+                        )))
+                    },
+                    enabled = dx != null && dy != null && endpoints.all { i ->
+                        listOf("x", "y").all { axis -> draft.values["vertex-$i-$axis"]?.let(::parseNumber) != null }
+                    },
+                    modifier = Modifier.testTag("action:boundary:move-$index"),
+                ) { Text(stringResource(R.string.boundary_move_edge, index + 1)) }
+            }
+        }
+        if (selection.kind == GardenMapObjectKind.PLANTING_GROUP) {
+            val group = map.plantingGroups.first { it.id == selection.id }
+            Text(stringResource(R.string.group_capacity_value, group.count), Modifier.testTag("group:capacity"))
+            Text(stringResource(R.string.group_active_value, group.memberIds.size), Modifier.testTag("group:active"))
+            val vacancies = (0 until group.count).filterNot { it in group.memberPositions }.map { it + 1 }
+            if (vacancies.isNotEmpty()) {
+                Text(stringResource(R.string.group_vacancies, vacancies.joinToString()), Modifier.testTag("group:vacancies"))
+            }
+            Button(onClick = { confirmReset = true }, enabled = !draft.isDirty,
+                modifier = Modifier.testTag("action:group:reset")) {
+                Text(stringResource(R.string.group_reset))
+            }
+        }
+        if (draft.invalid) {
+            Text(
+                stringResource(R.string.garden_map_invalid_geometry),
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.testTag("message:inspector-invalid"),
+            )
+        }
+        if (!isGroupMember) {
+            Button(onClick = onDelete, enabled = !draft.isDirty,
+                modifier = Modifier.testTag("action:delete-selection")) {
+                Text(stringResource(R.string.garden_map_delete))
+            }
+        }
+        if ((selection.kind == GardenMapObjectKind.GROWING_AREA || selection.kind == GardenMapObjectKind.BED) &&
+            !draft.edgeOffsetsAreClear()) {
+            Text(stringResource(R.string.boundary_finish_edge_offsets))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = onApply,
+                enabled = draft.isDirty && valid,
+                modifier = Modifier.testTag("action:inspector:apply"),
+            ) { Text(stringResource(R.string.garden_map_apply)) }
+            Button(
+                onClick = onDiscard,
+                enabled = draft.isDirty,
+                modifier = Modifier.testTag("action:inspector:discard"),
+            ) { Text(stringResource(R.string.garden_map_cancel)) }
+        }
+        Button(onClick = onDuplicate, enabled = !draft.isDirty,
+            modifier = Modifier.testTag("action:inspector:duplicate")) {
+            Text(stringResource(R.string.duplicate_action))
+        }
+    }
+}
+
+private fun inspectorDraftIsValid(kind: GardenMapObjectKind, draft: InspectorDraft): Boolean {
+    fun number(key: String) = draft.values[key]?.let(::parseNumber)
+    fun positive(key: String) = number(key)?.let { it > 0.0 } == true
+    if (!draft.isDirty || number("x") == null || number("y") == null) return false
+    return when (kind) {
+        GardenMapObjectKind.GROWING_AREA, GardenMapObjectKind.BED -> {
+            val count = draft.values["vertex-count"]?.toIntOrNull() ?: 0
+            positive("width") && positive("height") && count >= 3 &&
+                draft.edgeOffsetsAreClear() &&
+                (0 until count).all { number("vertex-$it-x") != null && number("vertex-$it-y") != null }
+        }
+        GardenMapObjectKind.PLANTING ->
+            positive("width") && positive("height") && number("orientation") != null
+        GardenMapObjectKind.PLANTING_GROUP -> {
+            val count = draft.values["count"]?.toIntOrNull()
+            val columns = draft.values["columns"]?.toIntOrNull()
+            val betweenRows = draft.values["between-rows"].orEmpty()
+            val validInRow = positive("in-row") || draft.values["in-row"] == draft.original["in-row"]
+            val validBetweenRows = positive("between-rows") ||
+                (betweenRows.isNotBlank() && draft.values["between-rows"] == draft.original["between-rows"])
+            count != null && count in 1..1000 && columns != null && columns in 1..count &&
+                validInRow && (betweenRows.isBlank() || validBetweenRows) &&
+                (columns == count || validBetweenRows) && number("orientation") != null
         }
     }
 }
@@ -206,7 +2059,7 @@ private fun PlantingsEditor(
     onChange: (UUID, PlantingPlacement) -> Unit,
     onGuidanceChange: (UUID, PlantingGuidance?) -> Unit,
     onGroupAdd: (PlantingGroup) -> Unit,
-    onGroupChange: (PlantingGroup) -> Unit,
+    onGroupChange: (PlantingGroup, Boolean) -> Unit,
     onGroupGuidance: (UUID, PlantingGuidance?) -> Unit,
 ) {
     var bedId by rememberSaveable(map.id) { mutableStateOf(map.beds.first().id.toString()) }
@@ -249,11 +2102,13 @@ private fun PlantingsEditor(
         attemptGeometryChange({}) { onAdd(bed.id, CropId(cropId), placement) }
     }
     Text(stringResource(R.string.group_create), style = MaterialTheme.typography.titleMedium)
-    GroupFields("group-new", map, null, bed.id, cropId) { onGroupAdd(it) }
+    GroupFields("group-new", map, null, bed.id, cropId) { group, _ -> onGroupAdd(group) }
     map.plantingGroups.forEachIndexed { index, group ->
         Text(stringResource(R.string.group_named, index + 1, stringResource(cropNameRes(group.cropId)), map.beds.first { it.id == group.bedId }.name))
-        GroupFields("group-$index", map, group, group.bedId, group.cropId.value) { onGroupChange(it) }
-        val example = map.plantings.first { it.id == group.memberIds.first() }.copy(id = group.id, guidance = group.guidance)
+        GroupFields("group-$index", map, group, group.bedId, group.cropId.value, onGroupChange)
+        val example = (map.plantings.firstOrNull { it.id in group.memberIds }
+            ?: Planting(group.id, group.bedId, group.cropId, group.origin, group.widthMeters, group.heightMeters))
+            .copy(id = group.id, guidance = group.guidance)
         Text(stringResource(R.string.group_guidance_overwrite))
         GuidanceEditor(example, "group-$index", map.displayUnits) { onGroupGuidance(group.id, it) }
     }
@@ -284,7 +2139,7 @@ private fun GroupFields(
     group: PlantingGroup?,
     bedId: UUID,
     cropId: String,
-    onApply: (PlantingGroup) -> Unit,
+    onApply: (PlantingGroup, Boolean) -> Unit,
 ) {
     val units = map.displayUnits
     val locale = currentLocale()
@@ -299,6 +2154,7 @@ private fun GroupFields(
     var width by rememberSaveable(map.id, tag, group, units) { mutableStateOf(formatMapNumber(group?.widthMeters, units, locale)) }
     var height by rememberSaveable(map.id, tag, group, units) { mutableStateOf(formatMapNumber(group?.heightMeters, units, locale)) }
     var error by rememberSaveable(map.id, tag) { mutableStateOf(false) }
+    var pending by remember(map.id, tag) { mutableStateOf<PlantingGroup?>(null) }
     Text(stringResource(R.string.group_coordinates))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick = { grid = false }, enabled = grid, modifier = Modifier.testTag("action:$tag:row")) { Text(stringResource(R.string.group_row)) }
@@ -314,8 +2170,10 @@ private fun GroupFields(
     Field(spacing, { spacing = it }, stringResource(R.string.guidance_in_row, units.unitLabel()), "in-row")
     if (grid) Field(rows, { rows = it }, stringResource(R.string.guidance_between_rows, units.unitLabel()), "between-rows")
     Field(orientation, { orientation = it }, stringResource(R.string.group_orientation), "orientation")
-    Field(width, { width = it }, stringResource(R.string.group_width, units.unitLabel()), "width")
-    Field(height, { height = it }, stringResource(R.string.group_height, units.unitLabel()), "height")
+    if (group == null) {
+        Field(width, { width = it }, stringResource(R.string.group_width, units.unitLabel()), "width")
+        Field(height, { height = it }, stringResource(R.string.group_height, units.unitLabel()), "height")
+    }
     val n = count.toIntOrNull()
     val cols = if (grid) columns.toIntOrNull() else n
     val px = parseNumber(x)
@@ -323,8 +2181,8 @@ private fun GroupFields(
     val inRowSpacing = parseNumber(spacing)
     val betweenRowSpacing = if (grid) parseNumber(rows) else null
     val angle = parseNumber(orientation)
-    val w = parseNumber(width)
-    val h = parseNumber(height)
+    val w = group?.let { units.toDisplay(it.widthMeters) } ?: parseNumber(width)
+    val h = group?.let { units.toDisplay(it.heightMeters) } ?: parseNumber(height)
     val valid = cropId.isNotBlank() && n != null && n in 1..1000 && cols != null && cols in 1..n &&
         (!grid || (cols < n && betweenRowSpacing != null && betweenRowSpacing > 0.0)) &&
         px != null && py != null && inRowSpacing != null && inRowSpacing > 0.0 && angle != null &&
@@ -333,14 +2191,50 @@ private fun GroupFields(
         error = !attemptGeometryChange({}) {
             val draft = PlantingGroup(
                 group?.id ?: UUID.randomUUID(), bedId, CropId(cropId),
-                GardenPoint(units.toMeters(px!!), units.toMeters(py!!)), n!!, cols!!,
-                units.toMeters(inRowSpacing!!), betweenRowSpacing?.let(units::toMeters), angle!!,
-                units.toMeters(w!!), units.toMeters(h!!), group?.memberIds ?: emptyList(), group?.guidance,
+                GardenPoint(
+                    if (group != null && x == formatMapNumber(group.origin.xMeters, units, locale)) group.origin.xMeters else units.toMeters(px!!),
+                    if (group != null && y == formatMapNumber(group.origin.yMeters, units, locale)) group.origin.yMeters else units.toMeters(py!!),
+                ), n!!, cols!!,
+                if (group != null && spacing == formatMapNumber(group.inRowMeters, units, locale)) group.inRowMeters else units.toMeters(inRowSpacing!!),
+                if (group != null && ((!grid && group.columns == group.count) ||
+                    (grid && rows == formatMapNumber(group.betweenRowsMeters, units, locale)))) {
+                    group.betweenRowsMeters
+                } else betweenRowSpacing?.let(units::toMeters), angle!!,
+                group?.widthMeters ?: units.toMeters(w!!), group?.heightMeters ?: units.toMeters(h!!), group?.memberIds ?: emptyList(), group?.guidance,
+                group?.memberPositions ?: emptyList(),
             )
-            onApply(draft)
+            if (group != null && group.memberPositions.any { it >= draft.count }) pending = draft
+            else onApply(draft, false)
         }
     }) { Text(stringResource(if (group == null) R.string.group_add else R.string.garden_map_apply)) }
     if (error) Text(stringResource(R.string.group_invalid), color = MaterialTheme.colorScheme.error)
+    pending?.let { draft ->
+        CapacityConfirmation(group!!.memberPositions.filter { it >= draft.count }.map { it + 1 },
+            onCancel = { pending = null }, onConfirm = {
+                pending = null
+                error = !attemptGeometryChange({}) { onApply(draft, true) }
+            })
+    }
+}
+
+@Composable
+private fun CapacityConfirmation(positions: List<Int>, onCancel: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(R.string.group_capacity_confirm_title)) },
+        text = { Text(stringResource(R.string.group_capacity_confirm_message, positions.joinToString()),
+            Modifier.testTag("dialog:capacity:message")) },
+        confirmButton = {
+            TextButton(onClick = onConfirm, modifier = Modifier.testTag("dialog:capacity:confirm")) {
+                Text(stringResource(R.string.garden_map_apply))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancel, modifier = Modifier.testTag("dialog:capacity:cancel")) {
+                Text(stringResource(R.string.garden_map_cancel))
+            }
+        },
+    )
 }
 
 @Composable
@@ -616,57 +2510,352 @@ private fun EdgeEditor(
 }
 
 @Composable
-private fun GardenMapPreview(map: GardenMap, modifier: Modifier = Modifier) {
-    val previewDescription = stringResource(R.string.garden_map_preview_description, map.name)
-    val shapes = listOfNotNull(map.growingArea) + map.beds.map { it.polygon }
-    val footprintCorners = map.plantings.flatMap {
-        listOf(
-            GardenPoint(it.center.xMeters - it.widthMeters / 2, it.center.yMeters - it.heightMeters / 2),
-            GardenPoint(it.center.xMeters + it.widthMeters / 2, it.center.yMeters + it.heightMeters / 2),
-        )
-    }
-    val guidanceCorners = map.plantings.flatMap { planting ->
-        val guidance = planting.guidance
-        val angle = Math.toRadians(map.plantingGroups.firstOrNull { planting.id in it.memberIds }?.orientationDegrees ?: 0.0)
-        val inRow = (guidance?.inRowMeters ?: 0.0) / 2
-        val betweenRows = (guidance?.betweenRowsMeters ?: 0.0) / 2
-        val halfX = abs(inRow * cos(angle)) + abs(betweenRows * sin(angle))
-        val halfY = abs(inRow * sin(angle)) + abs(betweenRows * cos(angle))
-        listOf(
-            GardenPoint(planting.center.xMeters - halfX, planting.center.yMeters - halfY),
-            GardenPoint(planting.center.xMeters + halfX, planting.center.yMeters + halfY),
-        )
-    }
-    val points = shapes.flatMap { it.vertices } + footprintCorners + guidanceCorners
-    val minX = points.minOf { it.xMeters }
-    val maxX = points.maxOf { it.xMeters }
-    val minY = points.minOf { it.yMeters }
-    val maxY = points.maxOf { it.yMeters }
+private fun GardenMapPreview(
+    map: GardenMap,
+    preview: GardenMap? = null,
+    viewport: GardenMapCanvasViewport,
+    selectedObject: GardenMapObjectReference?,
+    gridSpacingMeters: Double? = null,
+    multiMode: Boolean = false,
+    multiSelection: Set<GardenMapObjectReference> = emptySet(),
+    additionalHighlights: Set<GardenMapObjectReference> = emptySet(),
+    onMultiSelection: (Set<GardenMapObjectReference>) -> Unit = {},
+    onMultiMovementCommit: (GardenMap, Set<GardenMapObjectReference>, Double, Double) -> Unit = { _, _, _, _ -> },
+    interactionEnabled: Boolean = true,
+    movementEnabled: Boolean = false,
+    onMovementPreview: (GardenMap?) -> Unit = {},
+    boundaryPreview: List<GardenPoint>? = null,
+    onBoundaryPreview: (List<GardenPoint>?) -> Unit = {},
+    invalidBoundaryPreview: Boolean = false,
+    onMovementCommit: (GardenMap, GardenMapObjectReference, Double, Double) -> Unit = { _, _, _, _ -> },
+    onCanopyCommit: (GardenMap, GardenMap) -> Unit = { _, _ -> },
+    onCanopyInvalid: (Boolean) -> Unit = {},
+    onBoundaryCommit: (GardenMap, GardenMapObjectReference, BoundaryHandle, Double, Double) -> Unit = { _, _, _, _, _ -> },
+    onCanvasSizeChanged: (Size) -> Unit,
+    onTap: (Offset, Size) -> Unit,
+    onViewportChanged: (GardenMapCanvasViewport) -> Unit,
+    modifier: Modifier = Modifier,
+    placementVertices: List<GardenPoint> = emptyList(),
+) {
+    val zoomDescription = stringResource(R.string.garden_map_canvas_description, map.name, (viewport.zoom * 100).toInt())
     val labels = map.plantings.associate { it.id to stringResource(cropNameRes(it.cropId)) }
+    val latestViewport by rememberUpdatedState(viewport)
+    val latestOnTap by rememberUpdatedState(onTap)
+    val latestOnViewportChanged by rememberUpdatedState(onViewportChanged)
+    val latestOnCanvasSizeChanged by rememberUpdatedState(onCanvasSizeChanged)
+    val latestMap by rememberUpdatedState(map)
+    val latestSelection by rememberUpdatedState(selectedObject)
+    val latestMovementEnabled by rememberUpdatedState(movementEnabled)
+    val latestOnMovementPreview by rememberUpdatedState(onMovementPreview)
+    val latestOnBoundaryPreview by rememberUpdatedState(onBoundaryPreview)
+    val latestOnMovementCommit by rememberUpdatedState(onMovementCommit)
+    val latestOnCanopyCommit by rememberUpdatedState(onCanopyCommit)
+    val latestOnCanopyInvalid by rememberUpdatedState(onCanopyInvalid)
+    val latestOnMultiSelection by rememberUpdatedState(onMultiSelection)
+    val latestOnMultiMovementCommit by rememberUpdatedState(onMultiMovementCommit)
+    var marquee by remember(map.id) { mutableStateOf<Pair<Offset, Offset>?>(null) }
+    val latestOnBoundaryCommit by rememberUpdatedState(onBoundaryCommit)
+    val density = LocalDensity.current.density
     Canvas(
-        modifier.semantics { contentDescription = previewDescription },
+        modifier
+            .semantics { contentDescription = zoomDescription }
+            .onSizeChanged { latestOnCanvasSizeChanged(Size(it.width.toFloat(), it.height.toFloat())) }
+            .pointerInput(map, selectedObject?.key, multiMode, multiSelection, interactionEnabled, movementEnabled, gridSpacingMeters) {
+                if (interactionEnabled) awaitEachGesture {
+                    val firstDown = awaitFirstDown(requireUnconsumed = false)
+                    var changed = false
+                    var accumulatedPan = Offset.Zero
+                    var gestureViewport = latestViewport
+                    val canvasSizeInPx = Size(size.width.toFloat(), size.height.toFloat())
+                    val startMap = latestMap
+                    val allowMovement = latestMovementEnabled
+                    val selectedPlanting = latestSelection?.takeIf { it.kind == GardenMapObjectKind.PLANTING }
+                        ?.let { ref -> startMap.plantings.firstOrNull { it.id == ref.id } }
+                    val canopyHandle = selectedPlanting?.takeIf { allowMovement && !multiMode }?.let { planting ->
+                        canopyHandles(planting, gestureViewport, canvasSizeInPx, density)
+                            .entries.firstOrNull { (it.value - firstDown.position).getDistance() <= 20f * density }?.key
+                    }
+                    val selectedGroup = latestSelection?.takeIf { it.kind == GardenMapObjectKind.PLANTING_GROUP }
+                        ?.let { ref -> startMap.plantingGroups.firstOrNull { it.id == ref.id } }
+                    val groupHandle = selectedGroup != null && allowMovement && !multiMode &&
+                        (groupRotationHandle(selectedGroup, gestureViewport, canvasSizeInPx, density) - firstDown.position).getDistance() <= 24f * density
+                    val boundaryHandle = latestSelection?.takeIf { allowMovement && !multiMode }?.let { selected ->
+                        startMap.boundary(selected)?.handles()?.map { (handle, point) ->
+                            handle to (gestureViewport.worldToCanvas(point, canvasSizeInPx) - firstDown.position).getDistance()
+                        }?.filter { it.second <= 24f * density }?.minByOrNull { it.second }?.first
+                    }
+                    var selection = latestSelection?.takeIf {
+                        canopyHandle != null || boundaryHandle != null || groupHandle ||
+                            it in gestureViewport.hitTest(startMap, firstDown.position, canvasSizeInPx, density)
+                    }
+                    val moveMulti = multiMode && gestureViewport.hitTest(startMap, firstDown.position, canvasSizeInPx, density)
+                        .any { it in multiSelection }
+                    var moveStarted = false
+                    var navigating = false
+                    var interrupted = false
+                    var proposedCanopy: GardenMap? = null
+                    var invalidCanopy = false
+                    var dx = 0.0
+                    var dy = 0.0
+                    try {
+                        do {
+                            val event = awaitPointerEvent()
+                            val active = event.changes.filter { it.pressed || it.previousPressed }
+                            if (event.changes.any { it.isConsumed }) {
+                                interrupted = true
+                                latestOnMovementPreview(null)
+                                latestOnBoundaryPreview(null)
+                            }
+                            if (active.isNotEmpty() && !interrupted) {
+                                if (multiMode && active.size > 1 && !moveStarted) navigating = true
+                                val previousCentroid = active.pointerCentroid(previous = true)
+                                val centroid = active.pointerCentroid(previous = false)
+                                val pan = centroid - previousCentroid
+                                accumulatedPan += pan
+                                if ((canopyHandle != null || boundaryHandle != null || groupHandle) && active.size > 1) {
+                                    interrupted = true
+                                    latestOnMovementPreview(null)
+                                    latestOnBoundaryPreview(null)
+                                } else if (groupHandle && selectedGroup != null && active.size == 1) {
+                                    if (accumulatedPan.getDistance() > viewConfiguration.touchSlop) moveStarted = true
+                                    if (moveStarted && allowMovement) {
+                                        proposedCanopy = runCatching {
+                                            val center = gestureViewport.worldToCanvas(selectedGroup.origin, canvasSizeInPx)
+                                            val startAngle = atan2((center.y - firstDown.position.y).toDouble(), (firstDown.position.x - center.x).toDouble())
+                                            val endAngle = atan2((center.y - centroid.y).toDouble(), (centroid.x - center.x).toDouble())
+                                            startMap.rotatePlantingGroup(selectedGroup.id, selectedGroup.orientationDegrees + Math.toDegrees(endAngle - startAngle))
+                                        }.getOrNull()
+                                        invalidCanopy = proposedCanopy == null
+                                        latestOnCanopyInvalid(invalidCanopy)
+                                        latestOnMovementPreview(proposedCanopy)
+                                        changed = true
+                                    }
+                                } else if (canopyHandle != null && selectedPlanting != null && active.size == 1) {
+                                    if (accumulatedPan.getDistance() > viewConfiguration.touchSlop) moveStarted = true
+                                    if (moveStarted && allowMovement) {
+                                        proposedCanopy = runCatching {
+                                            val center = gestureViewport.worldToCanvas(selectedPlanting.center, canvasSizeInPx)
+                                            val angle = Math.toRadians(selectedPlanting.orientationDegrees)
+                                            val delta = centroid - firstDown.position
+                                            val scale = gestureViewport.pixelsPerMeter(canvasSizeInPx)
+                                            var deltaX = delta.x / scale.toDouble()
+                                            var deltaY = -delta.y / scale.toDouble()
+                                            if (gridSpacingMeters != null && canopyHandle != CanopyHandle.ROTATION) {
+                                                val widthHandle = canopyHandle == CanopyHandle.WIDTH
+                                                val distance = if (widthHandle) selectedPlanting.widthMeters / 2 else selectedPlanting.heightMeters / 2
+                                                val axisX = if (widthHandle) cos(angle) else -sin(angle)
+                                                val axisY = if (widthHandle) sin(angle) else cos(angle)
+                                                val anchor = GardenPoint(
+                                                    selectedPlanting.center.xMeters + axisX * distance,
+                                                    selectedPlanting.center.yMeters + axisY * distance,
+                                                )
+                                                val snapped = snapTranslation(anchor, deltaX, deltaY, gridSpacingMeters)
+                                                deltaX = snapped.first
+                                                deltaY = snapped.second
+                                            }
+                                            invalidCanopy = false
+                                            val changedPlanting = when (canopyHandle) {
+                                                CanopyHandle.WIDTH -> {
+                                                    val width = selectedPlanting.widthMeters + 2 * (deltaX * cos(angle) + deltaY * sin(angle))
+                                                    invalidCanopy = !width.isFinite() || width <= 0.0
+                                                    selectedPlanting.copy(widthMeters = if (invalidCanopy) 0.0001 else width)
+                                                }
+                                                CanopyHandle.HEIGHT -> {
+                                                    val height = selectedPlanting.heightMeters + 2 * (-deltaX * sin(angle) + deltaY * cos(angle))
+                                                    invalidCanopy = !height.isFinite() || height <= 0.0
+                                                    selectedPlanting.copy(heightMeters = if (invalidCanopy) 0.0001 else height)
+                                                }
+                                                CanopyHandle.ROTATION -> {
+                                                    val startAngle = atan2((center.y - firstDown.position.y).toDouble(), (firstDown.position.x - center.x).toDouble())
+                                                    val endAngle = atan2((center.y - centroid.y).toDouble(), (centroid.x - center.x).toDouble())
+                                                    selectedPlanting.copy(orientationDegrees = selectedPlanting.orientationDegrees + Math.toDegrees(endAngle - startAngle))
+                                                }
+                                            }
+                                            startMap.copy(plantings = startMap.plantings.map { if (it.id == changedPlanting.id) changedPlanting else it })
+                                        }.getOrNull()
+                                        if (proposedCanopy == null) invalidCanopy = true
+                                        latestOnCanopyInvalid(invalidCanopy)
+                                        latestOnMovementPreview(proposedCanopy)
+                                        changed = true
+                                    }
+                                } else if ((selection != null || multiMode) && active.size > 1 && moveStarted) {
+                                    interrupted = true
+                                    latestOnMovementPreview(null)
+                                    latestOnBoundaryPreview(null)
+                                    marquee = null
+                                } else if (multiMode && active.size == 1 && !navigating) {
+                                    if (accumulatedPan.getDistance() > viewConfiguration.touchSlop) moveStarted = true
+                                    if (moveStarted) {
+                                        changed = true
+                                        if (moveMulti && allowMovement) {
+                                            val start = gestureViewport.canvasToWorld(firstDown.position, canvasSizeInPx)
+                                            val end = gestureViewport.canvasToWorld(centroid, canvasSizeInPx)
+                                            dx = end.xMeters - start.xMeters
+                                            dy = end.yMeters - start.yMeters
+                                            if (gridSpacingMeters != null) {
+                                                val snapped = snapTranslation(start, dx, dy, gridSpacingMeters)
+                                                dx = snapped.first
+                                                dy = snapped.second
+                                            }
+                                            latestOnMovementPreview(runCatching {
+                                                startMap.translate(multiSelection.map { it.moveTarget() }.toSet(), dx, dy)
+                                            }.getOrNull())
+                                        } else if (!moveMulti) {
+                                            marquee = firstDown.position to centroid
+                                        }
+                                    }
+                                } else if (selection != null && active.size == 1) {
+                                    if (accumulatedPan.getDistance() > viewConfiguration.touchSlop) moveStarted = true
+                                    if (moveStarted && allowMovement) {
+                                        val start = gestureViewport.canvasToWorld(firstDown.position, canvasSizeInPx)
+                                        val end = gestureViewport.canvasToWorld(centroid, canvasSizeInPx)
+                                        dx = end.xMeters - start.xMeters
+                                        dy = end.yMeters - start.yMeters
+                                        if (gridSpacingMeters != null) {
+                                            val anchor = boundaryHandle?.let { handle ->
+                                                requireNotNull(startMap.boundary(selection)).handles().first { it.first == handle }.second
+                                            } ?: start
+                                            val snapped = snapTranslation(anchor, dx, dy, gridSpacingMeters)
+                                            dx = snapped.first
+                                            dy = snapped.second
+                                        }
+                                        if (boundaryHandle != null) {
+                                            latestOnBoundaryPreview(requireNotNull(startMap.boundary(selection)).reshapeVertices(boundaryHandle, dx, dy))
+                                        }
+                                        latestOnMovementPreview(runCatching {
+                                            if (boundaryHandle == null) startMap.translate(selection.moveTarget(), dx, dy)
+                                            else startMap.withBoundary(selection, requireNotNull(startMap.boundary(selection)).reshape(boundaryHandle, dx, dy))
+                                        }.getOrNull())
+                                        changed = true
+                                    } else if (moveStarted) {
+                                        changed = true
+                                    }
+                                } else {
+                                    selection = null
+                                    val zoom = if (active.size > 1) {
+                                        active.pointerSpread(previousCentroid, previous = true).let { before ->
+                                            if (before > 0f) active.pointerSpread(centroid, previous = false) / before else 1f
+                                        }
+                                    } else {
+                                        1f
+                                    }
+                                    if (changed) {
+                                        gestureViewport = gestureViewport.zoomBy(zoom, centroid, canvasSizeInPx).panBy(pan)
+                                        latestOnViewportChanged(gestureViewport)
+                                    } else if (active.size > 1 && (zoom != 1f || pan != Offset.Zero)) {
+                                        changed = true
+                                        gestureViewport = gestureViewport.zoomBy(zoom, centroid, canvasSizeInPx).panBy(pan)
+                                        latestOnViewportChanged(gestureViewport)
+                                    } else if (accumulatedPan.getDistance() > viewConfiguration.touchSlop) {
+                                        changed = true
+                                        gestureViewport = gestureViewport.panBy(accumulatedPan)
+                                        latestOnViewportChanged(gestureViewport)
+                                        accumulatedPan = Offset.Zero
+                                    }
+                                }
+                                if (changed) event.changes.forEach { it.consume() }
+                            }
+                        } while (event.changes.any { it.pressed })
+                        if (!interrupted && moveStarted && multiMode && moveMulti && allowMovement) {
+                            latestOnMultiMovementCommit(startMap, multiSelection, dx, dy)
+                        } else if (!interrupted && moveStarted && multiMode && !moveMulti) {
+                            marquee?.let { (a, b) ->
+                                val p = gestureViewport.canvasToWorld(a, canvasSizeInPx)
+                                val q = gestureViewport.canvasToWorld(b, canvasSizeInPx)
+                                val bounds = GardenMapWorldBounds(
+                                    minOf(p.xMeters, q.xMeters), minOf(p.yMeters, q.yMeters),
+                                    maxOf(p.xMeters, q.xMeters), maxOf(p.yMeters, q.yMeters),
+                                )
+                                latestOnMultiSelection(startMap.selectableObjects().filter { item ->
+                                    startMap.boundsForSelection(item)?.let {
+                                        it.minX >= bounds.minX && it.maxX <= bounds.maxX &&
+                                            it.minY >= bounds.minY && it.maxY <= bounds.maxY
+                                    } == true
+                                }.toSet())
+                            }
+                        } else if (!interrupted && moveStarted && (canopyHandle != null || groupHandle) && allowMovement && proposedCanopy != null && !invalidCanopy) {
+                            latestOnCanopyCommit(startMap, proposedCanopy)
+                        } else if (!interrupted && moveStarted && boundaryHandle != null && selection != null && allowMovement) {
+                            latestOnBoundaryCommit(startMap, selection, boundaryHandle, dx, dy)
+                        } else if (!interrupted && moveStarted && canopyHandle == null && boundaryHandle == null && !groupHandle && selection != null && allowMovement) {
+                            latestOnMovementCommit(startMap, selection, dx, dy)
+                        } else if (!interrupted && !changed && canopyHandle == null && boundaryHandle == null && !groupHandle) {
+                            latestOnTap(firstDown.position, canvasSizeInPx)
+                        }
+                    } finally {
+                        latestOnMovementPreview(null)
+                        latestOnCanopyInvalid(false)
+                        latestOnBoundaryPreview(null)
+                        marquee = null
+                    }
+                }
+            },
     ) {
-        val padding = 18f
-        val spanX = (maxX - minX).coerceAtLeast(0.01)
-        val spanY = (maxY - minY).coerceAtLeast(0.01)
-        val scale = minOf((size.width - padding * 2) / spanX.toFloat(), (size.height - padding * 2) / spanY.toFloat())
-        val origin = Offset(padding, size.height - padding)
-        val area = map.growingArea ?: return@Canvas
-        val areaPath = area.toPath(minX, minY, scale, origin)
-        drawPath(areaPath, Color(0xFFB7D7A8), style = Fill)
-        drawPath(areaPath, Color(0xFF345D32), style = Stroke(width = 3f))
+        val map = preview ?: map
+        val canvasSize = Size(size.width, size.height)
+        map.growingArea?.let { area ->
+            val areaPath = area.toPath(viewport, canvasSize)
+            drawPath(areaPath, Color(0xFFB7D7A8), style = Fill)
+            drawPath(areaPath, Color(0xFF345D32), style = Stroke(width = 3f))
+        }
         map.beds.forEachIndexed { index, bed ->
-            val path = bed.polygon.toPath(minX, minY, scale, origin)
+            val path = bed.polygon.toPath(viewport, canvasSize)
             val colors = listOf(Color(0xFF9DCCF0), Color(0xFFEAC37C), Color(0xFFD6A5D8), Color(0xFFF19B86))
             drawPath(path, colors[index % colors.size], style = Fill)
             drawPath(path, Color(0xFF34495E), style = Stroke(width = 2f))
         }
+        gridSpacingMeters?.let { spacing ->
+            val pixels = spacing * viewport.pixelsPerMeter(canvasSize)
+            if (pixels.isFinite() && pixels > 0) {
+                val factor = kotlin.math.ceil(12.0 / pixels).coerceAtLeast(1.0)
+                val visibleSpacing = spacing * factor
+                val a = viewport.canvasToWorld(Offset.Zero, canvasSize)
+                val b = viewport.canvasToWorld(Offset(canvasSize.width, canvasSize.height), canvasSize)
+                val left = minOf(a.xMeters, b.xMeters)
+                val right = maxOf(a.xMeters, b.xMeters)
+                val bottom = minOf(a.yMeters, b.yMeters)
+                val top = maxOf(a.yMeters, b.yMeters)
+                var x = kotlin.math.ceil(left / visibleSpacing) * visibleSpacing
+                var count = 0
+                while (x <= right && count++ < 500) {
+                    val screenX = viewport.worldToCanvas(GardenPoint(x, 0.0), canvasSize).x
+                    drawLine(Color(0x66334455), Offset(screenX, 0f), Offset(screenX, canvasSize.height))
+                    x += visibleSpacing
+                }
+                var y = kotlin.math.ceil(bottom / visibleSpacing) * visibleSpacing
+                count = 0
+                while (y <= top && count++ < 500) {
+                    val screenY = viewport.worldToCanvas(GardenPoint(0.0, y), canvasSize).y
+                    drawLine(Color(0x66334455), Offset(0f, screenY), Offset(canvasSize.width, screenY))
+                    y += visibleSpacing
+                }
+            }
+        }
+        boundaryPreview?.let { vertices ->
+            if (vertices.isNotEmpty()) {
+                val path = Path().apply {
+                    val first = viewport.worldToCanvas(vertices.first(), canvasSize)
+                    moveTo(first.x, first.y)
+                    vertices.drop(1).forEach {
+                        val point = viewport.worldToCanvas(it, canvasSize)
+                        lineTo(point.x, point.y)
+                    }
+                    close()
+                }
+                drawPath(path, if (invalidBoundaryPreview) Color.Red else Color(0xFF1565C0), style = Stroke(width = 5f))
+            }
+        }
+
         map.plantings.forEach { planting ->
-            val center = planting.center.toCanvasPoint(minX, minY, scale, origin)
-            val width = (planting.widthMeters * scale).toFloat()
-            val height = (planting.heightMeters * scale).toFloat()
-            drawRect(Color(0x6641852D), Offset(center.x - width / 2, center.y - height / 2), androidx.compose.ui.geometry.Size(width, height))
-            drawRect(Color(0xFF245A1A), Offset(center.x - width / 2, center.y - height / 2), androidx.compose.ui.geometry.Size(width, height), style = Stroke(width = 2f))
+            val center = viewport.worldToCanvas(planting.center, canvasSize)
+            val canopy = Path().apply {
+                planting.canopyCorners().map { viewport.worldToCanvas(it, canvasSize) }.forEachIndexed { index, point ->
+                    if (index == 0) moveTo(point.x, point.y) else lineTo(point.x, point.y)
+                }
+                close()
+            }
+            drawPath(canopy, Color(0x6641852D))
+            drawPath(canopy, Color(0xFF245A1A), style = Stroke(width = 2f))
             drawCircle(Color.White, radius = 16f, center = center)
             drawContext.canvas.nativeCanvas.drawText(
                 cropSymbol(planting.cropId), center.x - 12f, center.y + 9f,
@@ -677,23 +2866,171 @@ private fun GardenMapPreview(map: GardenMap, modifier: Modifier = Modifier) {
                 android.graphics.Paint().apply { color = android.graphics.Color.BLACK; textSize = 24f; isAntiAlias = true },
             )
             val dash = PathEffect.dashPathEffect(floatArrayOf(8f, 5f))
-            val angle = Math.toRadians(map.plantingGroups.firstOrNull { planting.id in it.memberIds }?.orientationDegrees ?: 0.0)
+            val angle = Math.toRadians(planting.orientationDegrees + planting.guidanceOffsetDegrees)
             planting.guidance?.inRowMeters?.let {
-                val half = (it * scale / 2).toFloat()
+                val half = (it * viewport.pixelsPerMeter(canvasSize) / 2).toFloat()
                 val dx = (half * cos(angle)).toFloat()
                 val dy = (half * sin(angle)).toFloat()
                 drawLine(Color(0xFF6826A3), Offset(center.x - dx, center.y + dy), Offset(center.x + dx, center.y - dy),
                     strokeWidth = 4f, pathEffect = dash)
             }
             planting.guidance?.betweenRowsMeters?.let {
-                val half = (it * scale / 2).toFloat()
+                val half = (it * viewport.pixelsPerMeter(canvasSize) / 2).toFloat()
                 val dx = (half * sin(angle)).toFloat()
                 val dy = (half * cos(angle)).toFloat()
                 drawLine(Color(0xFF6826A3), Offset(center.x - dx, center.y - dy), Offset(center.x + dx, center.y + dy),
                     strokeWidth = 4f, pathEffect = dash)
             }
         }
+        map.plantingGroups.forEach { group ->
+            val bounds = map.boundsForSelection(GardenMapObjectReference(GardenMapObjectKind.PLANTING_GROUP, group.id))
+            if (bounds != null) {
+                val topLeft = viewport.worldToCanvas(GardenPoint(bounds.minX, bounds.maxY), canvasSize)
+                val bottomRight = viewport.worldToCanvas(GardenPoint(bounds.maxX, bounds.minY), canvasSize)
+                drawRect(
+                    Color(0x6634495E),
+                    topLeft,
+                    androidx.compose.ui.geometry.Size(bottomRight.x - topLeft.x, bottomRight.y - topLeft.y),
+                    style = Stroke(width = 1.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 5f))),
+                )
+            }
+        }
+        ((if (multiMode) multiSelection else setOfNotNull(selectedObject)) + additionalHighlights).forEach { selection ->
+            when (selection.kind) {
+                GardenMapObjectKind.GROWING_AREA -> {
+                    map.growingArea?.let { drawPath(it.toPath(viewport, canvasSize), Color(0xFF1565C0), style = Stroke(width = 6f)) }
+                }
+                GardenMapObjectKind.BED -> {
+                    map.beds.firstOrNull { it.id == selection.id }?.let {
+                        drawPath(it.polygon.toPath(viewport, canvasSize), Color(0xFF1565C0), style = Stroke(width = 6f))
+                    }
+                }
+                GardenMapObjectKind.PLANTING -> {
+                    map.plantings.firstOrNull { it.id == selection.id }?.let {
+                        val points = it.canopyCorners().map { point -> viewport.worldToCanvas(point, canvasSize) }
+                        val path = Path().apply {
+                            points.forEachIndexed { index, point -> if (index == 0) moveTo(point.x, point.y) else lineTo(point.x, point.y) }
+                            close()
+                        }
+                        drawPath(path, Color(0xFF1565C0), style = Stroke(width = 5f))
+                        if (movementEnabled && !multiMode) {
+                            canopyHandles(it, viewport, canvasSize, density).forEach { (kind, position) ->
+                                drawLine(Color(0xFF1565C0), viewport.worldToCanvas(it.center, canvasSize), position, strokeWidth = 2f)
+                                drawCircle(if (kind == CanopyHandle.ROTATION) Color(0xFF8A3DBA) else Color(0xFF1565C0), radius = 8f * density, center = position)
+                            }
+                        }
+                    }
+                }
+                GardenMapObjectKind.PLANTING_GROUP -> {
+                    val group = map.plantingGroups.firstOrNull { it.id == selection.id }
+                    val members = map.plantings.filter { group != null && it.id in group.memberIds }
+                    val centers = members.map { viewport.worldToCanvas(it.center, canvasSize) }
+                    if (centers.isNotEmpty()) {
+                        val width = members.maxOf { it.widthMeters.toFloat() * viewport.pixelsPerMeter(canvasSize) }
+                        val height = members.maxOf { it.heightMeters.toFloat() * viewport.pixelsPerMeter(canvasSize) }
+                        val left = centers.minOf { it.x } - width / 2 - 5f
+                        val right = centers.maxOf { it.x } + width / 2 + 5f
+                        val top = centers.minOf { it.y } - height / 2 - 5f
+                        val bottom = centers.maxOf { it.y } + height / 2 + 5f
+                        drawRect(Color(0xFF1565C0), Offset(left, top), androidx.compose.ui.geometry.Size(right - left, bottom - top), style = Stroke(width = 5f))
+                    }
+                    if (group != null && movementEnabled && !multiMode) {
+                        val origin = viewport.worldToCanvas(group.origin, canvasSize)
+                        val position = groupRotationHandle(group, viewport, canvasSize, density)
+                        drawLine(Color(0xFF1565C0), origin, position, strokeWidth = 2f)
+                        drawCircle(Color(0xFF8A3DBA), radius = 8f * density, center = position)
+                    }
+                }
+            }
+            if (movementEnabled && !multiMode) map.boundary(selection)?.handles()?.forEach { (_, point) ->
+                val center = viewport.worldToCanvas(point, canvasSize)
+                drawCircle(Color.White, radius = 8f * density, center = center)
+                drawCircle(Color(0xFF1565C0), radius = 8f * density, center = center, style = Stroke(width = 2f * density))
+            }
+        }
+        val placementPoints = placementVertices.map { viewport.worldToCanvas(it, canvasSize) }
+        placementPoints.zipWithNext().forEach { (start, end) -> drawLine(Color(0xFF1565C0), start, end, strokeWidth = 5f) }
+        placementPoints.forEach { drawCircle(Color(0xFF1565C0), radius = 7f, center = it) }
+        marquee?.let { (a, b) ->
+            val topLeft = Offset(minOf(a.x, b.x), minOf(a.y, b.y))
+            drawRect(Color(0x331565C0), topLeft, Size(abs(a.x - b.x), abs(a.y - b.y)))
+            drawRect(Color(0xFF1565C0), topLeft, Size(abs(a.x - b.x), abs(a.y - b.y)), style = Stroke(width = 2f))
+        }
     }
+}
+
+private enum class CanopyHandle { WIDTH, HEIGHT, ROTATION }
+
+private fun groupRotationHandle(group: PlantingGroup, viewport: GardenMapCanvasViewport, size: Size, density: Float): Offset {
+    val angle = Math.toRadians(group.orientationDegrees)
+    return viewport.worldToCanvas(group.origin, size) +
+        Offset(-sin(angle).toFloat(), -cos(angle).toFloat()) * (80f * density)
+}
+
+private fun canopyHandles(planting: Planting, viewport: GardenMapCanvasViewport, size: Size, density: Float): Map<CanopyHandle, Offset> {
+    val center = viewport.worldToCanvas(planting.center, size)
+    val angle = Math.toRadians(planting.orientationDegrees)
+    val x = Offset(cos(angle).toFloat(), -sin(angle).toFloat())
+    val y = Offset(-sin(angle).toFloat(), -cos(angle).toFloat())
+    val width = maxOf((planting.widthMeters * viewport.pixelsPerMeter(size) / 2).toFloat(), 48f * density)
+    val height = maxOf((planting.heightMeters * viewport.pixelsPerMeter(size) / 2).toFloat(), 48f * density)
+    return mapOf(CanopyHandle.WIDTH to center + x * width, CanopyHandle.HEIGHT to center + y * height,
+        CanopyHandle.ROTATION to center + y * (height + 48f * density))
+}
+
+private fun List<androidx.compose.ui.input.pointer.PointerInputChange>.pointerCentroid(previous: Boolean): Offset =
+    Offset(
+        map { if (previous) it.previousPosition.x else it.position.x }.average().toFloat(),
+        map { if (previous) it.previousPosition.y else it.position.y }.average().toFloat(),
+    )
+
+private fun List<androidx.compose.ui.input.pointer.PointerInputChange>.pointerSpread(
+    center: Offset,
+    previous: Boolean,
+): Float = map { if (previous) it.previousPosition else it.position }
+    .map { (it - center).getDistance() }
+    .average()
+    .toFloat()
+
+@Composable
+private fun gardenMapObjectLabel(map: GardenMap, item: GardenMapObjectReference): String = when (item.kind) {
+    GardenMapObjectKind.GROWING_AREA -> stringResource(R.string.garden_map_growing_area)
+    GardenMapObjectKind.BED -> {
+        val index = map.beds.indexOfFirst { it.id == item.id }
+        stringResource(R.string.garden_map_object_bed, index + 1, map.beds[index].name)
+    }
+    GardenMapObjectKind.PLANTING_GROUP -> {
+        val index = map.plantingGroups.indexOfFirst { it.id == item.id }
+        val group = map.plantingGroups[index]
+        stringResource(
+            R.string.garden_map_object_planting_group,
+            index + 1,
+            stringResource(cropNameRes(group.cropId)),
+            map.beds.first { it.id == group.bedId }.name,
+        )
+    }
+    GardenMapObjectKind.PLANTING -> {
+        val index = map.plantings.indexOfFirst { it.id == item.id }
+        val planting = map.plantings.first { it.id == item.id }
+        stringResource(
+            R.string.garden_map_object_planting,
+            index + 1,
+            stringResource(cropNameRes(planting.cropId)),
+            map.beds.first { it.id == planting.bedId }.name,
+        )
+    }
+}
+
+private fun gardenMapObjectTestTag(map: GardenMap, item: GardenMapObjectReference): String = when (item.kind) {
+    GardenMapObjectKind.GROWING_AREA -> "map:object:area"
+    GardenMapObjectKind.BED -> {
+        val index = map.beds.indexOfFirst { it.id == item.id }
+        val name = map.beds[index].name
+        val suffix = if (map.beds.count { it.name == name } > 1) ":${index + 1}" else ""
+        "map:object:bed:$name$suffix"
+    }
+    GardenMapObjectKind.PLANTING_GROUP -> "map:object:group:${map.plantingGroups.indexOfFirst { it.id == item.id }}"
+    GardenMapObjectKind.PLANTING -> "map:object:planting:${map.plantings.indexOfFirst { it.id == item.id }}"
 }
 
 private fun cropSymbol(id: CropId): String = when (id.value) {
@@ -714,17 +3051,14 @@ private fun cropSymbol(id: CropId): String = when (id.value) {
     else -> "🌱"
 }
 
-private fun GardenPolygon.toPath(minX: Double, minY: Double, scale: Float, origin: Offset) =
+private fun GardenPolygon.toPath(viewport: GardenMapCanvasViewport, size: Size) =
     Path().apply {
         vertices.forEachIndexed { index, point ->
-            val position = point.toCanvasPoint(minX, minY, scale, origin)
+            val position = viewport.worldToCanvas(point, size)
             if (index == 0) moveTo(position.x, position.y) else lineTo(position.x, position.y)
         }
         close()
     }
-
-private fun GardenPoint.toCanvasPoint(minX: Double, minY: Double, scale: Float, origin: Offset) =
-    Offset(origin.x + ((xMeters - minX) * scale).toFloat(), origin.y - ((yMeters - minY) * scale).toFloat())
 
 private fun GardenMapUnits.unitLabel() = if (this == GardenMapUnits.METRIC) "m" else "ft"
 
