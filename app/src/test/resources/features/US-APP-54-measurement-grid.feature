@@ -18,6 +18,12 @@ Feature: Optional measurement grid
     And the gardener drags the canopy height handle by 0.3 metres
     Then the canopy height changes and Undo restores it
 
+  Scenario: The measurement grid does not constrain rotation
+    Given the gardener has a Garden Map named "Grid rotation" with a Growing Area, Bed, and Planting
+    When the gardener enables a quarter metre measurement grid
+    And the gardener turns the rotation handle
+    Then the Planting angle changes and Undo restores it
+
   Scenario: Snapping a Bed edge is reversible without moving its contents
     Given the gardener has a Garden Map named "Grid boundary" with a Growing Area, Bed, and Planting
     When the gardener enables a quarter metre measurement grid
@@ -55,10 +61,22 @@ Feature: Optional measurement grid
     And the gardener drags the selected Bed and its Planting
     Then the snapped nested selection moves once and can be undone
 
+  Scenario: Snapping multiple independent Plantings preserves their separation
+    Given the gardener has a Garden Map named "Grid independent selection" with a Growing Area, Bed, and Planting
+    When the gardener enables a quarter metre measurement grid
+    And the gardener snaps two independent Plantings east
+    Then the snapped Plantings keep their original separation and undo together
+
   Scenario: Zoom does not change real-world snapping
     Given the gardener has a Garden Map named "Grid zoom" with a Growing Area, Bed, and Planting
     When the gardener enables a quarter metre measurement grid
     And the gardener zooms in and drags the Planting by 0.4 metres
+    Then the snapped Planting is at one metre and can be undone
+
+  Scenario: Pan does not change real-world snapping
+    Given the gardener has a Garden Map named "Grid pan" with a Growing Area, Bed, and Planting
+    When the gardener enables a quarter metre measurement grid
+    And the gardener pans and drags the Planting by 0.4 metres
     Then the snapped Planting is at one metre and can be undone
 
   Scenario: An interrupted snapped drag is not saved
@@ -66,6 +84,12 @@ Feature: Optional measurement grid
     When the gardener enables a quarter metre measurement grid
     And the gardener interrupts a Planting drag
     Then the Planting remains at its original location without a movement history entry
+
+  Scenario: Invalid snapped movement is previewed but not committed
+    Given the gardener has a Garden Map named "Invalid grid" with a Growing Area, Bed, and Planting
+    When the gardener enables a quarter metre measurement grid
+    And the gardener previews a Planting outside its Bed
+    Then the preview is invalid and releasing restores the saved Planting
 
   Scenario: A completed snapped drag survives reopening
     Given the gardener has a Garden Map named "Saved grid" with a Growing Area, Bed, and Planting

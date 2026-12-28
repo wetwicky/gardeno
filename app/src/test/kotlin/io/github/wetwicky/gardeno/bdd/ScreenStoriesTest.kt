@@ -42,6 +42,12 @@ private object ScreenScenario {
     var recreate: (() -> Unit)? = null
 }
 
+private fun ComposeTestRule.assertNumericField(tag: String, expected: Double) {
+    val value = onNodeWithTag(tag).fetchSemanticsNode()
+        .config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text.replace(',', '.').toDouble()
+    assertEquals(expected, value, 1e-6)
+}
+
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "fr-rCA-w360dp-h800dp")
 class ScreenStoriesTest {
@@ -501,10 +507,37 @@ class GardenCanvasMultiSelectionSteps {
     fun snappedNestedSelection() {
         mapNode("action:multi-mode").performClick()
         mapNode("map:object:planting:0").performClick()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("1")
+        compose.assertNumericField("field:inspector:x", 1.0)
         compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
         compose.onNodeWithTag("action:map-undo").performClick()
         compose.onNodeWithTag("field:inspector:x").assertTextContains("0,5")
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener snaps two independent Plantings east")
+    fun snapIndependentPlantings() {
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        mapNode("field:planting-x").performTextClearance()
+        compose.onNodeWithTag("field:planting-x").performTextInput("0,6")
+        mapNode("action:add-planting").performClick()
+        mapNode("action:multi-mode").performClick()
+        mapNode("map:object:planting:0").performClick()
+        mapNode("map:object:planting:1").performClick()
+        gesture(0.5, 0.5, 0.9, 0.5)
+    }
+
+    @Then("the snapped Plantings keep their original separation and undo together")
+    fun verifyIndependentSnappedPlantings() {
+        mapNode("action:multi-mode").performClick()
+        mapNode("map:object:planting:0").performClick()
+        compose.assertNumericField("field:inspector:x", 1.0)
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:choose-object"))
+        compose.onNodeWithTag("action:inspector:choose-object").performClick()
+        compose.onNodeWithTag("inspector:object:planting:1").performClick()
+        compose.assertNumericField("field:inspector:x", 1.1)
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.onNodeWithTag("action:map-undo").performClick()
+        compose.assertNumericField("field:inspector:x", 0.6)
         ScreenScenario.completed = true
     }
 
@@ -1298,15 +1331,15 @@ class GardenCanvasMovementSteps {
 
     @Then("the snapped Growing Area carries its contents and can be undone")
     fun snappedAreaCarriesContents() {
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,5")
+        compose.assertNumericField("field:inspector:x", 0.5)
         compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
         compose.onNodeWithTag("action:inspector:close").performClick()
         compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:planting:0"))
         compose.onNodeWithTag("map:object:planting:0").performClick()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("1")
+        compose.assertNumericField("field:inspector:x", 1.0)
         compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
         compose.onNodeWithTag("action:map-undo").performClick()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,5")
+        compose.assertNumericField("field:inspector:x", 0.5)
         ScreenScenario.completed = true
     }
 
@@ -1333,8 +1366,8 @@ class GardenCanvasMovementSteps {
         compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
         compose.onNodeWithTag("action:inspector:close").performClick()
         compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:planting-edit:1-x"))
-        compose.onNodeWithTag("field:planting-edit:1-x").assertTextContains("1,08")
-        compose.onNodeWithTag("field:planting-edit:1-y").assertTextContains("0,58")
+        compose.assertNumericField("field:planting-edit:1-x", 1.08)
+        compose.assertNumericField("field:planting-edit:1-y", 0.58)
         ScreenScenario.completed = true
     }
 
@@ -1357,6 +1390,23 @@ class GardenCanvasMovementSteps {
         compose.onNodeWithTag("map:object:planting:0").performClick()
     }
 
+    @When("the gardener pans and drags the Planting by 0.4 metres")
+    fun dragGridAfterPan() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:pan-right"))
+        compose.onNodeWithTag("action:pan-right").performClick()
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:planting:0"))
+        compose.onNodeWithTag("map:object:planting:0").performClick()
+        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val size = canvas.fetchSemanticsNode().size
+        val canvasSize = Size(size.width.toFloat(), size.height.toFloat())
+        val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0)).panBy(Offset(32f, 0f))
+        val start = viewport.worldToCanvas(GardenPoint(0.5, 0.5), canvasSize)
+        val end = viewport.worldToCanvas(GardenPoint(0.9, 0.5), canvasSize)
+        canvas.performTouchInput { down(start); moveTo(end); up() }
+    }
+
     @Then("switching back to metres keeps the snapped coordinate")
     fun returnGridToMeters() {
         compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
@@ -1365,13 +1415,13 @@ class GardenCanvasMovementSteps {
         compose.onNodeWithTag("map:unit:METRIC").performClick()
         compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:planting:0"))
         compose.onNodeWithTag("map:object:planting:0").performClick()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("1")
+        compose.assertNumericField("field:inspector:x", 1.0)
         ScreenScenario.completed = true
     }
 
     @Then("the snapped Planting is at one metre and can be undone")
     fun snappedPlantingCanBeUndone() {
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("1")
+        compose.assertNumericField("field:inspector:x", 1.0)
         compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
         compose.onNodeWithTag("action:map-undo").performClick()
         compose.onNodeWithTag("field:inspector:x").assertTextContains("0,5")
@@ -1380,12 +1430,12 @@ class GardenCanvasMovementSteps {
 
     @Then("the snapped Planting survives reopening")
     fun snappedPlantingSurvivesReopening() {
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("1")
+        compose.assertNumericField("field:inspector:x", 1.0)
         requireNotNull(ScreenScenario.recreate).invoke()
         compose.onNodeWithTag("tab:garden-maps").performClick()
         compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:planting:0"))
         compose.onNodeWithTag("map:object:planting:0").performClick()
-        compose.onNodeWithTag("field:inspector:x").assertTextContains("1")
+        compose.assertNumericField("field:inspector:x", 1.0)
         ScreenScenario.completed = true
     }
 
