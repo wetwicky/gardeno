@@ -29,6 +29,14 @@
     <string name="garden_map_direction">Direction depuis l’est (°)</string>
     <string name="garden_map_apply">Appliquer</string>
     <string name="garden_map_cancel">Annuler</string>
+    <string name="placement_area_rectangle">Ajouter une zone de culture rectangulaire</string>
+    <string name="placement_area_polygon">Ajouter une zone de culture polygonale</string>
+    <string name="placement_bed_rectangle">Ajouter une planche rectangulaire</string>
+    <string name="placement_bed_polygon">Ajouter une planche polygonale</string>
+    <string name="placement_planting">Ajouter une plantation</string>
+    <string name="placement_choose_bed">Choisir une planche de destination</string>
+    <string name="placement_add_vertex">Ajouter un sommet</string>
+    <string name="placement_finish">Terminer</string>
     <string name="garden_map_inspector_title">Propriétés · %1$s</string>
     <string name="garden_map_undo">Annuler</string>
     <string name="garden_map_redo">Rétablir</string>

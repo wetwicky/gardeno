@@ -31,6 +31,14 @@
     <string name="garden_map_direction">Direction from east (°)</string>
     <string name="garden_map_apply">Apply</string>
     <string name="garden_map_cancel">Cancel</string>
+    <string name="placement_area_rectangle">Add Growing Area rectangle</string>
+    <string name="placement_area_polygon">Add Growing Area polygon</string>
+    <string name="placement_bed_rectangle">Add Bed rectangle</string>
+    <string name="placement_bed_polygon">Add Bed polygon</string>
+    <string name="placement_planting">Add Planting</string>
+    <string name="placement_choose_bed">Choose destination Bed</string>
+    <string name="placement_add_vertex">Add vertex</string>
+    <string name="placement_finish">Finish</string>
     <string name="garden_map_inspector_title">Properties · %1$s</string>
     <string name="garden_map_undo">Undo</string>
     <string name="garden_map_redo">Redo</string>
