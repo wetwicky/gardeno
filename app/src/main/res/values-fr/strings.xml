@@ -7,6 +7,10 @@
     <string name="garden_map_multi_dx">Déplacement est (%1$s)</string>
     <string name="garden_map_multi_dy">Déplacement nord (%1$s)</string>
     <string name="garden_map_multi_move">Déplacer la sélection</string>
+    <string name="garden_map_delete">Supprimer</string>
+    <string name="garden_map_delete_selection">Supprimer la sélection</string>
+    <string name="garden_map_delete_title">Confirmer la suppression</string>
+    <string name="garden_map_delete_message">Ces objets et leur contenu seront supprimés :</string>
     <string name="garden_reset">Les données enregistrées du jardin n\'ont pas pu être lues. Vos cultures et vos dates de gel sont à choisir de nouveau.</string>
 
     <string name="tab_catalog">Catalogue</string>

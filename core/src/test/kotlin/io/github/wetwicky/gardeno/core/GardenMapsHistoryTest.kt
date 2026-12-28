@@ -5,6 +5,69 @@ import org.junit.jupiter.api.Test
 
 class GardenMapsHistoryTest {
     @Test
+    fun `deleting nested selection removes entire bed graph in one undoable edit`() {
+        val service = GardenMapsService()
+        val map = service.createMap("Deletion")
+        service.setGrowingArea(GardenPolygon.square(8.0))
+        val bed = service.addBed("Bed", GardenPolygon.square(3.0, 1.0, 1.0))
+        val group = service.addPlantingGroup(
+            bed.id, CropId("tomatoes"), GardenPoint(2.0, 2.0), 2, 2, 0.4, null, 30.0, 0.2, 0.2,
+        )
+        val before = service.selectedMap!!
+        val targets = setOf(
+            GardenMapMoveTarget.Bed(bed.id),
+            GardenMapMoveTarget.Group(group.id),
+            GardenMapMoveTarget.Planting(group.memberIds.first()),
+        )
+        val affected = before.deletionSelection(targets)
+        affected.bedIds shouldBe setOf(bed.id)
+        affected.groupIds shouldBe setOf(group.id)
+        affected.plantingIds shouldBe group.memberIds.toSet()
+
+        service.applyMapEdit(map.id) { it.deleteSelection(targets) }
+        val after = service.selectedMap!!
+        after.beds shouldBe emptyList()
+        after.plantings shouldBe emptyList()
+        after.plantingGroups shouldBe emptyList()
+        service.undo(map.id) shouldBe true
+        service.selectedMap shouldBe before
+        service.redo(map.id) shouldBe true
+        service.selectedMap shouldBe after
+    }
+
+    @Test
+    fun `deleting a growing area removes all descendants and undo restores them`() {
+        val service = GardenMapsService()
+        val map = service.createMap("Area deletion")
+        service.setGrowingArea(GardenPolygon.square(6.0))
+        val bed = service.addBed("Bed", GardenPolygon.square(3.0))
+        val planting = service.addPlanting(bed.id, CropId("tomatoes"), PlantingPlacement(GardenPoint(1.0, 1.0), 0.2, 0.3))
+        val before = service.selectedMap!!
+        val targets = setOf(GardenMapMoveTarget.GrowingArea, GardenMapMoveTarget.Planting(planting.id))
+        service.applyMapEdit(map.id) { it.deleteSelection(targets) }
+        service.selectedMap shouldBe before.copy(growingArea = null, beds = emptyList(), plantings = emptyList())
+        service.undo(map.id) shouldBe true
+        service.selectedMap shouldBe before
+    }
+
+    @Test
+    fun `deleting one group leaves another group and standalone planting unchanged`() {
+        val service = GardenMapsService()
+        val map = service.createMap("Group deletion")
+        service.setGrowingArea(GardenPolygon.square(6.0))
+        val bed = service.addBed("Bed", GardenPolygon.square(4.0))
+        val first = service.addPlantingGroup(bed.id, CropId("tomatoes"), GardenPoint(1.0, 1.0), 2, 2, 0.4, null, 0.0, 0.2, 0.2)
+        val second = service.addPlantingGroup(bed.id, CropId("lettuce"), GardenPoint(2.0, 2.0), 2, 2, 0.4, null, 0.0, 0.2, 0.2)
+        val standalone = service.addPlanting(bed.id, CropId("lettuce"), PlantingPlacement(GardenPoint(3.0, 3.0), 0.2, 0.2))
+        val before = service.selectedMap!!
+        service.applyMapEdit(map.id) { it.deleteSelection(setOf(GardenMapMoveTarget.Group(first.id))) }
+        service.selectedMap!!.plantingGroups shouldBe listOf(second)
+        service.selectedMap!!.plantings.map { it.id } shouldBe second.memberIds + standalone.id
+        service.undo(map.id) shouldBe true
+        service.selectedMap shouldBe before
+    }
+
+    @Test
     fun `rotated canopy warnings reflect visible footprint`() {
         val service = GardenMapsService()
         val map = service.createMap("Footprint")
