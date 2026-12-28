@@ -129,6 +129,8 @@ fun GardenMapsScreen(
     var pendingCapacity by remember { mutableStateOf<Pair<List<Int>, () -> Unit>?>(null) }
     var movementPreview by remember(selectedMapId) { mutableStateOf<GardenMap?>(null) }
     var invalidCanopyPreview by remember(selectedMapId) { mutableStateOf(false) }
+    var multiMode by remember(selectedMapId) { mutableStateOf(false) }
+    var multiKeys by remember(selectedMapId) { mutableStateOf(emptySet<String>()) }
 
     fun commitSelection(target: PendingSelection) {
         movementPreview = null
@@ -139,8 +141,12 @@ fun GardenMapsScreen(
             chooserExpanded = false
             onSelectMap(target.mapId)
         } else {
-            selectedObjectKey = target.objectKey
-            overlappingCandidates = target.candidates
+            if (multiMode && target.objectKey.isNotEmpty()) {
+                multiKeys = if (target.objectKey in multiKeys) multiKeys - target.objectKey else multiKeys + target.objectKey
+            } else {
+                selectedObjectKey = target.objectKey
+            }
+            overlappingCandidates = if (multiMode) emptyList() else target.candidates
             chooserExpanded = false
         }
         target.afterResolution?.invoke()
@@ -240,6 +246,10 @@ fun GardenMapsScreen(
             }
             var renamedMapName by rememberSaveable(map.id, map.name) { mutableStateOf(map.name) }
             val selectableObjects = map.selectableObjects()
+            val multiSelection = selectableObjects.filter { it.key in multiKeys }.toSet()
+            LaunchedEffect(selectableObjects) {
+                multiKeys = multiKeys.intersect(selectableObjects.map { it.key }.toSet())
+            }
             val selectedObject = selectableObjects.firstOrNull { it.key == selectedObjectKey }
             val selectedObjectSnapshot = selectedObject?.let { map.objectSnapshot(it) }
             val locale = currentLocale()
@@ -251,7 +261,11 @@ fun GardenMapsScreen(
             fun undoMapEdit() = reloadInspectorDraft(onUndoMapEdit(map.id))
             fun redoMapEdit() = reloadInspectorDraft(onRedoMapEdit(map.id))
             fun startPlacement(kind: String) {
-                requestSelection(PendingSelection(map.id, "", emptyList()) { placementKind = kind })
+                requestSelection(PendingSelection(map.id, "", emptyList()) {
+                    multiMode = false
+                    multiKeys = emptySet()
+                    placementKind = kind
+                })
             }
             fun applyVisibleInspectorDraft() {
                 val selection = selectedObject ?: return
@@ -280,6 +294,12 @@ fun GardenMapsScreen(
                 geometryError = !onApplyMapEdit(map.id) { current ->
                     require(current == startMap)
                     proposed
+                }
+            }
+            fun commitMultiMovement(startMap: GardenMap, selection: Set<GardenMapObjectReference>, dx: Double, dy: Double) {
+                geometryError = !onApplyMapEdit(map.id) { current ->
+                    require(current == startMap)
+                    current.translate(selection.map { it.moveTarget() }.toSet(), dx, dy)
                 }
             }
             LaunchedEffect(map.id, selectedObjectKey, selectedObjectSnapshot, map.displayUnits) {
@@ -357,6 +377,60 @@ fun GardenMapsScreen(
                     }, enabled = canRedoMapEdit,
                         modifier = Modifier.testTag("action:placement-redo")) {
                         Text(stringResource(R.string.garden_map_redo))
+                    }
+                }
+            }
+            if (placementKind == null) {
+                Button(
+                    onClick = {
+                        if (multiMode) {
+                            multiMode = false
+                            multiKeys = emptySet()
+                        } else {
+                            requestSelection(PendingSelection(map.id, "", emptyList()) {
+                                inspectorDraft = null
+                                multiMode = true
+                                multiKeys = emptySet()
+                            })
+                        }
+                    },
+                    modifier = Modifier.testTag("action:multi-mode"),
+                ) { Text(stringResource(if (multiMode) R.string.garden_map_multi_done else R.string.garden_map_multi_mode)) }
+                if (multiMode) {
+                    var moveX by remember(map.id) { mutableStateOf("0") }
+                    var moveY by remember(map.id) { mutableStateOf("0") }
+                    Text(stringResource(R.string.garden_map_multi_count, multiSelection.size), modifier = Modifier.testTag("multi:count"))
+                    Button(onClick = { multiKeys = emptySet() }, modifier = Modifier.testTag("action:multi-clear")) {
+                        Text(stringResource(R.string.garden_map_multi_clear))
+                    }
+                    OutlinedTextField(
+                        value = moveX, onValueChange = { moveX = it },
+                        label = { Text(stringResource(R.string.garden_map_multi_dx, map.displayUnits.unitLabel())) },
+                        modifier = Modifier.testTag("field:multi-dx"), singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = moveY, onValueChange = { moveY = it },
+                        label = { Text(stringResource(R.string.garden_map_multi_dy, map.displayUnits.unitLabel())) },
+                        modifier = Modifier.testTag("field:multi-dy"), singleLine = true,
+                    )
+                    Button(
+                        onClick = {
+                            commitMultiMovement(
+                                map, multiSelection,
+                                map.displayUnits.toMeters(parseNumber(moveX)!!),
+                                map.displayUnits.toMeters(parseNumber(moveY)!!),
+                            )
+                        },
+                        enabled = multiSelection.isNotEmpty() && parseNumber(moveX) != null && parseNumber(moveY) != null,
+                        modifier = Modifier.testTag("action:multi-move"),
+                    ) { Text(stringResource(R.string.garden_map_multi_move)) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = ::undoMapEdit, enabled = canUndoMapEdit, modifier = Modifier.testTag("action:multi-undo")) {
+                            Text(stringResource(R.string.garden_map_undo))
+                        }
+                        Button(onClick = ::redoMapEdit, enabled = canRedoMapEdit, modifier = Modifier.testTag("action:multi-redo")) {
+                            Text(stringResource(R.string.garden_map_redo))
+                        }
                     }
                 }
             }
@@ -438,6 +512,10 @@ fun GardenMapsScreen(
                             preview = movementPreview,
                             viewport = requireNotNull(viewport),
                             selectedObject = selectedObject,
+                            multiMode = multiMode,
+                            multiSelection = multiSelection,
+                            onMultiSelection = { multiKeys = (multiKeys + it.map { item -> item.key }) },
+                            onMultiMovementCommit = ::commitMultiMovement,
                             movementEnabled = !currentDraft.isDirty,
                             onMovementPreview = { movementPreview = it },
                             onMovementCommit = ::commitMovement,
@@ -478,6 +556,10 @@ fun GardenMapsScreen(
                         preview = movementPreview,
                         viewport = requireNotNull(viewport),
                         selectedObject = selectedObject,
+                        multiMode = multiMode,
+                        multiSelection = multiSelection,
+                        onMultiSelection = { multiKeys = (multiKeys + it.map { item -> item.key }) },
+                        onMultiMovementCommit = ::commitMultiMovement,
                         movementEnabled = currentDraft?.isDirty != true,
                         onMovementPreview = { movementPreview = it },
                         onMovementCommit = ::commitMovement,
@@ -594,7 +676,7 @@ fun GardenMapsScreen(
                 ) {
                     Text(stringResource(R.string.garden_map_objects), style = MaterialTheme.typography.titleSmall)
                     selectableObjects.forEach { item ->
-                        val isSelected = item.key == selectedObjectKey
+                        val isSelected = if (multiMode) item.key in multiKeys else item.key == selectedObjectKey
                         Button(
                             onClick = {
                                 requestSelection(PendingSelection(map.id, item.key, emptyList()))
@@ -1799,6 +1881,10 @@ private fun GardenMapPreview(
     preview: GardenMap? = null,
     viewport: GardenMapCanvasViewport,
     selectedObject: GardenMapObjectReference?,
+    multiMode: Boolean = false,
+    multiSelection: Set<GardenMapObjectReference> = emptySet(),
+    onMultiSelection: (Set<GardenMapObjectReference>) -> Unit = {},
+    onMultiMovementCommit: (GardenMap, Set<GardenMapObjectReference>, Double, Double) -> Unit = { _, _, _, _ -> },
     movementEnabled: Boolean = false,
     onMovementPreview: (GardenMap?) -> Unit = {},
     onMovementCommit: (GardenMap, GardenMapObjectReference, Double, Double) -> Unit = { _, _, _, _ -> },
@@ -1823,12 +1909,15 @@ private fun GardenMapPreview(
     val latestOnMovementCommit by rememberUpdatedState(onMovementCommit)
     val latestOnCanopyCommit by rememberUpdatedState(onCanopyCommit)
     val latestOnCanopyInvalid by rememberUpdatedState(onCanopyInvalid)
+    val latestOnMultiSelection by rememberUpdatedState(onMultiSelection)
+    val latestOnMultiMovementCommit by rememberUpdatedState(onMultiMovementCommit)
+    var marquee by remember(map.id) { mutableStateOf<Pair<Offset, Offset>?>(null) }
     val density = LocalDensity.current.density
     Canvas(
         modifier
             .semantics { contentDescription = zoomDescription }
             .onSizeChanged { latestOnCanvasSizeChanged(Size(it.width.toFloat(), it.height.toFloat())) }
-            .pointerInput(map.id, selectedObject?.key) {
+            .pointerInput(map, selectedObject?.key, multiMode, multiSelection) {
                 awaitEachGesture {
                     val firstDown = awaitFirstDown(requireUnconsumed = false)
                     var changed = false
@@ -1839,14 +1928,17 @@ private fun GardenMapPreview(
                     val allowMovement = latestMovementEnabled
                     val selectedPlanting = latestSelection?.takeIf { it.kind == GardenMapObjectKind.PLANTING }
                         ?.let { ref -> startMap.plantings.firstOrNull { it.id == ref.id } }
-                    val handle = selectedPlanting?.takeIf { allowMovement }?.let { planting ->
+                    val handle = selectedPlanting?.takeIf { allowMovement && !multiMode }?.let { planting ->
                         canopyHandles(planting, gestureViewport, canvasSizeInPx, density)
                             .entries.firstOrNull { (it.value - firstDown.position).getDistance() <= 20f * density }?.key
                     }
                     var selection = latestSelection?.takeIf {
                         it in gestureViewport.hitTest(startMap, firstDown.position, canvasSizeInPx, density)
                     }
+                    val moveMulti = multiMode && gestureViewport.hitTest(startMap, firstDown.position, canvasSizeInPx, density)
+                        .any { it in multiSelection }
                     var moveStarted = false
+                    var navigating = false
                     var interrupted = false
                     var proposedCanopy: GardenMap? = null
                     var invalidCanopy = false
@@ -1861,6 +1953,7 @@ private fun GardenMapPreview(
                                 latestOnMovementPreview(null)
                             }
                             if (active.isNotEmpty() && !interrupted) {
+                                if (multiMode && active.size > 1 && !moveStarted) navigating = true
                                 val previousCentroid = active.pointerCentroid(previous = true)
                                 val centroid = active.pointerCentroid(previous = false)
                                 val pan = centroid - previousCentroid
@@ -1868,7 +1961,7 @@ private fun GardenMapPreview(
                                 if (handle != null && active.size > 1) {
                                     interrupted = true
                                     latestOnMovementPreview(null)
-                                } else if (handle != null && selectedPlanting != null && active.size == 1) {
+                                } else if (handle != null && active.size == 1) {
                                     if (accumulatedPan.getDistance() > viewConfiguration.touchSlop) moveStarted = true
                                     if (moveStarted && allowMovement) {
                                         proposedCanopy = runCatching {
@@ -1901,9 +1994,26 @@ private fun GardenMapPreview(
                                         latestOnMovementPreview(proposedCanopy)
                                         changed = true
                                     }
-                                } else if (selection != null && active.size > 1 && moveStarted) {
+                                } else if ((selection != null || multiMode) && active.size > 1 && moveStarted) {
                                     interrupted = true
                                     latestOnMovementPreview(null)
+                                    marquee = null
+                                } else if (multiMode && active.size == 1 && !navigating) {
+                                    if (accumulatedPan.getDistance() > viewConfiguration.touchSlop) moveStarted = true
+                                    if (moveStarted) {
+                                        changed = true
+                                        if (moveMulti && allowMovement) {
+                                            val start = gestureViewport.canvasToWorld(firstDown.position, canvasSizeInPx)
+                                            val end = gestureViewport.canvasToWorld(centroid, canvasSizeInPx)
+                                            dx = end.xMeters - start.xMeters
+                                            dy = end.yMeters - start.yMeters
+                                            latestOnMovementPreview(runCatching {
+                                                startMap.translate(multiSelection.map { it.moveTarget() }.toSet(), dx, dy)
+                                            }.getOrNull())
+                                        } else if (!moveMulti) {
+                                            marquee = firstDown.position to centroid
+                                        }
+                                    }
                                 } else if (selection != null && active.size == 1) {
                                     if (accumulatedPan.getDistance() > viewConfiguration.touchSlop) moveStarted = true
                                     if (moveStarted && allowMovement) {
@@ -1944,12 +2054,34 @@ private fun GardenMapPreview(
                                 if (changed) event.changes.forEach { it.consume() }
                             }
                         } while (event.changes.any { it.pressed })
-                        if (!interrupted && moveStarted && handle != null && allowMovement && proposedCanopy != null && !invalidCanopy) latestOnCanopyCommit(startMap, proposedCanopy)
-                        else if (!interrupted && moveStarted && handle == null && selection != null && allowMovement) latestOnMovementCommit(startMap, selection, dx, dy)
-                        else if (!interrupted && !changed && handle == null) latestOnTap(firstDown.position, canvasSizeInPx)
+                        if (!interrupted && moveStarted && multiMode && moveMulti && allowMovement) {
+                            latestOnMultiMovementCommit(startMap, multiSelection, dx, dy)
+                        } else if (!interrupted && moveStarted && multiMode && !moveMulti) {
+                            marquee?.let { (a, b) ->
+                                val p = gestureViewport.canvasToWorld(a, canvasSizeInPx)
+                                val q = gestureViewport.canvasToWorld(b, canvasSizeInPx)
+                                val bounds = GardenMapWorldBounds(
+                                    minOf(p.xMeters, q.xMeters), minOf(p.yMeters, q.yMeters),
+                                    maxOf(p.xMeters, q.xMeters), maxOf(p.yMeters, q.yMeters),
+                                )
+                                latestOnMultiSelection(startMap.selectableObjects().filter { item ->
+                                    startMap.boundsForSelection(item)?.let {
+                                        it.minX >= bounds.minX && it.maxX <= bounds.maxX &&
+                                            it.minY >= bounds.minY && it.maxY <= bounds.maxY
+                                    } == true
+                                }.toSet())
+                            }
+                        } else if (!interrupted && moveStarted && handle != null && allowMovement && proposedCanopy != null && !invalidCanopy) {
+                            latestOnCanopyCommit(startMap, proposedCanopy)
+                        } else if (!interrupted && moveStarted && handle == null && selection != null && allowMovement) {
+                            latestOnMovementCommit(startMap, selection, dx, dy)
+                        } else if (!interrupted && !changed && handle == null) {
+                            latestOnTap(firstDown.position, canvasSizeInPx)
+                        }
                     } finally {
                         latestOnMovementPreview(null)
                         latestOnCanopyInvalid(false)
+                        marquee = null
                     }
                 }
             },
@@ -2017,7 +2149,7 @@ private fun GardenMapPreview(
                 )
             }
         }
-        selectedObject?.let { selection ->
+        (if (multiMode) multiSelection else setOfNotNull(selectedObject)).forEach { selection ->
             when (selection.kind) {
                 GardenMapObjectKind.GROWING_AREA -> {
                     map.growingArea?.let { drawPath(it.toPath(viewport, canvasSize), Color(0xFF1565C0), style = Stroke(width = 6f)) }
@@ -2035,7 +2167,7 @@ private fun GardenMapPreview(
                             close()
                         }
                         drawPath(path, Color(0xFF1565C0), style = Stroke(width = 5f))
-                        if (movementEnabled) {
+                        if (movementEnabled && !multiMode) {
                             canopyHandles(it, viewport, canvasSize, density).forEach { (kind, position) ->
                                 drawLine(Color(0xFF1565C0), viewport.worldToCanvas(it.center, canvasSize), position, strokeWidth = 2f)
                                 drawCircle(if (kind == CanopyHandle.ROTATION) Color(0xFF8A3DBA) else Color(0xFF1565C0), radius = 8f * density, center = position)
@@ -2061,6 +2193,11 @@ private fun GardenMapPreview(
                     points.forEach { drawCircle(Color(0xFF1565C0), radius = 7f, center = it) }
                 }
             }
+        }
+        marquee?.let { (a, b) ->
+            val topLeft = Offset(minOf(a.x, b.x), minOf(a.y, b.y))
+            drawRect(Color(0x331565C0), topLeft, Size(abs(a.x - b.x), abs(a.y - b.y)))
+            drawRect(Color(0xFF1565C0), topLeft, Size(abs(a.x - b.x), abs(a.y - b.y)), style = Stroke(width = 2f))
         }
     }
 }
