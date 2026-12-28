@@ -74,6 +74,7 @@ import io.github.wetwicky.gardeno.core.GardenSegment
 import io.github.wetwicky.gardeno.core.toMeters
 import io.github.wetwicky.gardeno.core.formatMeters
 import io.github.wetwicky.gardeno.core.toDisplay
+import io.github.wetwicky.gardeno.core.translate
 import java.util.Locale
 import java.util.UUID
 import kotlin.math.abs
@@ -92,6 +93,7 @@ fun GardenMapsScreen(
     onRenameMap: (UUID, String) -> Unit,
     onSelectMap: (UUID) -> Unit,
     onApplyMapEdit: (UUID, (GardenMap) -> GardenMap) -> Boolean,
+    onValidateMapEdit: (UUID, GardenMap) -> Boolean,
     onApplyGroupEdit: (UUID, PlantingGroup) -> Boolean,
     onUndoMapEdit: (UUID) -> GardenMap?,
     onRedoMapEdit: (UUID) -> GardenMap?,
@@ -115,8 +117,10 @@ fun GardenMapsScreen(
     var chooserExpanded by rememberSaveable(selectedMapId) { mutableStateOf(false) }
     var inspectorDraft by remember { mutableStateOf<InspectorDraft?>(null) }
     var pendingSelection by remember { mutableStateOf<PendingSelection?>(null) }
+    var movementPreview by remember(selectedMapId) { mutableStateOf<GardenMap?>(null) }
 
     fun commitSelection(target: PendingSelection) {
+        movementPreview = null
         if (target.mapId != selectedMapId) {
             selectedObjectKey = ""
             overlappingCandidates = emptyList()
@@ -218,6 +222,12 @@ fun GardenMapsScreen(
                 val selection = selectedObject ?: return
                 inspectorDraft = createInspectorDraft(map, selection, locale)
             }
+            fun commitMovement(startMap: GardenMap, selection: GardenMapObjectReference, dx: Double, dy: Double) {
+                geometryError = !onApplyMapEdit(map.id) { current ->
+                    require(current == startMap)
+                    current.translate(selection.moveTarget(), dx, dy)
+                }
+            }
             LaunchedEffect(map.id, selectedObjectKey, selectedObjectSnapshot, map.displayUnits) {
                 if (inspectorDraft?.isDirty != true) {
                     inspectorDraft = selectedObject?.let { createInspectorDraft(map, it, locale) }
@@ -281,8 +291,12 @@ fun GardenMapsScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         GardenMapPreview(
                             map = map,
+                            preview = movementPreview,
                             viewport = requireNotNull(viewport),
                             selectedObject = selectedObject,
+                            movementEnabled = !currentDraft.isDirty,
+                            onMovementPreview = { movementPreview = it },
+                            onMovementCommit = ::commitMovement,
                             onCanvasSizeChanged = { canvasSize = it },
                             onTap = { position, size ->
                                 val hits = requireNotNull(viewport).hitTest(map, position, size, density)
@@ -313,8 +327,12 @@ fun GardenMapsScreen(
                 } else {
                     GardenMapPreview(
                         map = map,
+                        preview = movementPreview,
                         viewport = requireNotNull(viewport),
                         selectedObject = selectedObject,
+                        movementEnabled = currentDraft?.isDirty != true,
+                        onMovementPreview = { movementPreview = it },
+                        onMovementCommit = ::commitMovement,
                         onCanvasSizeChanged = { canvasSize = it },
                         onTap = { position, size ->
                             val hits = requireNotNull(viewport).hitTest(map, position, size, density)
@@ -324,6 +342,24 @@ fun GardenMapsScreen(
                         modifier = Modifier.fillMaxWidth().height(220.dp)
                             .bringIntoViewRequester(canvasBringIntoViewRequester).testTag("map:geometry-preview"),
                     )
+                }
+                movementPreview?.let { preview ->
+                    if (!onValidateMapEdit(map.id, preview)) {
+                        Text(
+                            stringResource(R.string.garden_map_invalid_geometry),
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.testTag("message:movement-preview-invalid"),
+                        )
+                    }
+                    val oldPlantings = map.plantings.associateBy { it.id }
+                    val warnings = preview.plantings.filter { oldPlantings[it.id] != it }
+                        .flatMap { preview.plantingWarnings(it.id) }.toSet()
+                    if (PlantingWarning.OUTSIDE_BED in warnings) {
+                        Text(stringResource(R.string.planting_outside), modifier = Modifier.testTag("message:movement-preview-outside"))
+                    }
+                    if (PlantingWarning.OVERLAP in warnings) {
+                        Text(stringResource(R.string.planting_overlap), modifier = Modifier.testTag("message:movement-preview-overlap"))
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
@@ -605,22 +641,49 @@ private fun applyInspectorDraft(
         when (selection.kind) {
             GardenMapObjectKind.GROWING_AREA -> {
                 val polygon = requireNotNull(map.growingArea)
-                val changed = polygon.withInspectorBounds(meters("x"), meters("y"), meters("width"), meters("height"))
-                applyMapEdit(map.id) { it.copy(growingArea = changed) }
+                val bounds = GardenMapWorldBounds.of(polygon)
+                val dx = if (draft.values["x"] != draft.original["x"]) meters("x") - bounds.minX else 0.0
+                val dy = if (draft.values["y"] != draft.original["y"]) meters("y") - bounds.minY else 0.0
+                applyMapEdit(map.id) { current ->
+                    val moved = current.translate(selection.moveTarget(), dx, dy)
+                    val boundary = requireNotNull(moved.growingArea)
+                    val changed = if (draft.values["width"] != draft.original["width"] || draft.values["height"] != draft.original["height"]) {
+                        boundary.withInspectorBounds(
+                            bounds.minX + dx, bounds.minY + dy,
+                            if (draft.values["width"] != draft.original["width"]) meters("width") else bounds.maxX - bounds.minX,
+                            if (draft.values["height"] != draft.original["height"]) meters("height") else bounds.maxY - bounds.minY,
+                        )
+                    } else boundary
+                    moved.copy(growingArea = changed)
+                }
             }
             GardenMapObjectKind.BED -> {
                 val bed = requireNotNull(map.beds.firstOrNull { it.id == selection.id })
-                val changed = bed.polygon.withInspectorBounds(meters("x"), meters("y"), meters("width"), meters("height"))
+                val bounds = GardenMapWorldBounds.of(bed.polygon)
+                val dx = if (draft.values["x"] != draft.original["x"]) meters("x") - bounds.minX else 0.0
+                val dy = if (draft.values["y"] != draft.original["y"]) meters("y") - bounds.minY else 0.0
                 applyMapEdit(map.id) { current ->
-                    current.copy(beds = current.beds.map { if (it.id == bed.id) it.copy(polygon = changed) else it })
+                    val moved = current.translate(selection.moveTarget(), dx, dy)
+                    moved.copy(beds = moved.beds.map {
+                        if (it.id == bed.id && (draft.values["width"] != draft.original["width"] || draft.values["height"] != draft.original["height"])) {
+                            it.copy(polygon = it.polygon.withInspectorBounds(
+                                bounds.minX + dx, bounds.minY + dy,
+                                if (draft.values["width"] != draft.original["width"]) meters("width") else bounds.maxX - bounds.minX,
+                                if (draft.values["height"] != draft.original["height"]) meters("height") else bounds.maxY - bounds.minY,
+                            ))
+                        } else it
+                    })
                 }
             }
             GardenMapObjectKind.PLANTING -> {
                 val planting = requireNotNull(map.plantings.firstOrNull { it.id == selection.id })
                 val changed = PlantingPlacement(
-                    GardenPoint(meters("x"), meters("y")),
-                    meters("width"),
-                    meters("height"),
+                    GardenPoint(
+                        if (draft.values["x"] != draft.original["x"]) meters("x") else planting.center.xMeters,
+                        if (draft.values["y"] != draft.original["y"]) meters("y") else planting.center.yMeters,
+                    ),
+                    if (draft.values["width"] != draft.original["width"]) meters("width") else planting.widthMeters,
+                    if (draft.values["height"] != draft.original["height"]) meters("height") else planting.heightMeters,
                 )
                 applyMapEdit(map.id) { current ->
                     current.copy(plantings = current.plantings.map {
@@ -635,16 +698,19 @@ private fun applyInspectorDraft(
             GardenMapObjectKind.PLANTING_GROUP -> {
                 val group = requireNotNull(map.plantingGroups.firstOrNull { it.id == selection.id })
                 val changed = group.copy(
-                    origin = GardenPoint(meters("x"), meters("y")),
+                    origin = GardenPoint(
+                        if (draft.values["x"] != draft.original["x"]) meters("x") else group.origin.xMeters,
+                        if (draft.values["y"] != draft.original["y"]) meters("y") else group.origin.yMeters,
+                    ),
                     count = requireNotNull(draft.values["count"]?.toIntOrNull()),
                     columns = requireNotNull(draft.values["columns"]?.toIntOrNull()),
-                    inRowMeters = meters("in-row"),
-                    betweenRowsMeters = draft.values["between-rows"]?.takeIf(String::isNotBlank)?.let {
+                    inRowMeters = if (draft.values["in-row"] != draft.original["in-row"]) meters("in-row") else group.inRowMeters,
+                    betweenRowsMeters = if (draft.values["between-rows"] == draft.original["between-rows"]) group.betweenRowsMeters else draft.values["between-rows"]?.takeIf(String::isNotBlank)?.let {
                         map.displayUnits.toMeters(requireNotNull(parseNumber(it)))
                     },
-                    orientationDegrees = number("orientation"),
-                    widthMeters = meters("width"),
-                    heightMeters = meters("height"),
+                    orientationDegrees = if (draft.values["orientation"] != draft.original["orientation"]) number("orientation") else group.orientationDegrees,
+                    widthMeters = if (draft.values["width"] != draft.original["width"]) meters("width") else group.widthMeters,
+                    heightMeters = if (draft.values["height"] != draft.original["height"]) meters("height") else group.heightMeters,
                 )
                 applyGroupEdit(map.id, changed)
             }
@@ -1249,8 +1315,12 @@ private fun EdgeEditor(
 @Composable
 private fun GardenMapPreview(
     map: GardenMap,
+    preview: GardenMap?,
     viewport: GardenMapCanvasViewport,
     selectedObject: GardenMapObjectReference?,
+    movementEnabled: Boolean,
+    onMovementPreview: (GardenMap?) -> Unit,
+    onMovementCommit: (GardenMap, GardenMapObjectReference, Double, Double) -> Unit,
     onCanvasSizeChanged: (Size) -> Unit,
     onTap: (Offset, Size) -> Unit,
     onViewportChanged: (GardenMapCanvasViewport) -> Unit,
@@ -1262,53 +1332,97 @@ private fun GardenMapPreview(
     val latestOnTap by rememberUpdatedState(onTap)
     val latestOnViewportChanged by rememberUpdatedState(onViewportChanged)
     val latestOnCanvasSizeChanged by rememberUpdatedState(onCanvasSizeChanged)
+    val latestMap by rememberUpdatedState(map)
+    val latestSelection by rememberUpdatedState(selectedObject)
+    val latestMovementEnabled by rememberUpdatedState(movementEnabled)
+    val latestOnMovementPreview by rememberUpdatedState(onMovementPreview)
+    val latestOnMovementCommit by rememberUpdatedState(onMovementCommit)
+    val density = LocalDensity.current.density
     Canvas(
         modifier
             .semantics { contentDescription = zoomDescription }
             .onSizeChanged { latestOnCanvasSizeChanged(Size(it.width.toFloat(), it.height.toFloat())) }
-            .pointerInput(map.id) {
+            .pointerInput(map.id, selectedObject?.key) {
                 awaitEachGesture {
                     val firstDown = awaitFirstDown(requireUnconsumed = false)
                     var changed = false
                     var accumulatedPan = Offset.Zero
                     var gestureViewport = latestViewport
-                    do {
-                        val event = awaitPointerEvent()
-                        val active = event.changes.filter { it.pressed || it.previousPressed }
-                        if (active.isNotEmpty()) {
-                            val previousCentroid = active.pointerCentroid(previous = true)
-                            val centroid = active.pointerCentroid(previous = false)
-                            val pan = centroid - previousCentroid
-                            accumulatedPan += pan
-                            val zoom = if (active.size > 1) {
-                                active.pointerSpread(previousCentroid, previous = true).let { before ->
-                                    if (before > 0f) active.pointerSpread(centroid, previous = false) / before else 1f
-                                }
-                            } else {
-                                1f
-                            }
-                            val canvasSizeInPx = Size(size.width.toFloat(), size.height.toFloat())
-                            if (changed) {
-                                gestureViewport = gestureViewport.zoomBy(zoom, centroid, canvasSizeInPx).panBy(pan)
-                                latestOnViewportChanged(gestureViewport)
-                            } else if (active.size > 1 && (zoom != 1f || pan != Offset.Zero)) {
-                                changed = true
-                                gestureViewport = gestureViewport.zoomBy(zoom, centroid, canvasSizeInPx).panBy(pan)
-                                latestOnViewportChanged(gestureViewport)
-                            } else if (accumulatedPan.getDistance() > viewConfiguration.touchSlop) {
-                                changed = true
-                                gestureViewport = gestureViewport.panBy(accumulatedPan)
-                                latestOnViewportChanged(gestureViewport)
-                                accumulatedPan = Offset.Zero
-                            }
-                            if (changed) event.changes.forEach { it.consume() }
-                        }
+                    val canvasSizeInPx = Size(size.width.toFloat(), size.height.toFloat())
+                    val startMap = latestMap
+                    val allowMovement = latestMovementEnabled
+                    var selection = latestSelection?.takeIf {
+                        it in gestureViewport.hitTest(startMap, firstDown.position, canvasSizeInPx, density)
                     }
-                    while (event.changes.any { it.pressed })
-                    if (!changed) latestOnTap(firstDown.position, Size(size.width.toFloat(), size.height.toFloat()))
+                    var moveStarted = false
+                    var interrupted = false
+                    var dx = 0.0
+                    var dy = 0.0
+                    try {
+                        do {
+                            val event = awaitPointerEvent()
+                            val active = event.changes.filter { it.pressed || it.previousPressed }
+                            if (event.changes.any { it.isConsumed }) {
+                                interrupted = true
+                                latestOnMovementPreview(null)
+                            }
+                            if (active.isNotEmpty() && !interrupted) {
+                                val previousCentroid = active.pointerCentroid(previous = true)
+                                val centroid = active.pointerCentroid(previous = false)
+                                val pan = centroid - previousCentroid
+                                accumulatedPan += pan
+                                if (selection != null && active.size > 1 && moveStarted) {
+                                    interrupted = true
+                                    latestOnMovementPreview(null)
+                                } else if (selection != null && active.size == 1) {
+                                    if (accumulatedPan.getDistance() > viewConfiguration.touchSlop) moveStarted = true
+                                    if (moveStarted && allowMovement) {
+                                        val start = gestureViewport.canvasToWorld(firstDown.position, canvasSizeInPx)
+                                        val end = gestureViewport.canvasToWorld(centroid, canvasSizeInPx)
+                                        dx = end.xMeters - start.xMeters
+                                        dy = end.yMeters - start.yMeters
+                                        latestOnMovementPreview(runCatching {
+                                            startMap.translate(selection.moveTarget(), dx, dy)
+                                        }.getOrNull())
+                                        changed = true
+                                    } else if (moveStarted) {
+                                        changed = true
+                                    }
+                                } else {
+                                    selection = null
+                                    val zoom = if (active.size > 1) {
+                                        active.pointerSpread(previousCentroid, previous = true).let { before ->
+                                            if (before > 0f) active.pointerSpread(centroid, previous = false) / before else 1f
+                                        }
+                                    } else {
+                                        1f
+                                    }
+                                    if (changed) {
+                                        gestureViewport = gestureViewport.zoomBy(zoom, centroid, canvasSizeInPx).panBy(pan)
+                                        latestOnViewportChanged(gestureViewport)
+                                    } else if (active.size > 1 && (zoom != 1f || pan != Offset.Zero)) {
+                                        changed = true
+                                        gestureViewport = gestureViewport.zoomBy(zoom, centroid, canvasSizeInPx).panBy(pan)
+                                        latestOnViewportChanged(gestureViewport)
+                                    } else if (accumulatedPan.getDistance() > viewConfiguration.touchSlop) {
+                                        changed = true
+                                        gestureViewport = gestureViewport.panBy(accumulatedPan)
+                                        latestOnViewportChanged(gestureViewport)
+                                        accumulatedPan = Offset.Zero
+                                    }
+                                }
+                                if (changed) event.changes.forEach { it.consume() }
+                            }
+                        } while (event.changes.any { it.pressed })
+                        if (!interrupted && moveStarted && selection != null && allowMovement) latestOnMovementCommit(startMap, selection, dx, dy)
+                        else if (!interrupted && !changed) latestOnTap(firstDown.position, canvasSizeInPx)
+                    } finally {
+                        latestOnMovementPreview(null)
+                    }
                 }
             },
     ) {
+        val map = preview ?: map
         val area = map.growingArea ?: return@Canvas
         val canvasSize = Size(size.width, size.height)
         val areaPath = area.toPath(viewport, canvasSize)

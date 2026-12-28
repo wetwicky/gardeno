@@ -20,6 +20,30 @@ class GardenMapsPersistenceTest {
         DataStoreGardenMapsRepository(file).use { repository -> GardenMapsService(repository).block() }
 
     @Test
+    fun `moving a growing area persists all descendants and redo after reopening`() {
+        val moved = launch {
+            val map = createMap("Move")
+            setGrowingArea(GardenPolygon.square(5.0))
+            val bed = addBed("Bed", GardenPolygon.square(2.0, 1.0, 1.0))
+            val group = addPlantingGroup(bed.id, CropId("tomatoes"), GardenPoint(1.5, 1.5), 2, 2, 0.5, null, 0.0, 0.2, 0.2)
+            updatePlanting(group.memberIds[1], PlantingPlacement(GardenPoint(2.1, 1.6), 0.2, 0.2))
+            val preview = selectedMap!!.translate(GardenMapMoveTarget.GrowingArea, 2.0, -1.0)
+            selectedMap!!.growingArea shouldBe GardenPolygon.square(5.0)
+            applyMapEdit(map.id) { preview }
+            val result = selectedMap!!
+            undo(map.id) shouldBe true
+            redo(map.id) shouldBe true
+            flush()
+            result
+        }
+        launch {
+            selectedMap shouldBe moved
+            selectedMap!!.plantings.last().center shouldBe GardenPoint(4.1, 0.6000000000000001)
+            selectedMap!!.plantings.all { it.bedId == moved.beds.single().id } shouldBe true
+        }
+    }
+
+    @Test
     fun `renaming a map preserves its contents selection and separate calendar state after reopening`() {
         val gardenFile = File(dir, "datastore/garden.json")
         DataStoreGardenRepository(gardenFile).use { repository ->
