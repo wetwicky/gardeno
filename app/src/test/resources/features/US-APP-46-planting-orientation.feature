@@ -26,3 +26,8 @@ Feature: Planting canopy orientation
     Given the gardener has a Garden Map named "Invalid canopy" with a Growing Area, Bed, and Planting
     When the gardener previews an invalid canopy width
     Then the invalid canopy is rejected without a resize history entry
+
+  Scenario: A second pointer interrupts an unfinished resize
+    Given the gardener has a Garden Map named "Interrupted canopy" with a Growing Area, Bed, and Planting
+    When the gardener interrupts a resize with a second pointer
+    Then the canopy size remains unchanged with no resize history entry

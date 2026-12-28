@@ -126,6 +126,24 @@ class PlantingOrientationSteps {
     @When("the gardener interrupts a canopy resize")
     fun interruptWidth() = dragWidth(true)
 
+    @When("the gardener interrupts a resize with a second pointer")
+    fun interruptWithSecondPointer() {
+        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val size = canvas.fetchSemanticsNode().size
+        val canvasSize = androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat())
+        val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+        val center = viewport.worldToCanvas(io.github.wetwicky.gardeno.core.GardenPoint(0.5, 0.5), canvasSize)
+        val density = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources.displayMetrics.density
+        val start = center + Offset(48f * density, 0f)
+        canvas.performTouchInput {
+            down(0, start)
+            moveTo(0, start + Offset(viewport.pixelsPerMeter(canvasSize) * 0.4f, 0f))
+            down(1, start + Offset(0f, -30f))
+            up(1)
+            up(0)
+        }
+    }
+
     @When("the gardener previews an invalid canopy width")
     fun previewInvalidWidth() {
         val canvas = compose.onNodeWithTag("map:geometry-preview")
