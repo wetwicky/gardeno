@@ -20,6 +20,39 @@ class GardenMapCanvasInteractionTest {
     private val bounds = GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0)
 
     @Test
+    fun polygonVertexAndEdgeEditsRejectCrossings() {
+        val polygon = GardenPolygon(listOf(
+            GardenPoint(0.0, 0.0), GardenPoint(4.0, 0.0), GardenPoint(4.0, 4.0),
+            GardenPoint(2.0, 5.0), GardenPoint(0.0, 4.0),
+        ))
+        assertEquals(
+            listOf(GardenPoint(0.0, 0.0), GardenPoint(5.0, 0.5), GardenPoint(5.0, 4.5),
+                GardenPoint(2.0, 5.0), GardenPoint(0.0, 4.0)),
+            polygon.reshape(BoundaryHandle(1, false), 1.0, 0.5).vertices,
+        )
+        assertEquals(GardenPoint(2.0, 1.0), polygon.reshape(BoundaryHandle(3, true), 0.0, -4.0).vertices[3])
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            polygon.reshape(BoundaryHandle(3, true), 0.0, -7.0)
+        }
+    }
+
+    @Test
+    fun rectangleHandleProducesSameWorldGeometryAtDifferentZooms() {
+        val polygon = GardenPolygon.rectangle(2.0, 1.0, 0.5, 0.5)
+        for (zoom in listOf(0.5f, 1f, 3f)) {
+            val viewport = GardenMapCanvasViewport(bounds, zoom)
+            val first = viewport.worldToCanvas(GardenPoint(2.5, 1.0), size)
+            val last = viewport.worldToCanvas(GardenPoint(3.0, 1.0), size)
+            val start = viewport.canvasToWorld(first, size)
+            val end = viewport.canvasToWorld(last, size)
+            val result = polygon.reshape(BoundaryHandle(1, false), end.xMeters - start.xMeters, end.yMeters - start.yMeters)
+            assertEquals(3.0, result.vertices[1].xMeters, 1e-5)
+            assertEquals(3.0, result.vertices[2].xMeters, 1e-5)
+            assertEquals(0.5, result.vertices[0].xMeters, 1e-5)
+        }
+    }
+
+    @Test
     fun rotatedPlantingSelectionAndGuidanceBoundsFollowItsOrientation() {
         val planting = Planting(
             UUID.randomUUID(), UUID.randomUUID(), CropId("tomatoes"), GardenPoint(2.0, 1.5),
