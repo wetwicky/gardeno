@@ -23,6 +23,7 @@ class GardenMapsHistoryTest {
                 )
             })
         }
+        service.applyMapEdit(original.id) { it.rotatePlantingGroup(group.id, 60.0) }
         service.setDisplayUnits(GardenMapUnits.IMPERIAL)
         val before = service.selectedMap!!
         runCatching { service.duplicateMap(original.id, " ") }.isFailure shouldBe true
@@ -45,7 +46,7 @@ class GardenMapsHistoryTest {
         copy.plantingGroups.single().copy(
             id = group.id, bedId = bed.id, memberIds = before.plantingGroups.single().memberIds,
         ) shouldBe before.plantingGroups.single()
-        copy.plantings.map { it.orientationDegrees } shouldBe listOf(45.0, 45.0)
+        copy.plantings.map { it.orientationDegrees } shouldBe listOf(75.0, 75.0)
         copy.plantings.map { it.guidanceOffsetDegrees } shouldBe listOf(15.0, 15.0)
         (copy.plantingGroups.single().id != group.id) shouldBe true
         service.applyMapEdit(copy.id) { it.copy(growingArea = GardenPolygon.square(6.0)) }
@@ -69,6 +70,69 @@ class GardenMapsHistoryTest {
         service.selectedMap shouldBe editedCopy
         service.undo(before.id) shouldBe true
         service.maps.single { it.id == copy.id }.growingArea shouldBe GardenPolygon.square(6.0)
+    }
+
+    @Test
+    fun `rotating a grid preserves vacancies and adjustments across later spacing edits`() {
+        val service = GardenMapsService()
+        val map = service.createMap("Grid")
+        service.setGrowingArea(GardenPolygon.square(8.0))
+        val bed = service.addBed("Bed", GardenPolygon.square(8.0))
+        val group = service.addPlantingGroup(bed.id, CropId("tomatoes"), GardenPoint(3.0, 3.0), 4, 2, 1.0, 1.0, 0.0, 0.2, 0.4)
+        service.removeGroupMember(map.id, group.memberIds[1])
+        service.updatePlanting(group.memberIds[3], PlantingPlacement(GardenPoint(4.0, 4.5), 0.3, 0.4))
+        val before = service.selectedMap!!
+        service.updatePlantingGroup(map.id, before.plantingGroups.single().copy(orientationDegrees = 90.0))
+        val rotated = service.selectedMap!!
+        val member = rotated.plantings.single { it.id == group.memberIds[3] }
+        (kotlin.math.abs(member.center.xMeters - 1.5) < 1e-9) shouldBe true
+        (kotlin.math.abs(member.center.yMeters - 4.0) < 1e-9) shouldBe true
+        member.orientationDegrees shouldBe 90.0
+        val editedGroup = rotated.plantingGroups.single()
+        editedGroup.memberPositions shouldBe listOf(0, 2, 3)
+        service.updatePlantingGroup(map.id, editedGroup.copy(inRowMeters = 2.0))
+        val updated = service.selectedMap!!
+        updated.plantingGroups.single().memberPositions shouldBe listOf(0, 2, 3)
+        updated.plantings.map { it.id }.toSet() shouldBe rotated.plantings.map { it.id }.toSet()
+        val moved = updated.plantings.single { it.id == group.memberIds[3] }
+        (kotlin.math.abs(moved.center.xMeters - 1.5) < 1e-9) shouldBe true
+        (kotlin.math.abs(moved.center.yMeters - 5.0) < 1e-9) shouldBe true
+        service.undo(map.id) shouldBe true
+        service.selectedMap shouldBe rotated
+        service.undo(map.id) shouldBe true
+        service.selectedMap shouldBe before
+    }
+
+    @Test
+    fun `group rotation preview carries adjusted members and vacancies without changing the map`() {
+        val service = GardenMapsService()
+        val map = service.createMap("Group rotation")
+        service.setGrowingArea(GardenPolygon.square(8.0))
+        val bed = service.addBed("Bed", GardenPolygon.square(8.0))
+        val group = service.addPlantingGroup(bed.id, CropId("tomatoes"), GardenPoint(2.0, 2.0), 3, 3, 1.0, null, 0.0, 0.2, 0.4)
+        service.removeGroupMember(map.id, group.memberIds[1])
+        service.updatePlanting(group.memberIds[2], PlantingPlacement(GardenPoint(4.0, 2.5), 0.3, 0.4))
+        service.applyMapEdit(map.id) { m -> m.copy(plantings = m.plantings.map {
+            if (it.id == group.memberIds[2]) it.copy(orientationDegrees = 15.0, guidanceOffsetDegrees = 20.0) else it
+        }) }
+        val before = service.selectedMap!!
+        val preview = before.rotatePlantingGroup(group.id, 90.0)
+        val rotated = preview.plantings.first { it.id == group.memberIds[2] }
+        kotlin.math.abs(rotated.center.xMeters - 1.5).let { (it < 1e-9) shouldBe true }
+        kotlin.math.abs(rotated.center.yMeters - 4.0).let { (it < 1e-9) shouldBe true }
+        rotated.orientationDegrees shouldBe 105.0
+        rotated.guidanceOffsetDegrees shouldBe 20.0
+        rotated.widthMeters shouldBe 0.3
+        rotated.heightMeters shouldBe 0.4
+        rotated.cropId shouldBe CropId("tomatoes")
+        preview.plantingGroups.single().inRowMeters shouldBe 1.0
+        preview.plantingGroups.single().memberPositions shouldBe listOf(0, 2)
+        service.selectedMap shouldBe before
+        service.applyMapEdit(map.id) { preview }
+        service.undo(map.id) shouldBe true
+        service.selectedMap shouldBe before
+        service.redo(map.id) shouldBe true
+        service.selectedMap shouldBe preview
     }
 
     @Test

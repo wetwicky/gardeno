@@ -33,6 +33,7 @@ Keep it simple, with a clean interface that is easy to test automatically.
 - Duplicate a map to copy its Growing Area and plan into a separately named map. Cancel before creating it, or use Undo and Redo to remove and restore the completed copy during the session.
 - Reshape a selected Growing Area or Bed with boundary handles or exact vertex and edge controls. Contents stay in place, and invalid outlines are rejected without saving.
 - Resize and rotate a selected Planting with canopy handles or exact inspector values. Its guidance turns with the canopy; unfinished or invalid edits are not saved.
+- Rotate a selected Planting Group about its layout origin with its handle or exact inspector angle. Member adjustments, individual orientations, guidance and vacancies turn together; a completed rotation is one undoable edit.
 - Use Select multiple to toggle objects or enclose them with a marquee, then move the temporary selection together by dragging or entering a displacement. This does not create a Planting Group or change ownership.
 - Duplicate a selected object or selection by tapping a destination or entering its lower-left coordinates; Finish saves the copy as one undoable edit and Cancel discards it. An independently copied Group member remains in its Group at a new layout position, preserving existing vacancies. A Growing Area requires Duplicate map instead.
 - Delete a selected object or multiple selection after reviewing the complete affected contents. Container deletion cascades, and one Undo restores the whole graph.
