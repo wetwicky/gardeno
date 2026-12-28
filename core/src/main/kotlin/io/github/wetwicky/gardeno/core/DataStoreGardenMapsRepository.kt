@@ -98,7 +98,8 @@ private data class GardenMapsFile(
                     map.plantingGroups.map {
                         PlantingGroup(it.id, it.bedId, CropId(it.cropId), it.origin, it.count, it.columns,
                             it.inRowMeters, it.betweenRowsMeters, it.orientationDegrees, it.widthMeters,
-                            it.heightMeters, it.memberIds.map(UUID::fromString), it.guidance)
+                            it.heightMeters, it.memberIds.map(UUID::fromString), it.guidance,
+                            it.memberPositions ?: it.memberIds.indices.toList())
                     },
                 )
             },
@@ -110,7 +111,7 @@ private data class GardenMapsFile(
         require(state.maps.all { map ->
             val ids = map.plantingGroups.flatMap { it.memberIds }
             ids.distinct().size == ids.size && map.plantingGroups.all { group ->
-                group.memberIds.size == group.count && group.memberIds.all { id ->
+                group.memberPositions.all { it in 0 until group.count } && group.memberIds.all { id ->
                     map.plantings.count { it.id == id && it.bedId == group.bedId && it.cropId == group.cropId } == 1
                 }
             }
@@ -124,7 +125,7 @@ private data class GardenMapsFile(
     }
 
     companion object {
-        const val SCHEMA_VERSION = 5
+        const val SCHEMA_VERSION = 6
 
         fun of(state: GardenMapsState) = GardenMapsFile(
             maps = state.maps.map { map ->
@@ -140,7 +141,7 @@ private data class GardenMapsFile(
                     map.plantingGroups.map {
                         StoredPlantingGroup(it.id, it.bedId, it.cropId.value, it.origin, it.count, it.columns,
                             it.inRowMeters, it.betweenRowsMeters, it.orientationDegrees, it.widthMeters,
-                            it.heightMeters, it.memberIds.map(UUID::toString), it.guidance)
+                            it.heightMeters, it.memberIds.map(UUID::toString), it.guidance, it.memberPositions)
                     },
                 )
             },
@@ -175,6 +176,7 @@ private data class StoredPlantingGroup(
     val heightMeters: Double,
     val memberIds: List<String>,
     val guidance: PlantingGuidance? = null,
+    val memberPositions: List<Int>? = null,
 )
 
 @Serializable

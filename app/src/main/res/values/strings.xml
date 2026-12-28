@@ -83,7 +83,7 @@
     <string name="group_coordinates">Coordinates locate the first plant. Physical footprint warnings do not prevent saving.</string>
     <string name="group_row">Row</string>
     <string name="group_grid">Grid</string>
-    <string name="group_count">Plant count</string>
+    <string name="group_count">Layout Capacity</string>
     <string name="group_columns">Plants per row</string>
     <string name="group_orientation">Orientation (degrees east toward north)</string>
     <string name="group_width">Mature footprint width (%1$s)</string>
@@ -263,4 +263,13 @@
     <string name="crop_succession_spinach">Sow every 2 to 3 weeks until mid-June, then again in mid-August.</string>
     <string name="crop_succession_lettuce">Sow every 2 weeks.</string>
     <string name="crop_succession_radish">Sow every 2 weeks until mid-June, then again from late August to early September.</string>
+    <string name="group_capacity_value">Layout Capacity: %1$d</string>
+    <string name="group_active_value">Active Member Count: %1$d</string>
+    <string name="group_member_delete">Delete member</string>
+    <string name="group_member_detach">Detach member</string>
+    <string name="group_vacancies">Vacant Layout Positions: %1$s</string>
+    <string name="group_reset">Reset layout</string>
+    <string name="group_reset_message">Reset the layout and fill vacancies? Individual member adjustments will be replaced.</string>
+    <string name="group_capacity_confirm_title">Remove occupied positions?</string>
+    <string name="group_capacity_confirm_message">Reducing capacity removes Plantings at positions: %1$s.</string>
 </resources>
