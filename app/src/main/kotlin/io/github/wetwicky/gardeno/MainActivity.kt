@@ -117,6 +117,9 @@ class MainActivity : ComponentActivity() {
                                         onPlantingAdded = viewModel::onPlantingAdded,
                                         onPlantingChanged = viewModel::onPlantingChanged,
                                         onGuidanceChanged = viewModel::onPlantingGuidanceChanged,
+                                        onGroupAdded = viewModel::onPlantingGroupAdded,
+                                        onGroupChanged = viewModel::onPlantingGroupChanged,
+                                        onGroupGuidanceChanged = viewModel::onPlantingGroupGuidanceChanged,
                                     )
                                 }
                             },
