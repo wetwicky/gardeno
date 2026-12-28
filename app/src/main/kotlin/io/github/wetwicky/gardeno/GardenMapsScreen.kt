@@ -80,6 +80,7 @@ import io.github.wetwicky.gardeno.core.toMeters
 import io.github.wetwicky.gardeno.core.formatMeters
 import io.github.wetwicky.gardeno.core.toDisplay
 import io.github.wetwicky.gardeno.core.translate
+import io.github.wetwicky.gardeno.core.duplicateSelection
 import io.github.wetwicky.gardeno.core.transferToBed
 import io.github.wetwicky.gardeno.core.GardenMapMoveTarget
 import io.github.wetwicky.gardeno.core.canopyCorners
@@ -248,6 +249,9 @@ fun GardenMapsScreen(
                 mutableStateOf(map.displayUnits.toDisplay(gridSpacingMeters).toString())
             }
             var placementKind by remember(map.id) { mutableStateOf<String?>(null) }
+            var duplicateTargets by remember(map.id) { mutableStateOf(emptySet<GardenMapObjectReference>()) }
+            var duplicateBase by remember(map.id) { mutableStateOf<GardenMap?>(null) }
+            var duplicateAreaError by remember(map.id) { mutableStateOf(false) }
             var transferSource by remember(map.id) { mutableStateOf<Pair<GardenMap, GardenMapObjectReference>?>(null) }
             var interactionActive by remember(map.id) { mutableStateOf(true) }
             val lifecycleOwner = LocalLifecycleOwner.current
@@ -289,6 +293,18 @@ fun GardenMapsScreen(
                     multiKeys = emptySet()
                     placementKind = kind
                 })
+            }
+            fun startDuplicate(targets: Set<GardenMapObjectReference>) {
+                if (targets.any { it.kind == GardenMapObjectKind.GROWING_AREA }) {
+                    duplicateAreaError = true
+                } else if (targets.isNotEmpty()) {
+                    duplicateAreaError = false
+                    requestSelection(PendingSelection(map.id, "", emptyList()) {
+                        duplicateTargets = targets
+                        duplicateBase = map
+                        placementKind = "duplicate"
+                    })
+                }
             }
             fun startTransfer() {
                 val selection = selectedObject ?: return
@@ -430,6 +446,17 @@ fun GardenMapsScreen(
                     modifier = Modifier.testTag("message:map-geometry-error"),
                 )
             }
+            if (duplicateAreaError) {
+                AlertDialog(
+                    onDismissRequest = { duplicateAreaError = false },
+                    text = { Text(stringResource(R.string.duplicate_area_error), modifier = Modifier.testTag("message:duplicate-area")) },
+                    confirmButton = {
+                        TextButton(onClick = { duplicateAreaError = false }) {
+                            Text(stringResource(R.string.garden_map_apply))
+                        }
+                    },
+                )
+            }
             if (placementKind == null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {
@@ -466,6 +493,10 @@ fun GardenMapsScreen(
                     var moveX by remember(map.id) { mutableStateOf("0") }
                     var moveY by remember(map.id) { mutableStateOf("0") }
                     Text(stringResource(R.string.garden_map_multi_count, multiSelection.size), modifier = Modifier.testTag("multi:count"))
+                    Button(onClick = { startDuplicate(multiSelection) }, enabled = multiSelection.isNotEmpty(),
+                        modifier = Modifier.testTag("action:duplicate")) {
+                        Text(stringResource(R.string.duplicate_action))
+                    }
                     Button(onClick = { multiKeys = emptySet() }, modifier = Modifier.testTag("action:multi-clear")) {
                         Text(stringResource(R.string.garden_map_multi_clear))
                     }
@@ -505,7 +536,22 @@ fun GardenMapsScreen(
                     }
                 }
             }
-            if (placementKind == "transfer" && transferSource != null) {
+            if (placementKind == "duplicate") {
+                DuplicatePlacement(
+                    map = requireNotNull(duplicateBase), targets = duplicateTargets,
+                    viewport = placementViewport, onViewportChanged = { viewports[map.id] = it },
+                    onValidate = { onValidateMapEdit(map.id, it) },
+                    onCancel = { placementKind = null },
+                    onFinish = { dx, dy ->
+                        val applied = onApplyMapEdit(map.id) { current ->
+                            require(current == duplicateBase)
+                            current.duplicateSelection(duplicateTargets.map { it.moveTarget() }.toSet(), dx, dy)
+                        }
+                        if (applied) placementKind = null
+                        applied
+                    },
+                )
+            } else if (placementKind == "transfer" && transferSource != null) {
                 val (source, selection) = requireNotNull(transferSource)
                 BedTransferPlacement(
                     map = source,
@@ -642,6 +688,7 @@ fun GardenMapsScreen(
                             onDelete = { pendingDeletion = PendingDeletion(map, setOf(selectedObject)) },
                             onMoveToBed = ::startTransfer,
                             onGroupReset = { onGroupReset(map.id, selectedObject.id) },
+                            onDuplicate = { startDuplicate(setOf(selectedObject)) },
                             onSelectObject = { requestSelection(PendingSelection(map.id, it.key, emptyList())) },
                             onSelectMap = { requestSelection(PendingSelection(it.id, "", emptyList())) },
                             onClose = { requestSelection(PendingSelection(map.id, "", emptyList())) },
@@ -860,6 +907,7 @@ fun GardenMapsScreen(
                         onDelete = { pendingDeletion = PendingDeletion(map, setOf(selectedObject)) },
                         onMoveToBed = ::startTransfer,
                         onGroupReset = { onGroupReset(map.id, selectedObject.id) },
+                        onDuplicate = { startDuplicate(setOf(selectedObject)) },
                         onSelectObject = { requestSelection(PendingSelection(map.id, it.key, emptyList())) },
                         onSelectMap = { requestSelection(PendingSelection(it.id, "", emptyList())) },
                         onClose = { requestSelection(PendingSelection(map.id, "", emptyList())) },
@@ -957,6 +1005,85 @@ fun GardenMapsScreen(
                 pendingCapacity = null
                 confirm()
             })
+        }
+    }
+}
+
+@Composable
+private fun DuplicatePlacement(
+    map: GardenMap,
+    targets: Set<GardenMapObjectReference>,
+    viewport: GardenMapCanvasViewport,
+    onViewportChanged: (GardenMapCanvasViewport) -> Unit,
+    onValidate: (GardenMap) -> Boolean,
+    onCancel: () -> Unit,
+    onFinish: (Double, Double) -> Boolean,
+) {
+    val locale = currentLocale()
+    val units = map.displayUnits
+    val bounds = targets.mapNotNull { target ->
+        map.boundsForSelection(target) ?: map.plantingGroups.firstOrNull { it.id == target.id }?.origin?.let {
+            GardenMapWorldBounds(it.xMeters, it.yMeters, it.xMeters, it.yMeters)
+        }
+    }
+    val anchorX = bounds.minOf { it.minX }
+    val anchorY = bounds.minOf { it.minY }
+    var x by remember { mutableStateOf("") }
+    var y by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf(false) }
+    val dx = parseNumber(x)?.let { units.toMeters(it) - anchorX }
+    val dy = parseNumber(y)?.let { units.toMeters(it) - anchorY }
+    val preview = remember(map, targets, dx, dy) {
+        if (dx == null || dy == null) null else runCatching {
+            map.duplicateSelection(targets.map { it.moveTarget() }.toSet(), dx, dy)
+        }.getOrNull()
+    }
+    val valid = preview != null && onValidate(preview)
+    Text(stringResource(R.string.duplicate_destination), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.placement_tap_position))
+    val selectedBeds = targets.filter { it.kind == GardenMapObjectKind.BED }.map { it.id }.toSet()
+    val selectedGroups = targets.filter { it.kind == GardenMapObjectKind.PLANTING_GROUP }.map { it.id }.toSet()
+    if (map.plantingGroups.any { group ->
+            group.id !in selectedGroups && group.bedId !in selectedBeds &&
+                targets.any { it.kind == GardenMapObjectKind.PLANTING && it.id in group.memberIds }
+        }) {
+        Text(stringResource(R.string.duplicate_group_member_note))
+    }
+    if (error || (dx != null && dy != null && !valid)) {
+        Text(stringResource(R.string.garden_map_invalid_geometry), color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.testTag("message:placement-invalid"))
+    }
+    val copiedObjects = preview?.selectableObjects()?.toSet().orEmpty() - map.selectableObjects().toSet()
+    val warnings = preview?.plantings?.filter { planting -> map.plantings.none { it.id == planting.id } }
+        ?.flatMap { preview.plantingWarnings(it.id) }?.toSet().orEmpty()
+    if (PlantingWarning.OUTSIDE_BED in warnings) Text(stringResource(R.string.planting_outside))
+    if (PlantingWarning.OVERLAP in warnings) Text(stringResource(R.string.planting_overlap))
+    GardenMapPreview(
+        map = preview ?: map, viewport = viewport, selectedObject = null, onCanvasSizeChanged = {},
+        additionalHighlights = copiedObjects,
+        onTap = { position, size ->
+            val point = viewport.canvasToWorld(position, size)
+            x = formatMapNumber(point.xMeters, units, locale)
+            y = formatMapNumber(point.yMeters, units, locale)
+        },
+        onViewportChanged = onViewportChanged,
+        modifier = Modifier.fillMaxWidth().height(220.dp).testTag("placement:canvas"),
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(x, { x = it; error = false },
+            label = { Text(stringResource(R.string.duplicate_x, units.unitLabel())) },
+            modifier = Modifier.weight(1f).testTag("field:duplicate-x"), singleLine = true)
+        OutlinedTextField(y, { y = it; error = false },
+            label = { Text(stringResource(R.string.duplicate_y, units.unitLabel())) },
+            modifier = Modifier.weight(1f).testTag("field:duplicate-y"), singleLine = true)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = onCancel, modifier = Modifier.testTag("action:placement-cancel")) {
+            Text(stringResource(R.string.garden_map_cancel))
+        }
+        Button(onClick = { error = !onFinish(requireNotNull(dx), requireNotNull(dy)) },
+            enabled = valid, modifier = Modifier.testTag("action:placement-finish")) {
+            Text(stringResource(R.string.placement_finish))
         }
     }
 }
@@ -1554,6 +1681,7 @@ private fun GardenMapInspectorPanel(
     onDelete: () -> Unit,
     onMoveToBed: () -> Unit,
     onGroupReset: () -> Boolean,
+    onDuplicate: () -> Unit,
     onSelectObject: (GardenMapObjectReference) -> Unit,
     onSelectMap: (GardenMap) -> Unit,
     onClose: () -> Unit,
@@ -1841,6 +1969,10 @@ private fun GardenMapInspectorPanel(
                 enabled = draft.isDirty,
                 modifier = Modifier.testTag("action:inspector:discard"),
             ) { Text(stringResource(R.string.garden_map_cancel)) }
+        }
+        Button(onClick = onDuplicate, enabled = !draft.isDirty,
+            modifier = Modifier.testTag("action:inspector:duplicate")) {
+            Text(stringResource(R.string.duplicate_action))
         }
     }
 }
@@ -2327,6 +2459,7 @@ private fun GardenMapPreview(
     gridSpacingMeters: Double? = null,
     multiMode: Boolean = false,
     multiSelection: Set<GardenMapObjectReference> = emptySet(),
+    additionalHighlights: Set<GardenMapObjectReference> = emptySet(),
     onMultiSelection: (Set<GardenMapObjectReference>) -> Unit = {},
     onMultiMovementCommit: (GardenMap, Set<GardenMapObjectReference>, Double, Double) -> Unit = { _, _, _, _ -> },
     interactionEnabled: Boolean = true,
@@ -2685,7 +2818,7 @@ private fun GardenMapPreview(
                 )
             }
         }
-        (if (multiMode) multiSelection else setOfNotNull(selectedObject)).forEach { selection ->
+        ((if (multiMode) multiSelection else setOfNotNull(selectedObject)) + additionalHighlights).forEach { selection ->
             when (selection.kind) {
                 GardenMapObjectKind.GROWING_AREA -> {
                     map.growingArea?.let { drawPath(it.toPath(viewport, canvasSize), Color(0xFF1565C0), style = Stroke(width = 6f)) }

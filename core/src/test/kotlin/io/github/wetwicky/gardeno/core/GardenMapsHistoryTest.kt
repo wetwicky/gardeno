@@ -5,6 +5,86 @@ import org.junit.jupiter.api.Test
 
 class GardenMapsHistoryTest {
     @Test
+    fun `duplicating a member retains its Group and preserves vacancies`() {
+        val service = GardenMapsService()
+        val map = service.createMap("Member copies")
+        service.setGrowingArea(GardenPolygon.square(6.0))
+        val bed = service.addBed("Bed", GardenPolygon.square(4.0))
+        val group = service.addPlantingGroup(bed.id, CropId("tomatoes"), GardenPoint(1.0, 1.0), 3, 3,
+            0.4, null, 0.0, 0.2, 0.2)
+        service.removeGroupMember(map.id, group.memberIds[1])
+        val before = service.selectedMap!!
+        service.applyMapEdit(map.id) {
+            it.duplicateSelection(setOf(GardenMapMoveTarget.Planting(group.memberIds[0])), 1.0, 1.0)
+        }
+        val after = service.selectedMap!!
+        val updatedGroup = after.plantingGroups.single()
+        updatedGroup.memberPositions shouldBe listOf(0, 2, 3)
+        updatedGroup.count shouldBe 4
+        val copiedMember = after.plantings.last()
+        updatedGroup.memberIds.last() shouldBe copiedMember.id
+        copiedMember.center shouldBe GardenPoint(2.0, 2.0)
+        service.undo(map.id) shouldBe true
+        service.selectedMap shouldBe before
+        service.redo(map.id) shouldBe true
+        service.selectedMap shouldBe after
+    }
+
+    @Test
+    fun `invalid and Growing Area copies do not modify map or history`() {
+        val service = GardenMapsService()
+        val map = service.createMap("Invalid copies")
+        service.setGrowingArea(GardenPolygon.square(4.0))
+        val bed = service.addBed("Bed", GardenPolygon.square(2.0))
+        val planting = service.addPlanting(bed.id, CropId("tomatoes"), PlantingPlacement(GardenPoint(1.0, 1.0), 0.2, 0.2))
+        val before = service.selectedMap!!
+        val targets = setOf(GardenMapMoveTarget.Bed(bed.id), GardenMapMoveTarget.Planting(planting.id))
+        runCatching { service.applyMapEdit(map.id) { it.duplicateSelection(targets, 5.0, 0.0) } }.isFailure shouldBe true
+        runCatching {
+            service.applyMapEdit(map.id) {
+                it.duplicateSelection(targets + GardenMapMoveTarget.GrowingArea, 0.0, 0.0)
+            }
+        }.isFailure shouldBe true
+        service.selectedMap shouldBe before
+        service.undo(map.id) shouldBe true
+        service.selectedMap!!.plantings shouldBe emptyList()
+    }
+
+    @Test
+    fun `duplicating a bed with selected descendants copies them once and undoes together`() {
+        val service = GardenMapsService()
+        val map = service.createMap("Copies")
+        service.setGrowingArea(GardenPolygon.square(10.0))
+        val bed = service.addBed("North", GardenPolygon.square(3.0, 1.0, 1.0))
+        val group = service.addPlantingGroup(
+            bed.id, CropId("tomatoes"), GardenPoint(2.0, 2.0), 2, 2, 0.4, null, 30.0, 0.2, 0.3,
+        )
+        val before = service.selectedMap!!
+        service.applyMapEdit(map.id) {
+            it.duplicateSelection(
+                setOf(GardenMapMoveTarget.Bed(bed.id), GardenMapMoveTarget.Group(group.id),
+                    GardenMapMoveTarget.Planting(group.memberIds.first())),
+                4.0, 0.0,
+            )
+        }
+        val after = service.selectedMap!!
+        val copiedBed = after.beds.last()
+        val copiedGroup = after.plantingGroups.last()
+        (copiedBed.id == bed.id) shouldBe false
+        (copiedBed.name == bed.name) shouldBe false
+        copiedBed.polygon shouldBe GardenPolygon.square(3.0, 5.0, 1.0)
+        copiedGroup.bedId shouldBe copiedBed.id
+        copiedGroup.memberPositions shouldBe group.memberPositions
+        copiedGroup.memberIds.intersect(group.memberIds.toSet()) shouldBe emptySet()
+        after.plantings.size shouldBe 4
+        after.plantings.takeLast(2).map { it.bedId } shouldBe listOf(copiedBed.id, copiedBed.id)
+        service.undo(map.id) shouldBe true
+        service.selectedMap shouldBe before
+        service.redo(map.id) shouldBe true
+        service.selectedMap shouldBe after
+    }
+
+    @Test
     fun `deleting nested selection removes entire bed graph in one undoable edit`() {
         val service = GardenMapsService()
         val map = service.createMap("Deletion")
