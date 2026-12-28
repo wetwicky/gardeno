@@ -94,7 +94,11 @@ private data class GardenMapsFile(
                     map.displayUnits,
                     map.growingArea,
                     map.beds.map { GardenBed(it.id, it.name, it.polygon) },
-                    map.plantings.map { Planting(it.id, it.bedId, CropId(it.cropId), it.center, it.widthMeters, it.heightMeters, it.guidance) },
+                    map.plantings.map {
+                        Planting(it.id, it.bedId, CropId(it.cropId), it.center, it.widthMeters, it.heightMeters,
+                            it.guidance, it.orientationDegrees,
+                            it.guidanceOffsetDegrees ?: (map.plantingGroups.firstOrNull { group -> it.id.toString() in group.memberIds }?.orientationDegrees ?: 0.0))
+                    },
                     map.plantingGroups.map {
                         PlantingGroup(it.id, it.bedId, CropId(it.cropId), it.origin, it.count, it.columns,
                             it.inRowMeters, it.betweenRowsMeters, it.orientationDegrees, it.widthMeters,
@@ -125,7 +129,7 @@ private data class GardenMapsFile(
     }
 
     companion object {
-        const val SCHEMA_VERSION = 6
+        const val SCHEMA_VERSION = 7
 
         fun of(state: GardenMapsState) = GardenMapsFile(
             maps = state.maps.map { map ->
@@ -136,7 +140,7 @@ private data class GardenMapsFile(
                     map.growingArea,
                     map.beds.map { StoredGardenBed(it.id, it.name, it.polygon) },
                     map.plantings.map {
-                        StoredPlanting(it.id, it.bedId, it.cropId.value, it.center, it.widthMeters, it.heightMeters, it.guidance)
+                        StoredPlanting(it.id, it.bedId, it.cropId.value, it.center, it.widthMeters, it.heightMeters, it.guidance, it.orientationDegrees, it.guidanceOffsetDegrees)
                     },
                     map.plantingGroups.map {
                         StoredPlantingGroup(it.id, it.bedId, it.cropId.value, it.origin, it.count, it.columns,
@@ -188,6 +192,8 @@ private data class StoredPlanting(
     val widthMeters: Double,
     val heightMeters: Double,
     val guidance: PlantingGuidance? = null,
+    val orientationDegrees: Double = 0.0,
+    val guidanceOffsetDegrees: Double? = null,
 )
 
 @Serializable

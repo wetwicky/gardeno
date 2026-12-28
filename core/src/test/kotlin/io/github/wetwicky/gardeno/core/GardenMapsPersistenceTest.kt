@@ -20,6 +20,53 @@ class GardenMapsPersistenceTest {
         DataStoreGardenMapsRepository(file).use { repository -> GardenMapsService(repository).block() }
 
     @Test
+    fun `orientation survives reopening without altering calendar data`() {
+        val calendar = File(dir, "datastore/garden.json")
+        DataStoreGardenRepository(calendar).use { repository ->
+            GardenService(repository = repository).apply { select(CropId("tomatoes")); flush() }
+        }
+        val originalCalendar = calendar.readBytes()
+        val edited = launch {
+            val map = createMap("Orientation")
+            setGrowingArea(GardenPolygon.square(4.0))
+            val bed = addBed("Bed", GardenPolygon.square(3.0))
+            val planting = addPlanting(bed.id, CropId("tomatoes"), PlantingPlacement(GardenPoint(1.0, 1.0), 0.4, 0.7))
+            updatePlantingGuidance(planting.id, PlantingGuidance(0.5, 0.8))
+            applyMapEdit(map.id) { it.copy(plantings = it.plantings.map { p -> p.copy(orientationDegrees = 37.0) }) }
+            flush()
+            selectedMap!!
+        }
+        launch { selectedMap shouldBe edited }
+        calendar.readBytes().toList() shouldBe originalCalendar.toList()
+    }
+
+    @Test
+    fun `version five group preserves axis aligned canopy and rotated guidance`() {
+        val mapId = "123e4567-e89b-12d3-a456-426614174000"
+        val bedId = "123e4567-e89b-12d3-a456-426614174001"
+        val plantingId = "123e4567-e89b-12d3-a456-426614174002"
+        val groupId = "123e4567-e89b-12d3-a456-426614174003"
+        val polygon = """{"vertices":[{"xMeters":0.0,"yMeters":0.0},{"xMeters":2.0,"yMeters":0.0},{"xMeters":2.0,"yMeters":2.0},{"xMeters":0.0,"yMeters":2.0}]}"""
+        file.parentFile.mkdirs()
+        file.writeText(
+            """{"schemaVersion":5,"maps":[{"id":"$mapId","name":"Old map","displayUnits":"METRIC","growingArea":$polygon,"beds":[{"id":"$bedId","name":"Bed","polygon":$polygon}],"plantings":[{"id":"$plantingId","bedId":"$bedId","cropId":"tomatoes","center":{"xMeters":1.0,"yMeters":1.0},"widthMeters":0.4,"heightMeters":0.5,"guidance":{"inRowMeters":0.6,"betweenRowsMeters":0.8}}],"plantingGroups":[{"id":"$groupId","bedId":"$bedId","cropId":"tomatoes","origin":{"xMeters":1.0,"yMeters":1.0},"count":1,"columns":1,"inRowMeters":0.6,"betweenRowsMeters":null,"orientationDegrees":45.0,"widthMeters":0.4,"heightMeters":0.5,"memberIds":["$plantingId"]}]}],"selectedMapId":"$mapId"}""",
+        )
+        launch {
+            val planting = selectedMap!!.plantings.single()
+            planting.orientationDegrees shouldBe 0.0
+            planting.guidanceOffsetDegrees shouldBe 45.0
+            applyMapEdit(UUID.fromString(mapId)) { map ->
+                map.copy(plantings = map.plantings.map { it.copy(orientationDegrees = 30.0) })
+            }
+            flush()
+        }
+        launch {
+            selectedMap!!.plantings.single().orientationDegrees shouldBe 30.0
+            selectedMap!!.plantings.single().guidanceOffsetDegrees shouldBe 45.0
+        }
+    }
+
+    @Test
     fun `complete group addition is atomic undoable and persists after redo`() {
         val saved = launch {
             val map = createMap("Placed group")
@@ -88,8 +135,10 @@ class GardenMapsPersistenceTest {
             flush()
             selectedMap!!
         }
-        file.writeText(file.readText().replace("\"schemaVersion\":6", "\"schemaVersion\":5")
-            .replace(Regex(",\"memberPositions\":\\[[^]]*]"), ""))
+        file.writeText(file.readText().replace("\"schemaVersion\":7", "\"schemaVersion\":5")
+            .replace(Regex(",\"memberPositions\":\\[[^]]*]"), "")
+            .replace(Regex(",\"guidanceOffsetDegrees\":[^,}]+"), "")
+            .replace(Regex(",\"orientationDegrees\":0\\.0(?=})"), ""))
         launch {
             selectedMap shouldBe original
             selectedMap!!.plantingGroups.single().memberPositions shouldBe listOf(0, 1, 2)
@@ -99,7 +148,7 @@ class GardenMapsPersistenceTest {
             selectedMap!!.plantings.size shouldBe 3
             flush()
         }
-        Json.parseToJsonElement(file.readText()).jsonObject["schemaVersion"]!!.jsonPrimitive.content shouldBe "6"
+        Json.parseToJsonElement(file.readText()).jsonObject["schemaVersion"]!!.jsonPrimitive.content shouldBe "7"
     }
 
     @Test
@@ -119,6 +168,39 @@ class GardenMapsPersistenceTest {
             selectedMap!!.plantings.single { it.id == group.memberIds.last() }.center shouldBe GardenPoint(3.0, 1.0)
             selectedMap!!.plantings.size shouldBe 2
         }
+    }
+
+    @Test
+    fun `version six vacancies and guidance survive orientation edit and group rotation`() {
+        val saved = launch {
+            val map = createMap("Legacy vacancies")
+            setGrowingArea(GardenPolygon.square(5.0))
+            val bed = addBed("Bed", GardenPolygon.square(5.0))
+            val group = addPlantingGroup(bed.id, CropId("lettuce"), GardenPoint(1.0, 1.0), 3, 3, 0.5, null, 45.0, 0.2, 0.4)
+            updatePlantingGroupGuidance(group.id, PlantingGuidance(0.6, 0.8))
+            removeGroupMember(map.id, group.memberIds[1])
+            flush()
+            selectedMap!!
+        }
+        file.writeText(file.readText().replace("\"schemaVersion\":7", "\"schemaVersion\":6")
+            .replace(Regex(",\"orientationDegrees\":[^,}]+,\"guidanceOffsetDegrees\":[^,}]+"), ""))
+        val changed = launch {
+            selectedMap shouldBe saved
+            val group = selectedMap!!.plantingGroups.single()
+            group.memberPositions shouldBe listOf(0, 2)
+            val id = group.memberIds.last()
+            applyMapEdit(saved.id) { map ->
+                map.copy(plantings = map.plantings.map { if (it.id == id) it.copy(orientationDegrees = 30.0) else it })
+            }
+            updatePlantingGroup(group.copy(orientationDegrees = 90.0))
+            val member = selectedMap!!.plantings.single { it.id == id }
+            member.orientationDegrees shouldBe 75.0
+            member.guidanceOffsetDegrees shouldBe 45.0
+            selectedMap!!.plantingGroups.single().memberPositions shouldBe listOf(0, 2)
+            flush()
+            selectedMap!!
+        }
+        launch { selectedMap shouldBe changed }
     }
 
     @Test
@@ -334,7 +416,7 @@ class GardenMapsPersistenceTest {
             maps.single { it.name == "Greenhouse" }.displayUnits shouldBe GardenMapUnits.METRIC
         }
 
-        Json.parseToJsonElement(file.readText()).jsonObject["schemaVersion"]!!.jsonPrimitive.content shouldBe "6"
+        Json.parseToJsonElement(file.readText()).jsonObject["schemaVersion"]!!.jsonPrimitive.content shouldBe "7"
     }
 
     @Test
@@ -393,7 +475,7 @@ class GardenMapsPersistenceTest {
             sideGarden.displayUnits shouldBe GardenMapUnits.METRIC
         }
 
-        Json.parseToJsonElement(file.readText()).jsonObject["schemaVersion"]!!.jsonPrimitive.content shouldBe "6"
+        Json.parseToJsonElement(file.readText()).jsonObject["schemaVersion"]!!.jsonPrimitive.content shouldBe "7"
     }
 
     @Test
