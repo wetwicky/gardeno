@@ -42,10 +42,10 @@ private object ScreenScenario {
     var recreate: (() -> Unit)? = null
 }
 
-private fun ComposeTestRule.assertNumericField(tag: String, expected: Double) {
+private fun ComposeTestRule.assertNumericField(tag: String, expected: Double, tolerance: Double = 1e-6) {
     val value = onNodeWithTag(tag).fetchSemanticsNode()
         .config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text.replace(',', '.').toDouble()
-    assertEquals(expected, value, 1e-6)
+    assertEquals(expected, value, tolerance)
 }
 
 @RunWith(AndroidJUnit4::class)
@@ -180,6 +180,33 @@ class GroupRotationSteps {
 
     @When("the gardener turns the Group rotation handle")
     fun turnHandle() = turnHandle(false)
+
+    @When("the gardener turns the Group rotation handle by 37 degrees")
+    fun turnGridGroupHandle() {
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:geometry-preview"))
+        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val size = canvas.fetchSemanticsNode().size
+        val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+        val origin = viewport.worldToCanvas(GardenPoint(0.4, 0.4), Size(size.width.toFloat(), size.height.toFloat()))
+        val density = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources.displayMetrics.density
+        val radius = 80f * density
+        val angle = Math.toRadians(37.0)
+        canvas.performTouchInput {
+            down(origin + Offset(0f, -radius))
+            moveTo(origin + Offset((kotlin.math.sin(angle) * radius).toFloat(), (-kotlin.math.cos(angle) * radius).toFloat()))
+            up()
+        }
+    }
+
+    @Then("the Group rotation is not snapped and can be undone")
+    fun gridGroupRotationIsFree() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:orientation"))
+        compose.assertNumericField("field:inspector:orientation", -37.0, 0.001)
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.onNodeWithTag("action:map-undo").performClick()
+        compose.assertNumericField("field:inspector:orientation", 0.0)
+        ScreenScenario.completed = true
+    }
 
     @When("the gardener interrupts Group rotation with a second pointer")
     fun interrupt() = turnHandle(true)

@@ -24,6 +24,12 @@ Feature: Optional measurement grid
     And the gardener turns the rotation handle
     Then the Planting angle changes and Undo restores it
 
+  Scenario: The measurement grid does not constrain Group rotation
+    Given the gardener has a Garden Map with a two-member Planting Group
+    When the gardener enables a quarter metre measurement grid
+    And the gardener turns the Group rotation handle by 37 degrees
+    Then the Group rotation is not snapped and can be undone
+
   Scenario: A rotated canopy handle snaps without changing orientation
     Given the gardener has a Garden Map named "Grid rotated canopy" with a Growing Area, Bed, and Planting
     When the gardener sets the Planting orientation to 45 degrees
