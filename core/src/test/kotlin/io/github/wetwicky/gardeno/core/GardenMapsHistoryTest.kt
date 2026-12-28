@@ -20,6 +20,78 @@ class GardenMapsHistoryTest {
     }
 
     @Test
+    fun `moving a bed carries adjusted members and undoes as one edit`() {
+        val service = GardenMapsService()
+        val map = service.createMap("Movement")
+        service.setGrowingArea(GardenPolygon.square(8.0))
+        val bed = service.addBed("Bed", GardenPolygon.square(3.0, 1.0, 1.0))
+        val group = service.addPlantingGroup(
+            bed.id, CropId("tomatoes"), GardenPoint(2.0, 2.0), 2, 2, 0.4, null, 0.0, 0.2, 0.2,
+        )
+        service.updatePlanting(group.memberIds.first(), PlantingPlacement(GardenPoint(2.2, 2.1), 0.2, 0.2))
+        val before = service.selectedMap!!
+
+        service.applyMapEdit(map.id) { it.translate(GardenMapMoveTarget.Bed(bed.id), 1.0, 2.0) }
+        val moved = service.selectedMap!!
+        moved.beds.single().polygon shouldBe GardenPolygon.square(3.0, 2.0, 3.0)
+        moved.plantingGroups.single().origin shouldBe GardenPoint(3.0, 4.0)
+        moved.plantings.first().center shouldBe GardenPoint(3.2, 4.1)
+        moved.plantings.map { it.bedId } shouldBe before.plantings.map { it.bedId }
+        service.undo(map.id) shouldBe true
+        service.selectedMap shouldBe before
+        service.redo(map.id) shouldBe true
+        service.selectedMap shouldBe moved
+    }
+
+    @Test
+    fun `group movement preserves adjusted positions and ownership across bed boundaries`() {
+        val service = GardenMapsService()
+        val map = service.createMap("Groups")
+        service.setGrowingArea(GardenPolygon.square(6.0))
+        val bed = service.addBed("First", GardenPolygon.square(2.0))
+        service.addBed("Second", GardenPolygon.square(2.0, 3.0, 0.0))
+        val group = service.addPlantingGroup(
+            bed.id, CropId("tomatoes"), GardenPoint(1.0, 1.0), 2, 2, 0.5, null, 0.0, 0.2, 0.2,
+        )
+        service.updatePlanting(group.memberIds[1], PlantingPlacement(GardenPoint(1.75, 1.25), 0.2, 0.2))
+        service.applyMapEdit(map.id) { it.translate(GardenMapMoveTarget.Group(group.id), 3.0, 0.0) }
+        val moved = service.selectedMap!!
+        moved.plantingGroups.single().origin shouldBe GardenPoint(4.0, 1.0)
+        moved.plantings.map { it.center } shouldBe listOf(GardenPoint(4.0, 1.0), GardenPoint(4.75, 1.25))
+        moved.plantings.map { it.bedId } shouldBe listOf(bed.id, bed.id)
+        moved.plantingWarnings(group.memberIds.first()).contains(PlantingWarning.OUTSIDE_BED) shouldBe true
+    }
+
+    @Test
+    fun `invalid standalone move rejects the whole edit without a history entry`() {
+        val service = GardenMapsService()
+        val map = service.createMap("Invalid")
+        service.setGrowingArea(GardenPolygon.square(4.0))
+        val bed = service.addBed("Bed", GardenPolygon.square(2.0))
+        val planting = service.addPlanting(bed.id, CropId("tomatoes"), PlantingPlacement(GardenPoint(1.0, 1.0), 0.2, 0.2))
+        val before = service.selectedMap
+        runCatching {
+            service.applyMapEdit(map.id) { it.translate(GardenMapMoveTarget.Planting(planting.id), 2.0, 0.0) }
+        }.isFailure shouldBe true
+        service.selectedMap shouldBe before
+        service.undo(map.id) shouldBe true
+        service.selectedMap!!.plantings shouldBe emptyList()
+    }
+
+    @Test
+    fun `footprint overlap and outside bed warnings do not prevent movement`() {
+        val service = GardenMapsService()
+        val map = service.createMap("Warnings")
+        service.setGrowingArea(GardenPolygon.square(4.0))
+        val bed = service.addBed("Bed", GardenPolygon.square(2.0))
+        val first = service.addPlanting(bed.id, CropId("tomatoes"), PlantingPlacement(GardenPoint(0.5, 0.5), 1.0, 1.0))
+        service.addPlanting(bed.id, CropId("lettuce"), PlantingPlacement(GardenPoint(0.9, 0.5), 0.5, 0.5))
+        val preview = service.selectedMap!!.translate(GardenMapMoveTarget.Planting(first.id), -0.3, 0.0)
+        service.isValidMapEdit(map.id, preview) shouldBe true
+        service.applyMapEdit(map.id) { preview }
+        service.selectedMap!!.plantingWarnings(first.id) shouldBe setOf(PlantingWarning.OUTSIDE_BED, PlantingWarning.OVERLAP)
+    }
+    @Test
     fun `undo and redo are isolated per map and a new edit invalidates only its map redo`() {
         val service = GardenMapsService()
         val first = service.createMap("First")

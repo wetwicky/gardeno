@@ -147,11 +147,7 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
     fun applyMapEdit(mapId: UUID, edit: (GardenMap) -> GardenMap): GardenMap {
         val current = state.maps.first { it.id == mapId }
         val updated = edit(current)
-        require(updated.id == mapId) { "An edit cannot change the Garden Map identity." }
-        require(updated.name == current.name && updated.displayUnits == current.displayUnits) {
-            "Map name and display units are managed separately from geometry edits."
-        }
-        validateMap(updated)
+        validateEdit(current, updated)
         if (updated == current) return current
         val mapHistory = history.getOrPut(mapId) { MapHistory() }
         mapHistory.undo = (mapHistory.undo + current).takeLast(MAX_HISTORY_PER_MAP)
@@ -159,6 +155,10 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
         persistMap(updated)
         return updated
     }
+
+    fun isValidMapEdit(mapId: UUID, proposed: GardenMap): Boolean = runCatching {
+        validateEdit(state.maps.first { it.id == mapId }, proposed)
+    }.isSuccess
 
     fun undo(mapId: UUID): Boolean {
         val mapHistory = history[mapId] ?: return false
@@ -351,6 +351,7 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
         require(map.growingArea?.let { area -> map.beds.all { area.contains(it.polygon) } } != false) {
             "Growing Area must contain every Bed."
         }
+
         require(map.plantings.all { planting ->
             map.beds.any { it.id == planting.bedId } && CropCatalog.crops.any { it.id == planting.cropId }
         })
@@ -367,6 +368,14 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
             planting.id in groupedPlantingIds ||
                 map.beds.first { it.id == planting.bedId }.polygon.contains(planting.center)
         }) { "Planting center must be inside its Bed." }
+    }
+
+    private fun validateEdit(current: GardenMap, updated: GardenMap) {
+        require(updated.id == current.id) { "An edit cannot change the Garden Map identity." }
+        require(updated.name == current.name && updated.displayUnits == current.displayUnits) {
+            "Map name and display units are managed separately from geometry edits."
+        }
+        validateMap(updated)
     }
 
     private companion object {
