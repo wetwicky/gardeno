@@ -1,6 +1,7 @@
 package io.github.wetwicky.gardeno
 
 import androidx.lifecycle.ViewModel
+import androidx.compose.runtime.mutableStateMapOf
 import io.github.wetwicky.gardeno.core.Clock
 import io.github.wetwicky.gardeno.core.Crop
 import io.github.wetwicky.gardeno.core.CropId
@@ -55,6 +56,7 @@ class GardenViewModel(
     private val clock: Clock,
     private val gardenMaps: GardenMapsService = GardenMapsService(),
 ) : ViewModel() {
+    val gardenMapViewports = mutableStateMapOf<UUID, GardenMapCanvasViewport>()
     private val season = SeasonPreview(clock)
     private val _state = MutableStateFlow(
         GardenUiState(

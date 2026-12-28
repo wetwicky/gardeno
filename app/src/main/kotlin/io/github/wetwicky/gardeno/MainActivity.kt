@@ -108,6 +108,7 @@ class MainActivity : ComponentActivity() {
                                     GardenMapsScreen(
                                         maps = state.gardenMaps,
                                         selectedMapId = state.selectedGardenMapId,
+                                        viewportSession = viewModel.gardenMapViewports,
                                         onCreateMap = viewModel::onGardenMapCreated,
                                         onRenameMap = viewModel::onGardenMapRenamed,
                                         onSelectMap = viewModel::onGardenMapSelected,
