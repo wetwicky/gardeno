@@ -57,6 +57,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -736,8 +737,20 @@ fun GardenMapsScreen(
                 }
             }
             map.growingArea?.let { area ->
+                var additionalPointerDetected by remember(map.id) { mutableStateOf(false) }
                 val previewContent: @Composable (Modifier) -> Unit = { modifier ->
-                    Box(modifier) {
+                    Box(modifier.pointerInput(map.id) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            additionalPointerDetected = false
+                            do {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                if (event.changes.count { it.pressed || it.previousPressed } > 1) {
+                                    additionalPointerDetected = true
+                                }
+                            } while (event.changes.any { it.pressed })
+                        }
+                    }) {
                     GardenMapPreview(
                         map = map,
                         preview = movementPreview,
@@ -750,6 +763,7 @@ fun GardenMapsScreen(
                         onMultiMovementCommit = ::commitMultiMovement,
                         interactionEnabled = interactionActive,
                         movementEnabled = currentDraft?.isDirty != true,
+                        additionalPointerDetected = { additionalPointerDetected },
                         onMovementPreview = { movementPreview = it },
                         boundaryPreview = boundaryPreview,
                         onBoundaryPreview = { boundaryPreview = it },
@@ -779,6 +793,7 @@ fun GardenMapsScreen(
                             val label = stringResource(R.string.garden_map_open_properties)
                             FloatingActionButton(
                                 onClick = {
+                                    if (additionalPointerDetected) return@FloatingActionButton
                                     if (selectedObject != null && currentDraft == null) {
                                         inspectorDraft = createInspectorDraft(map, selectedObject, locale)
                                     }
@@ -2578,6 +2593,7 @@ private fun GardenMapPreview(
     onMultiMovementCommit: (GardenMap, Set<GardenMapObjectReference>, Double, Double) -> Unit = { _, _, _, _ -> },
     interactionEnabled: Boolean = true,
     movementEnabled: Boolean = false,
+    additionalPointerDetected: () -> Boolean = { false },
     onMovementPreview: (GardenMap?) -> Unit = {},
     boundaryPreview: List<GardenPoint>? = null,
     onBoundaryPreview: (List<GardenPoint>?) -> Unit = {},
@@ -2601,6 +2617,7 @@ private fun GardenMapPreview(
     val latestMap by rememberUpdatedState(map)
     val latestSelection by rememberUpdatedState(selectedObject)
     val latestMovementEnabled by rememberUpdatedState(movementEnabled)
+    val latestAdditionalPointerDetected by rememberUpdatedState(additionalPointerDetected)
     val latestOnMovementPreview by rememberUpdatedState(onMovementPreview)
     val latestOnBoundaryPreview by rememberUpdatedState(onBoundaryPreview)
     val latestOnMovementCommit by rememberUpdatedState(onMovementCommit)
@@ -2656,7 +2673,10 @@ private fun GardenMapPreview(
                         do {
                             val event = awaitPointerEvent()
                             val active = event.changes.filter { it.pressed || it.previousPressed }
-                            if (event.changes.any { it.isConsumed }) {
+                            if (event.changes.any { it.isConsumed } ||
+                                latestAdditionalPointerDetected() &&
+                                (canopyHandle != null || boundaryHandle != null || groupHandle ||
+                                    moveStarted && (selection != null || multiMode))) {
                                 interrupted = true
                                 latestOnMovementPreview(null)
                                 latestOnBoundaryPreview(null)
