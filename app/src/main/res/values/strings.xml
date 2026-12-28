@@ -303,4 +303,10 @@
     <string name="group_reset_message">Reset the layout and fill vacancies? Individual member adjustments will be replaced.</string>
     <string name="group_capacity_confirm_title">Remove occupied positions?</string>
     <string name="group_capacity_confirm_message">Reducing capacity removes Plantings at positions: %1$s.</string>
+    <string name="duplicate_action">Duplicate</string>
+    <string name="duplicate_destination">Place the copy (lower-left anchor)</string>
+    <string name="duplicate_x">Destination X (%1$s)</string>
+    <string name="duplicate_y">Destination Y (%1$s)</string>
+    <string name="duplicate_area_error">A Growing Area cannot be duplicated within a map. Use Duplicate map instead.</string>
+    <string name="duplicate_group_member_note">Copied members stay in their Group. Each adds a layout position; existing gaps remain.</string>
 </resources>
