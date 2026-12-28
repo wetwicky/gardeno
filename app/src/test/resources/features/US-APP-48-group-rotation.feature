@@ -10,6 +10,11 @@ Feature: Planting Group rotation
     When the gardener interrupts Group rotation with a second pointer
     Then the Group angle remains unchanged without a rotation history entry
 
+  Scenario: A cancelled Group rotation creates no edit
+    Given the gardener has a Garden Map with a two-member Planting Group
+    When the gardener cancels the Group rotation gesture
+    Then the Group angle remains unchanged without a rotation history entry
+
   Scenario: An exact Group angle preserves vacancies
     Given the gardener has a Garden Map with a two-member Planting Group
     When the gardener deletes the second Group member

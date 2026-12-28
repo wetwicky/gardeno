@@ -131,6 +131,62 @@ class GardenMapsPersistenceTest {
     }
 
     @Test
+    fun `bulk previews do not persist and rejected moves leave saved state and history intact`() {
+        val before = launch {
+            val map = createMap("Bulk")
+            setGrowingArea(GardenPolygon.square(6.0))
+            val bed = addBed("Bed", GardenPolygon.square(2.0))
+            val first = addPlanting(bed.id, CropId("tomatoes"), PlantingPlacement(GardenPoint(0.5, 0.5), 0.2, 0.2))
+            val second = addPlanting(bed.id, CropId("lettuce"), PlantingPlacement(GardenPoint(1.9, 0.5), 0.2, 0.2))
+            val original = selectedMap!!
+            val targets = setOf(GardenMapMoveTarget.Planting(first.id), GardenMapMoveTarget.Planting(second.id))
+            val preview = original.translate(targets, 0.2, 0.0)
+            isValidMapEdit(map.id, preview) shouldBe false
+            runCatching { applyMapEdit(map.id) { preview } }.isFailure shouldBe true
+            selectedMap shouldBe original
+            undo(map.id) shouldBe true
+            selectedMap!!.plantings.map { it.id } shouldBe listOf(first.id)
+            redo(map.id) shouldBe true
+            selectedMap shouldBe original
+            flush()
+            original
+        }
+        launch { selectedMap shouldBe before }
+    }
+
+    @Test
+    fun `bulk movement preserves vacant positions and persists undo and redo`() {
+        val moved = launch {
+            val map = createMap("Bulk vacancy")
+            setGrowingArea(GardenPolygon.square(6.0))
+            val bed = addBed("Bed", GardenPolygon.square(3.0, 1.0, 1.0))
+            val group = addPlantingGroup(bed.id, CropId("lettuce"), GardenPoint(2.0, 2.0), 3, 3, 0.3, null, 0.0, 0.2, 0.2)
+            removeGroupMember(map.id, group.memberIds[1])
+            applyMapEdit(map.id) { current ->
+                current.copy(plantings = current.plantings.map {
+                    if (it.id == group.memberIds.first()) it.copy(orientationDegrees = 33.0, guidanceOffsetDegrees = 15.0) else it
+                })
+            }
+            val before = selectedMap!!
+            applyMapEdit(map.id) {
+                it.translate(setOf(GardenMapMoveTarget.Bed(bed.id), GardenMapMoveTarget.Group(group.id),
+                    GardenMapMoveTarget.Planting(group.memberIds.first())), 0.5, 0.0)
+            }
+            val result = selectedMap!!
+            result.plantingGroups.single().memberPositions shouldBe listOf(0, 2)
+            result.plantings.first().center shouldBe GardenPoint(2.5, 2.0)
+            result.plantings.first().orientationDegrees shouldBe 33.0
+            result.plantings.first().guidanceOffsetDegrees shouldBe 15.0
+            undo(map.id) shouldBe true
+            selectedMap shouldBe before
+            redo(map.id) shouldBe true
+            flush()
+            result
+        }
+        launch { selectedMap shouldBe moved }
+    }
+
+    @Test
     fun `detached member and vacancy survive reopen and reset undo is persisted`() {
         val saved = launch {
             val map = createMap("Garden")
