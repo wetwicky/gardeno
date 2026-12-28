@@ -6,6 +6,105 @@ import org.junit.jupiter.api.assertThrows
 
 class PlantingGroupTest {
     @Test
+    fun `vacant slots and adjusted member identities survive layout changes and expansion`() {
+        val service = GardenMapsService()
+        val map = service.createMap("Garden")
+        service.setGrowingArea(GardenPolygon.square(6.0))
+        val bed = service.addBed("Bed", GardenPolygon.square(6.0))
+        val group = service.addPlantingGroup(bed.id, CropId("lettuce"), GardenPoint(1.0, 1.0), 4, 4, 0.5, null, 0.0, 0.2, 0.2)
+        val adjusted = group.memberIds[2]
+        service.updatePlanting(adjusted, PlantingPlacement(GardenPoint(2.2, 1.1), 0.3, 0.2))
+        service.removeGroupMember(map.id, group.memberIds[1])
+        val vacant = service.selectedMap!!.plantingGroups.single()
+        service.updatePlantingGroup(map.id, vacant.copy(origin = GardenPoint(2.0, 2.0), columns = 2,
+            inRowMeters = 1.0, betweenRowsMeters = 1.0, orientationDegrees = 90.0))
+        val afterLayout = service.selectedMap!!.plantingGroups.single()
+        afterLayout.memberPositions shouldBe listOf(0, 2, 3)
+        val survivor = service.selectedMap!!.plantings.single { it.id == adjusted }
+        (kotlin.math.abs(survivor.center.xMeters - 0.9) < 1e-9) shouldBe true
+        (kotlin.math.abs(survivor.center.yMeters - 2.2) < 1e-9) shouldBe true
+        survivor.widthMeters shouldBe 0.3
+        service.updatePlantingGroup(map.id, afterLayout.copy(count = 5))
+        service.selectedMap!!.plantingGroups.single().memberPositions shouldBe listOf(0, 2, 3, 4)
+        service.selectedMap!!.plantings.any { it.id == group.memberIds[1] } shouldBe false
+    }
+
+    @Test
+    fun `detaching a member outside its bed preserves its position`() {
+        val service = GardenMapsService()
+        val map = service.createMap("Garden")
+        service.setGrowingArea(GardenPolygon.square(5.0))
+        val bed = service.addBed("Bed", GardenPolygon.square(2.0))
+        val group = service.addPlantingGroup(bed.id, CropId("lettuce"), GardenPoint(1.9, 1.0), 2, 2, 0.5, null, 0.0, 0.2, 0.2)
+        val detached = service.selectedMap!!.plantings.last()
+        service.detachGroupMember(map.id, detached.id)
+        service.selectedMap!!.plantings.single { it.id == detached.id } shouldBe detached
+        service.updatePlantingGroup(map.id, service.selectedMap!!.plantingGroups.single().copy(inRowMeters = 1.0))
+        service.selectedMap!!.plantings.single { it.id == detached.id } shouldBe detached
+        service.undo(map.id) shouldBe true
+        service.undo(map.id) shouldBe true
+        service.selectedMap!!.plantingGroups.single() shouldBe group
+    }
+
+    @Test
+    fun `detachment and reset are independent undoable edits`() {
+        val service = GardenMapsService()
+        val map = service.createMap("Garden")
+        service.setGrowingArea(GardenPolygon.square(5.0))
+        val bed = service.addBed("Bed", GardenPolygon.square(5.0))
+        val group = service.addPlantingGroup(bed.id, CropId("lettuce"), GardenPoint(1.0, 1.0), 3, 3, 0.5, null, 0.0, 0.2, 0.2)
+        val detached = service.selectedMap!!.plantings[1]
+        service.detachGroupMember(map.id, detached.id)
+        service.selectedMap!!.plantings.single { it.id == detached.id } shouldBe detached
+        service.selectedMap!!.plantingGroups.single().memberPositions shouldBe listOf(0, 2)
+        val beforeReset = service.selectedMap!!
+        service.resetGroupLayout(map.id, group.id)
+        service.selectedMap!!.plantings.size shouldBe 4
+        service.selectedMap!!.plantingGroups.single().memberPositions shouldBe listOf(0, 1, 2)
+        service.undo(map.id) shouldBe true
+        service.selectedMap shouldBe beforeReset
+        service.undo(map.id) shouldBe true
+        service.selectedMap!!.plantingGroups.single() shouldBe group
+    }
+
+    @Test
+    fun `capacity reduction requires confirmation for occupied positions`() {
+        val service = GardenMapsService()
+        val map = service.createMap("Garden")
+        service.setGrowingArea(GardenPolygon.square(5.0))
+        val bed = service.addBed("Bed", GardenPolygon.square(5.0))
+        val group = service.addPlantingGroup(bed.id, CropId("lettuce"), GardenPoint(1.0, 1.0), 3, 3, 0.5, null, 0.0, 0.2, 0.2)
+        val reduced = group.copy(count = 2, columns = 2)
+        assertThrows<IllegalArgumentException> { service.updatePlantingGroup(map.id, reduced) }
+        service.selectedMap!!.plantingGroups.single() shouldBe group
+        service.updatePlantingGroup(map.id, reduced, confirmOccupiedRemoval = true)
+        service.selectedMap!!.plantings.map { it.id } shouldBe group.memberIds.take(2)
+        service.undo(map.id) shouldBe true
+        service.selectedMap!!.plantingGroups.single() shouldBe group
+    }
+
+    @Test
+    fun `removing a member leaves surviving positions unchanged through a spacing edit and undo`() {
+        val service = GardenMapsService()
+        val map = service.createMap("Garden")
+        service.setGrowingArea(GardenPolygon.square(5.0))
+        val bed = service.addBed("Bed", GardenPolygon.square(5.0))
+        val group = service.addPlantingGroup(bed.id, CropId("lettuce"), GardenPoint(1.0, 1.0), 3, 3, 0.5, null, 0.0, 0.2, 0.2)
+        val removed = group.memberIds[1]
+        val survivor = group.memberIds[2]
+        service.removeGroupMember(map.id, removed)
+        service.selectedMap!!.plantings.single { it.id == survivor }.center shouldBe GardenPoint(2.0, 1.0)
+        val remaining = service.selectedMap!!.plantingGroups.single()
+        service.updatePlantingGroup(map.id, remaining.copy(inRowMeters = 1.0))
+        service.selectedMap!!.plantings.single { it.id == survivor }.center shouldBe GardenPoint(3.0, 1.0)
+        service.selectedMap!!.plantings.any { it.id == removed } shouldBe false
+        service.undo(map.id) shouldBe true
+        service.undo(map.id) shouldBe true
+        service.selectedMap!!.plantingGroups.single() shouldBe group
+        service.selectedMap!!.plantings.size shouldBe 3
+    }
+
+    @Test
     fun `a rotated grid places its members at the requested distances`() {
         val service = GardenMapsService()
         service.createMap("Garden")

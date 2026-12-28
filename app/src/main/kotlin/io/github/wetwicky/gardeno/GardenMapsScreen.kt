@@ -92,7 +92,9 @@ fun GardenMapsScreen(
     onRenameMap: (UUID, String) -> Unit,
     onSelectMap: (UUID) -> Unit,
     onApplyMapEdit: (UUID, (GardenMap) -> GardenMap) -> Boolean,
-    onApplyGroupEdit: (UUID, PlantingGroup) -> Boolean,
+    onApplyGroupEdit: (UUID, PlantingGroup, Boolean) -> Boolean,
+    onGroupMemberEdit: (UUID, UUID, Boolean) -> Boolean,
+    onGroupReset: (UUID, UUID) -> Boolean,
     onUndoMapEdit: (UUID) -> GardenMap?,
     onRedoMapEdit: (UUID) -> GardenMap?,
     onUnitsChanged: (GardenMapUnits) -> Unit,
@@ -103,7 +105,7 @@ fun GardenMapsScreen(
     onPlantingChanged: (UUID, PlantingPlacement) -> Unit,
     onGuidanceChanged: (UUID, PlantingGuidance?) -> Unit,
     onGroupAdded: (PlantingGroup) -> Unit,
-    onGroupChanged: (PlantingGroup) -> Unit,
+    onGroupChanged: (PlantingGroup, Boolean) -> Unit,
     onGroupGuidanceChanged: (UUID, PlantingGuidance?) -> Unit,
 ) {
     var mapName by rememberSaveable { mutableStateOf("") }
@@ -115,6 +117,7 @@ fun GardenMapsScreen(
     var chooserExpanded by rememberSaveable(selectedMapId) { mutableStateOf(false) }
     var inspectorDraft by remember { mutableStateOf<InspectorDraft?>(null) }
     var pendingSelection by remember { mutableStateOf<PendingSelection?>(null) }
+    var pendingCapacity by remember { mutableStateOf<Pair<List<Int>, () -> Unit>?>(null) }
 
     fun commitSelection(target: PendingSelection) {
         if (target.mapId != selectedMapId) {
@@ -134,8 +137,24 @@ fun GardenMapsScreen(
         if (inspectorDraft?.isDirty == true) pendingSelection = target else commitSelection(target)
     }
 
-    fun applyDraft(targetMap: GardenMap, targetObject: GardenMapObjectReference, draft: InspectorDraft): Boolean {
-        val applied = applyInspectorDraft(targetMap, targetObject, draft, onApplyMapEdit, onApplyGroupEdit)
+    fun applyDraft(targetMap: GardenMap, targetObject: GardenMapObjectReference, draft: InspectorDraft, confirmed: Boolean = false): Boolean {
+        val group = targetMap.plantingGroups.firstOrNull { targetObject.kind == GardenMapObjectKind.PLANTING_GROUP && it.id == targetObject.id }
+        val count = draft.values["count"]?.toIntOrNull()
+        val affected = if (group != null && count != null) group.memberPositions.filter { it >= count }.map { it + 1 } else emptyList()
+        if (affected.isNotEmpty() && !confirmed) {
+            pendingCapacity = affected to {
+                if (applyDraft(targetMap, targetObject, draft, true)) {
+                    pendingSelection?.let { target ->
+                        pendingSelection = null
+                        commitSelection(target)
+                    }
+                }
+            }
+            return false
+        }
+        val applied = applyInspectorDraft(targetMap, targetObject, draft, onApplyMapEdit) { id, changed ->
+            onApplyGroupEdit(id, changed, confirmed)
+        }
         if (applied) inspectorDraft = draft.copy(original = draft.values, invalid = false)
         else inspectorDraft = draft.copy(invalid = true)
         return applied
@@ -217,6 +236,14 @@ fun GardenMapsScreen(
             fun discardVisibleInspectorDraft() {
                 val selection = selectedObject ?: return
                 inspectorDraft = createInspectorDraft(map, selection, locale)
+            }
+            fun editGroupMember(detach: Boolean) {
+                val selection = selectedObject ?: return
+                val group = map.plantingGroups.firstOrNull { selection.id in it.memberIds } ?: return
+                if (onGroupMemberEdit(map.id, selection.id, detach)) {
+                    inspectorDraft = null
+                    selectedObjectKey = GardenMapObjectReference(GardenMapObjectKind.PLANTING_GROUP, group.id).key
+                }
             }
             LaunchedEffect(map.id, selectedObjectKey, selectedObjectSnapshot, map.displayUnits) {
                 if (inspectorDraft?.isDirty != true) {
@@ -304,6 +331,8 @@ fun GardenMapsScreen(
                             onDiscard = ::discardVisibleInspectorDraft,
                             onUndo = ::undoMapEdit,
                             onRedo = ::redoMapEdit,
+                            onGroupMemberEdit = ::editGroupMember,
+                            onGroupReset = { onGroupReset(map.id, selectedObject.id) },
                             onSelectObject = { requestSelection(PendingSelection(map.id, it.key, emptyList())) },
                             onSelectMap = { requestSelection(PendingSelection(it.id, "", emptyList())) },
                             onClose = { requestSelection(PendingSelection(map.id, "", emptyList())) },
@@ -475,6 +504,8 @@ fun GardenMapsScreen(
                         onDiscard = ::discardVisibleInspectorDraft,
                         onUndo = ::undoMapEdit,
                         onRedo = ::redoMapEdit,
+                        onGroupMemberEdit = ::editGroupMember,
+                        onGroupReset = { onGroupReset(map.id, selectedObject.id) },
                         onSelectObject = { requestSelection(PendingSelection(map.id, it.key, emptyList())) },
                         onSelectMap = { requestSelection(PendingSelection(it.id, "", emptyList())) },
                         onClose = { requestSelection(PendingSelection(map.id, "", emptyList())) },
@@ -515,6 +546,12 @@ fun GardenMapsScreen(
                 },
                 modifier = Modifier.testTag("dialog:inspector-draft"),
             )
+        }
+        pendingCapacity?.let { (positions, confirm) ->
+            CapacityConfirmation(positions, onCancel = { pendingCapacity = null }, onConfirm = {
+                pendingCapacity = null
+                confirm()
+            })
         }
     }
 }
@@ -680,6 +717,8 @@ private fun GardenMapInspectorPanel(
     onDiscard: () -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
+    onGroupMemberEdit: (Boolean) -> Unit,
+    onGroupReset: () -> Boolean,
     onSelectObject: (GardenMapObjectReference) -> Unit,
     onSelectMap: (GardenMap) -> Unit,
     onClose: () -> Unit,
@@ -688,6 +727,7 @@ private fun GardenMapInspectorPanel(
     val units = map.displayUnits
     var objectsExpanded by remember(map.id, selection.key) { mutableStateOf(false) }
     var mapsExpanded by remember(map.id) { mutableStateOf(false) }
+    var confirmReset by remember(map.id, selection.key) { mutableStateOf(false) }
     val fields = when (selection.kind) {
         GardenMapObjectKind.GROWING_AREA, GardenMapObjectKind.BED -> listOf(
             "x" to stringResource(R.string.planting_x, units.unitLabel()),
@@ -722,6 +762,51 @@ private fun GardenMapInspectorPanel(
             stringResource(R.string.garden_map_inspector_title, gardenMapObjectLabel(map, selection)),
             style = MaterialTheme.typography.titleMedium,
         )
+        if (selection.kind == GardenMapObjectKind.PLANTING_GROUP) {
+            val group = map.plantingGroups.first { it.id == selection.id }
+            Text(stringResource(R.string.group_capacity_value, group.count), Modifier.testTag("group:capacity"))
+            Text(stringResource(R.string.group_active_value, group.memberIds.size), Modifier.testTag("group:active"))
+            val vacancies = (0 until group.count).filterNot { it in group.memberPositions }.map { it + 1 }
+            if (vacancies.isNotEmpty()) {
+                Text(stringResource(R.string.group_vacancies, vacancies.joinToString()), Modifier.testTag("group:vacancies"))
+            }
+            Button(onClick = { confirmReset = true }, enabled = !draft.isDirty,
+                modifier = Modifier.testTag("action:group:reset")) {
+                Text(stringResource(R.string.group_reset))
+            }
+        }
+        if (selection.kind == GardenMapObjectKind.PLANTING &&
+            map.plantingGroups.any { selection.id in it.memberIds }) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { onGroupMemberEdit(false) }, enabled = !draft.isDirty,
+                    modifier = Modifier.testTag("action:group-member:delete")) {
+                    Text(stringResource(R.string.group_member_delete))
+                }
+                Button(onClick = { onGroupMemberEdit(true) }, enabled = !draft.isDirty,
+                    modifier = Modifier.testTag("action:group-member:detach")) {
+                    Text(stringResource(R.string.group_member_detach))
+                }
+            }
+        }
+        if (confirmReset) {
+            AlertDialog(
+                onDismissRequest = { confirmReset = false },
+                title = { Text(stringResource(R.string.group_reset)) },
+                text = { Text(stringResource(R.string.group_reset_message)) },
+                confirmButton = {
+                    TextButton(onClick = { onGroupReset(); confirmReset = false },
+                        modifier = Modifier.testTag("dialog:group-reset:confirm")) {
+                        Text(stringResource(R.string.group_reset))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmReset = false },
+                        modifier = Modifier.testTag("dialog:group-reset:cancel")) {
+                        Text(stringResource(R.string.garden_map_cancel))
+                    }
+                },
+            )
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box {
                 Button(
@@ -837,7 +922,7 @@ private fun PlantingsEditor(
     onChange: (UUID, PlantingPlacement) -> Unit,
     onGuidanceChange: (UUID, PlantingGuidance?) -> Unit,
     onGroupAdd: (PlantingGroup) -> Unit,
-    onGroupChange: (PlantingGroup) -> Unit,
+    onGroupChange: (PlantingGroup, Boolean) -> Unit,
     onGroupGuidance: (UUID, PlantingGuidance?) -> Unit,
 ) {
     var bedId by rememberSaveable(map.id) { mutableStateOf(map.beds.first().id.toString()) }
@@ -880,11 +965,13 @@ private fun PlantingsEditor(
         attemptGeometryChange({}) { onAdd(bed.id, CropId(cropId), placement) }
     }
     Text(stringResource(R.string.group_create), style = MaterialTheme.typography.titleMedium)
-    GroupFields("group-new", map, null, bed.id, cropId) { onGroupAdd(it) }
+    GroupFields("group-new", map, null, bed.id, cropId) { group, _ -> onGroupAdd(group) }
     map.plantingGroups.forEachIndexed { index, group ->
         Text(stringResource(R.string.group_named, index + 1, stringResource(cropNameRes(group.cropId)), map.beds.first { it.id == group.bedId }.name))
-        GroupFields("group-$index", map, group, group.bedId, group.cropId.value) { onGroupChange(it) }
-        val example = map.plantings.first { it.id == group.memberIds.first() }.copy(id = group.id, guidance = group.guidance)
+        GroupFields("group-$index", map, group, group.bedId, group.cropId.value, onGroupChange)
+        val example = (map.plantings.firstOrNull { it.id in group.memberIds }
+            ?: Planting(group.id, group.bedId, group.cropId, group.origin, group.widthMeters, group.heightMeters))
+            .copy(id = group.id, guidance = group.guidance)
         Text(stringResource(R.string.group_guidance_overwrite))
         GuidanceEditor(example, "group-$index", map.displayUnits) { onGroupGuidance(group.id, it) }
     }
@@ -915,7 +1002,7 @@ private fun GroupFields(
     group: PlantingGroup?,
     bedId: UUID,
     cropId: String,
-    onApply: (PlantingGroup) -> Unit,
+    onApply: (PlantingGroup, Boolean) -> Unit,
 ) {
     val units = map.displayUnits
     val locale = currentLocale()
@@ -930,6 +1017,7 @@ private fun GroupFields(
     var width by rememberSaveable(map.id, tag, group, units) { mutableStateOf(formatMapNumber(group?.widthMeters, units, locale)) }
     var height by rememberSaveable(map.id, tag, group, units) { mutableStateOf(formatMapNumber(group?.heightMeters, units, locale)) }
     var error by rememberSaveable(map.id, tag) { mutableStateOf(false) }
+    var pending by remember(map.id, tag) { mutableStateOf<PlantingGroup?>(null) }
     Text(stringResource(R.string.group_coordinates))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick = { grid = false }, enabled = grid, modifier = Modifier.testTag("action:$tag:row")) { Text(stringResource(R.string.group_row)) }
@@ -967,11 +1055,40 @@ private fun GroupFields(
                 GardenPoint(units.toMeters(px!!), units.toMeters(py!!)), n!!, cols!!,
                 units.toMeters(inRowSpacing!!), betweenRowSpacing?.let(units::toMeters), angle!!,
                 units.toMeters(w!!), units.toMeters(h!!), group?.memberIds ?: emptyList(), group?.guidance,
+                group?.memberPositions ?: emptyList(),
             )
-            onApply(draft)
+            if (group != null && group.memberPositions.any { it >= draft.count }) pending = draft
+            else onApply(draft, false)
         }
     }) { Text(stringResource(if (group == null) R.string.group_add else R.string.garden_map_apply)) }
     if (error) Text(stringResource(R.string.group_invalid), color = MaterialTheme.colorScheme.error)
+    pending?.let { draft ->
+        CapacityConfirmation(group!!.memberPositions.filter { it >= draft.count }.map { it + 1 },
+            onCancel = { pending = null }, onConfirm = {
+                pending = null
+                error = !attemptGeometryChange({}) { onApply(draft, true) }
+            })
+    }
+}
+
+@Composable
+private fun CapacityConfirmation(positions: List<Int>, onCancel: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(R.string.group_capacity_confirm_title)) },
+        text = { Text(stringResource(R.string.group_capacity_confirm_message, positions.joinToString()),
+            Modifier.testTag("dialog:capacity:message")) },
+        confirmButton = {
+            TextButton(onClick = onConfirm, modifier = Modifier.testTag("dialog:capacity:confirm")) {
+                Text(stringResource(R.string.garden_map_apply))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancel, modifier = Modifier.testTag("dialog:capacity:cancel")) {
+                Text(stringResource(R.string.garden_map_cancel))
+            }
+        },
+    )
 }
 
 @Composable

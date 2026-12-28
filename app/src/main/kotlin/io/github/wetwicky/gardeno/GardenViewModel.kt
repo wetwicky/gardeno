@@ -128,8 +128,18 @@ class GardenViewModel(
         refresh()
     }.isSuccess
 
-    fun onGardenMapGroupEdit(mapId: UUID, group: PlantingGroup): Boolean = runCatching {
-        gardenMaps.updatePlantingGroup(mapId, group)
+    fun onGardenMapGroupEdit(mapId: UUID, group: PlantingGroup, confirm: Boolean): Boolean = runCatching {
+        gardenMaps.updatePlantingGroup(mapId, group, confirm)
+        refresh()
+    }.isSuccess
+
+    fun onGroupMemberEdit(mapId: UUID, memberId: UUID, detach: Boolean): Boolean = runCatching {
+        if (detach) gardenMaps.detachGroupMember(mapId, memberId) else gardenMaps.removeGroupMember(mapId, memberId)
+        refresh()
+    }.isSuccess
+
+    fun onGroupReset(mapId: UUID, groupId: UUID): Boolean = runCatching {
+        gardenMaps.resetGroupLayout(mapId, groupId)
         refresh()
     }.isSuccess
 
@@ -186,8 +196,8 @@ class GardenViewModel(
         refresh()
     }
 
-    fun onPlantingGroupChanged(group: PlantingGroup) {
-        gardenMaps.updatePlantingGroup(group)
+    fun onPlantingGroupChanged(group: PlantingGroup, confirm: Boolean) {
+        gardenMaps.updatePlantingGroup(requireNotNull(gardenMaps.selectedMap).id, group, confirm)
         refresh()
     }
 

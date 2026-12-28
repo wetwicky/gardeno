@@ -261,4 +261,13 @@
     <string name="crop_succession_spinach">Semer toutes les 2 à 3 semaines jusqu\'à la mi-juin, puis de nouveau à la mi-août.</string>
     <string name="crop_succession_lettuce">Semer toutes les 2 semaines.</string>
     <string name="crop_succession_radish">Semer toutes les 2 semaines jusqu\'à la mi-juin, puis de nouveau de la fin août au début septembre.</string>
+    <string name="group_capacity_value">Capacité de disposition : %1$d</string>
+    <string name="group_active_value">Nombre de membres actifs : %1$d</string>
+    <string name="group_member_delete">Supprimer le membre</string>
+    <string name="group_member_detach">Détacher le membre</string>
+    <string name="group_vacancies">Positions vacantes : %1$s</string>
+    <string name="group_reset">Réinitialiser la disposition</string>
+    <string name="group_reset_message">Réinitialiser la disposition et remplir les positions vacantes ? Les ajustements individuels seront remplacés.</string>
+    <string name="group_capacity_confirm_title">Supprimer les positions occupées ?</string>
+    <string name="group_capacity_confirm_message">Réduire la capacité supprime les plantations aux positions : %1$s.</string>
 </resources>
