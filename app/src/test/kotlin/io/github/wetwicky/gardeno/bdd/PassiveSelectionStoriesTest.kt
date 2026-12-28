@@ -54,7 +54,7 @@ class PassiveSelectionSteps {
     private val compose get() = requireNotNull(ScreenScenario.compose)
     private var selectedTag = ""
     private fun node(tag: String) = compose.onNodeWithTag(tag).also {
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag(tag))
+        compose.navigateToWorkspaceTag(tag)
     }
 
     @When("the gardener passively selects {string}")
@@ -74,31 +74,36 @@ class PassiveSelectionSteps {
     fun explicitEntry() {
         compose.onNodeWithTag("inspector:sheet").assertDoesNotExist()
         compose.onNodeWithTag("inspector:panel").assertDoesNotExist()
-        node("action:selection-properties").assertIsDisplayed()
-        compose.onAllNodesWithTag("action:selection-properties").assertCountEquals(1)
+        compose.onNodeWithTag("workspace:rail:properties").assertIsDisplayed()
+        if (selectedTag.isNotEmpty()) {
+            node("action:selection-properties").assertIsDisplayed()
+            compose.onAllNodesWithTag("action:selection-properties").assertCountEquals(1)
+        } else {
+            compose.onNodeWithTag("action:selection-properties").assertDoesNotExist()
+        }
         compose.onNodeWithTag("selection:common-properties").assertDoesNotExist()
     }
 
     @When("the gardener opens the common selection properties")
     fun openCommonProperties() {
-        node("action:selection-properties").performClick()
+        compose.openWorkspaceMenu("properties")
     }
 
     @When("the gardener opens the selected object properties")
     fun openObjectProperties() {
-        node("action:selection-properties").performClick()
+        compose.openProperties()
     }
 
     @Then("the selected object property {string} contains {string}")
     fun propertyValue(field: String, value: String) {
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:$field"))
+        compose.scrollInspectorTo("field:inspector:$field")
         compose.onNodeWithTag("field:inspector:$field").assertTextContains(value, substring = true)
         ScreenScenario.completed = true
     }
 
     @When("the gardener closes selected object properties")
     fun closeObjectProperties() {
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
+        compose.scrollInspectorTo("action:inspector:close")
         compose.onNodeWithTag("action:inspector:close").performClick()
     }
 
@@ -113,7 +118,7 @@ class PassiveSelectionSteps {
 
     @When("the gardener changes the Bed width without applying")
     fun changeWidth() {
-        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:width"))
+        compose.scrollInspectorTo("field:inspector:width")
         compose.onNodeWithTag("field:inspector:width").performTextClearance()
         compose.onNodeWithTag("field:inspector:width").performTextInput("2")
     }
@@ -160,7 +165,9 @@ class PassiveSelectionSteps {
     fun preservesMultipleSelection() {
         compose.onNodeWithTag("selection:common-properties").assertDoesNotExist()
         node("multi:count").assertTextContains("2", substring = true)
-        node("action:selection-properties").assertIsDisplayed()
+        node("map:object:bed:North").assertIsSelected()
+        node("map:object:planting:0").assertIsSelected()
+        compose.onNodeWithTag("workspace:rail:properties").assertIsDisplayed()
         ScreenScenario.completed = true
     }
 }

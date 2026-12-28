@@ -3,6 +3,7 @@ package io.github.wetwicky.gardeno
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasTestTag
@@ -16,12 +17,15 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.click
 import androidx.compose.ui.geometry.Offset
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.lifecycle.Lifecycle
 import org.junit.Rule
 import org.junit.Test
+import org.junit.Assert.assertEquals
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
@@ -32,19 +36,54 @@ class GardenMapsScreenTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
+    fun immersiveWorkspaceKeepsCanvasAndRecoveryControlsOutsideDeliberateMenus() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+
+        compose.onNodeWithTag("workspace:canvas").assertIsDisplayed()
+        compose.onNodeWithTag("workspace:return").assertIsDisplayed()
+        compose.onNodeWithTag("workspace:undo").assertIsDisplayed()
+        compose.onNodeWithTag("workspace:redo").assertIsDisplayed()
+        compose.onNodeWithTag("workspace:rail:add").assertIsDisplayed()
+        compose.onNodeWithTag("workspace:rail:properties").assertIsDisplayed()
+        compose.onNodeWithTag("workspace:rail:objects").assertIsDisplayed()
+        compose.onNodeWithTag("workspace:rail:plans").assertIsDisplayed()
+        compose.onNodeWithTag("workspace:rail:display").assertIsDisplayed()
+        compose.onAllNodesWithTag("tab:calendar").assertCountEquals(0)
+
+        compose.onNodeWithTag("workspace:rail:plans").performClick()
+        compose.onNodeWithTag("field:map-name").assertIsDisplayed()
+        compose.onNodeWithTag("workspace:empty-invitation").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rCA-w900dp")
+    fun openingAWorkspaceMenuDoesNotResizeTheCanvas() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        val canvasWidth = compose.onNodeWithTag("workspace:canvas").fetchSemanticsNode().size.width
+
+        compose.onNodeWithTag("workspace:rail:display").performClick()
+
+        assertEquals(canvasWidth, compose.onNodeWithTag("workspace:canvas").fetchSemanticsNode().size.width)
+    }
+
+    @Test
     fun selectingBedWaitsForExplicitPropertiesAndKeepsSelectionWhenClosed() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
         createMap("Passive selection")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:area-rectangle"))
+        scrollToScreenTag("action:area-rectangle")
         compose.onNodeWithTag("action:area-rectangle").performClick()
         addBed("North")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:bed:North"))
+        openWorkspaceMenu("objects")
+        scrollToScreenTag("map:object:bed:North")
         compose.onNodeWithTag("map:object:bed:North").performClick()
 
         compose.onNodeWithTag("inspector:sheet").assertDoesNotExist()
         compose.onNodeWithTag("inspector:panel").assertDoesNotExist()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:selection-properties"))
+        openWorkspaceMenu("add")
+        scrollToScreenTag("action:selection-properties")
         compose.onNodeWithTag("action:selection-properties").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("workspace:rail:properties").performClick()
+        compose.onNodeWithTag("workspace:rail:properties").assertIsSelected()
         compose.onNodeWithTag("inspector:sheet").assertIsDisplayed()
         compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
         compose.onNodeWithTag("action:inspector:close").performClick()
@@ -53,17 +92,48 @@ class GardenMapsScreenTest {
     }
 
     @Test
+    fun contextualPropertiesRejectsSecondPointerAndSupportsImmediateSemanticsActivation() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Pointer recovery")
+        scrollToScreenTag("action:area-rectangle")
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        addBed("North")
+        openWorkspaceMenu("objects")
+        scrollToScreenTag("map:object:bed:North")
+        compose.onNodeWithTag("map:object:bed:North").performClick()
+
+        val canvas = compose.onNodeWithTag("workspace:canvas")
+        val canvasSize = canvas.fetchSemanticsNode().size
+        val canvasBounds = canvas.fetchSemanticsNode().boundsInRoot
+        val propertiesCenter = compose.onNodeWithTag("action:selection-properties")
+            .fetchSemanticsNode().boundsInRoot.center - canvasBounds.topLeft
+        canvas.performTouchInput {
+            down(0, Offset(24f, canvasSize.height - 24f))
+            down(1, propertiesCenter)
+            up(1)
+            cancel()
+        }
+        compose.onNodeWithTag("inspector:panel").assertDoesNotExist()
+
+        compose.onNodeWithTag("action:selection-properties")
+            .performSemanticsAction(SemanticsActions.OnClick) { it() }
+        compose.onNodeWithTag("workspace:rail:properties").assertIsSelected()
+        compose.onNodeWithTag("inspector:panel").assertIsDisplayed()
+    }
+
+    @Test
     fun measurementGridIsOptionalAndRejectsInvalidSpacing() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
         createMap("Measurement grid")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:grid-enable"))
+        openWorkspaceMenu("display")
+        scrollToScreenTag("action:grid-enable")
         compose.onNodeWithTag("field:grid-spacing").performTextClearance()
         compose.onNodeWithTag("field:grid-spacing").performTextInput("0")
         compose.onNodeWithTag("action:grid-enable").assertIsNotEnabled()
         compose.onNodeWithTag("field:grid-spacing").performTextClearance()
         compose.onNodeWithTag("field:grid-spacing").performTextInput("0,25")
         compose.onNodeWithTag("action:grid-enable").assertIsEnabled().performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:grid-disable"))
+        scrollToScreenTag("action:grid-disable")
         compose.onNodeWithTag("action:grid-disable").assertIsDisplayed()
     }
 
@@ -71,42 +141,42 @@ class GardenMapsScreenTest {
     fun areaPlacementRemainsDraftUntilFinishAndCanBeUndone() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
         createMap("Placement draft")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:placement-area-rectangle"))
+        scrollToScreenTag("action:placement-area-rectangle")
         compose.onNodeWithTag("action:placement-area-rectangle").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("placement:canvas"))
+        scrollToScreenTag("placement:canvas")
         compose.onNodeWithTag("placement:canvas").assertIsDisplayed()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:placement-cancel"))
+        scrollToScreenTag("action:placement-cancel")
         compose.onNodeWithTag("action:placement-cancel").performClick()
-        compose.onNodeWithTag("map:geometry-preview").assertDoesNotExist()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:placement-area-rectangle"))
+        compose.onNodeWithTag("workspace:empty-invitation").assertIsDisplayed()
+        scrollToScreenTag("action:placement-area-rectangle")
         compose.onNodeWithTag("action:placement-area-rectangle").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:placement-finish"))
+        scrollToScreenTag("action:placement-finish")
         compose.onNodeWithTag("action:placement-finish").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:geometry-preview"))
+        scrollToScreenTag("map:geometry-preview")
         compose.onNodeWithTag("map:geometry-preview").assertIsDisplayed()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:placement-undo"))
-        compose.onNodeWithTag("action:placement-undo").performClick()
-        compose.onNodeWithTag("map:geometry-preview").assertDoesNotExist()
-        compose.onNodeWithTag("action:placement-redo").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:geometry-preview"))
+        compose.onNodeWithTag("workspace:undo").performClick()
+        compose.onNodeWithTag("workspace:empty-invitation").assertIsDisplayed()
+        compose.onNodeWithTag("workspace:redo").performClick()
+        scrollToScreenTag("map:geometry-preview")
         compose.onNodeWithTag("map:geometry-preview").assertIsDisplayed()
+        compose.onNodeWithTag("workspace:empty-invitation").assertDoesNotExist()
     }
 
     @Test
     fun polygonGrowingAreaIsTracedWithSuccessiveCanvasTaps() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
         createMap("Polygon placement")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:placement-area-polygon"))
+        scrollToScreenTag("action:placement-area-polygon")
         compose.onNodeWithTag("action:placement-area-polygon").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("placement:canvas"))
+        scrollToScreenTag("placement:canvas")
         compose.onNodeWithTag("placement:canvas").performTouchInput {
             click(Offset(width * 0.2f, height * 0.2f))
             click(Offset(width * 0.8f, height * 0.2f))
             click(Offset(width * 0.5f, height * 0.8f))
         }
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:placement-finish"))
+        scrollToScreenTag("action:placement-finish")
         compose.onNodeWithTag("action:placement-finish").assertIsEnabled().performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:geometry-preview"))
+        scrollToScreenTag("map:geometry-preview")
         compose.onNodeWithTag("map:geometry-preview").assertIsDisplayed()
     }
 
@@ -114,24 +184,24 @@ class GardenMapsScreenTest {
     fun bedPlacementRejectsOutsideAreaAndFinishesInside() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
         createMap("Bed placement")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:area-rectangle"))
+        scrollToScreenTag("action:area-rectangle")
         compose.onNodeWithTag("action:area-rectangle").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:placement-bed-rectangle"))
+        scrollToScreenTag("action:placement-bed-rectangle")
         compose.onNodeWithTag("action:placement-bed-rectangle").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:placement-name"))
+        scrollToScreenTag("field:placement-name")
         compose.onNodeWithTag("field:placement-name").performTextInput("North")
         compose.onNodeWithTag("field:placement-x").performTextClearance()
         compose.onNodeWithTag("field:placement-x").performTextInput("10")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:placement-finish"))
+        scrollToScreenTag("action:placement-finish")
         compose.onNodeWithTag("action:placement-finish").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("message:placement-invalid"))
+        scrollToScreenTag("message:placement-invalid")
         compose.onNodeWithTag("message:placement-invalid").assertIsDisplayed()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:placement-x"))
+        scrollToScreenTag("field:placement-x")
         compose.onNodeWithTag("field:placement-x").performTextClearance()
         compose.onNodeWithTag("field:placement-x").performTextInput("0,5")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:placement-finish"))
+        scrollToScreenTag("action:placement-finish")
         compose.onNodeWithTag("action:placement-finish").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:bed:North"))
+        scrollToScreenTag("map:bed:North")
         compose.onNodeWithTag("map:bed:North").assertIsDisplayed()
     }
 
@@ -139,24 +209,24 @@ class GardenMapsScreenTest {
     fun polygonBedCanBeCreatedWithExactVertices() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
         createMap("Polygon bed")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:area-rectangle"))
+        scrollToScreenTag("action:area-rectangle")
         compose.onNodeWithTag("action:area-rectangle").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:placement-bed-polygon"))
+        scrollToScreenTag("action:placement-bed-polygon")
         compose.onNodeWithTag("action:placement-bed-polygon").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:placement-name"))
+        scrollToScreenTag("field:placement-name")
         compose.onNodeWithTag("field:placement-name").performTextInput("Polygon bed")
         listOf("0,5" to "0,5", "2" to "0,5", "1" to "1,5").forEach { (x, y) ->
-            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:placement-x"))
+            scrollToScreenTag("field:placement-x")
             compose.onNodeWithTag("field:placement-x").performTextClearance()
             compose.onNodeWithTag("field:placement-x").performTextInput(x)
             compose.onNodeWithTag("field:placement-y").performTextClearance()
             compose.onNodeWithTag("field:placement-y").performTextInput(y)
-            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:placement-add-vertex"))
+            scrollToScreenTag("action:placement-add-vertex")
             compose.onNodeWithTag("action:placement-add-vertex").performClick()
         }
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:placement-finish"))
+        scrollToScreenTag("action:placement-finish")
         compose.onNodeWithTag("action:placement-finish").assertIsEnabled().performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:bed:Polygon bed:0:length"))
+        scrollToScreenTag("field:bed:Polygon bed:0:length")
         compose.onNodeWithTag("field:bed:Polygon bed:0:length").assertTextContains("1,50")
     }
 
@@ -164,27 +234,27 @@ class GardenMapsScreenTest {
     fun plantingPlacementRequiresBedAndCropAndFinishesAtExactCoordinates() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
         createMap("Planting placement")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:area-rectangle"))
+        scrollToScreenTag("action:area-rectangle")
         compose.onNodeWithTag("action:area-rectangle").performClick()
         addBed("North")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:placement-planting"))
+        scrollToScreenTag("action:placement-planting")
         compose.onNodeWithTag("action:placement-planting").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:placement-bed"))
+        scrollToScreenTag("action:placement-bed")
         compose.onNodeWithTag("action:placement-bed").performClick()
         compose.onNodeWithTag("placement:bed:North").performClick()
         compose.onNodeWithTag("action:placement-crop").performClick()
         compose.onNodeWithTag("placement:crop-menu").performScrollToNode(hasTestTag("placement:crop:tomatoes"))
         compose.onNodeWithTag("placement:crop:tomatoes").performClick()
         listOf("x" to "0,5", "y" to "0,5", "width" to "0,2", "height" to "0,3").forEach { (field, value) ->
-            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:placement-$field"))
+            scrollToScreenTag("field:placement-$field")
             compose.onNodeWithTag("field:placement-$field").performTextClearance()
             compose.onNodeWithTag("field:placement-$field").performTextInput(value)
         }
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:placement-finish"))
+        scrollToScreenTag("action:placement-finish")
         compose.onNodeWithTag("action:placement-finish").assertIsEnabled().performClick()
         compose.onNodeWithTag("message:placement-invalid").assertDoesNotExist()
         compose.onNodeWithTag("action:placement-finish").assertDoesNotExist()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:planting-edit:0-x"))
+        scrollToScreenTag("field:planting-edit:0-x")
         compose.onNodeWithTag("field:planting-edit:0-x").assertTextContains("0,5")
     }
 
@@ -192,12 +262,12 @@ class GardenMapsScreenTest {
     fun rowGroupPlacementCreatesMembersTogether() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
         createMap("Group placement")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:area-rectangle"))
+        scrollToScreenTag("action:area-rectangle")
         compose.onNodeWithTag("action:area-rectangle").performClick()
         addBed("North")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:placement-group"))
+        scrollToScreenTag("action:placement-group")
         compose.onNodeWithTag("action:placement-group").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:placement-bed"))
+        scrollToScreenTag("action:placement-bed")
         compose.onNodeWithTag("action:placement-bed").performClick()
         compose.onNodeWithTag("placement:bed:North").performClick()
         compose.onNodeWithTag("action:placement-crop").performClick()
@@ -205,20 +275,19 @@ class GardenMapsScreenTest {
         compose.onNodeWithTag("placement:crop:tomatoes").performClick()
         listOf("x" to "0,5", "y" to "0,5", "width" to "0,2", "height" to "0,2",
             "count" to "2", "in-row" to "0,3").forEach { (field, value) ->
-            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:placement-$field"))
+            scrollToScreenTag("field:placement-$field")
             compose.onNodeWithTag("field:placement-$field").performTextClearance()
             compose.onNodeWithTag("field:placement-$field").performTextInput(value)
         }
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:placement-finish"))
+        scrollToScreenTag("action:placement-finish")
         compose.onNodeWithTag("action:placement-finish").assertIsEnabled().performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:planting-edit:1-x"))
+        scrollToScreenTag("field:planting-edit:1-x")
         compose.onNodeWithTag("field:planting-edit:1-x").assertTextContains("0,8")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:placement-undo"))
-        compose.onNodeWithTag("action:placement-undo").performClick()
+        compose.onNodeWithTag("workspace:undo").performClick()
         compose.onNodeWithTag("field:planting-edit:0-x").assertDoesNotExist()
         compose.onNodeWithTag("field:planting-edit:1-x").assertDoesNotExist()
-        compose.onNodeWithTag("action:placement-redo").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:planting-edit:1-x"))
+        compose.onNodeWithTag("workspace:redo").performClick()
+        scrollToScreenTag("field:planting-edit:1-x")
         compose.onNodeWithTag("field:planting-edit:1-x").assertTextContains("0,8")
     }
 
@@ -226,14 +295,14 @@ class GardenMapsScreenTest {
     fun switchingMapsDiscardsUnfinishedPlacement() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
         createMap("Placement original")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:placement-area-rectangle"))
+        scrollToScreenTag("action:placement-area-rectangle")
         compose.onNodeWithTag("action:placement-area-rectangle").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:map-name"))
+        scrollToScreenTag("field:map-name")
         createMap("Placement other")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:item:Placement original"))
+        scrollToScreenTag("map:item:Placement original")
         compose.onNodeWithTag("map:item:Placement original").performClick()
         compose.onNodeWithTag("placement:canvas").assertDoesNotExist()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:placement-area-rectangle"))
+        scrollToScreenTag("action:placement-area-rectangle")
         compose.onNodeWithTag("action:placement-area-rectangle").assertIsDisplayed()
     }
 
@@ -241,33 +310,37 @@ class GardenMapsScreenTest {
     fun backgroundingCancelsUnfinishedPlacement() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
         createMap("Interrupted placement")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:placement-area-rectangle"))
+        scrollToScreenTag("action:placement-area-rectangle")
         compose.onNodeWithTag("action:placement-area-rectangle").performClick()
         compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         compose.onNodeWithTag("placement:canvas").assertDoesNotExist()
-        compose.onNodeWithTag("map:geometry-preview").assertDoesNotExist()
+        compose.onNodeWithTag("workspace:empty-invitation").assertIsDisplayed()
     }
 
     @Test
     fun gardenerRenamesSelectedMapAndKeepsItsVisibleContents() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
         createMap("Kitchen")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:area-rectangle"))
+        scrollToScreenTag("action:area-rectangle")
         compose.onNodeWithTag("action:area-rectangle").performClick()
         addBed("Main")
 
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:map-rename"))
+        scrollToScreenTag("field:map-rename")
         compose.onNodeWithTag("field:map-rename").performTextClearance()
         compose.onNodeWithTag("field:map-rename").performTextInput("Kitchen garden")
+        compose.onNodeWithTag("field:map-rename").assertTextContains("Kitchen garden")
+        scrollToScreenTag("action:rename-map")
+        compose.onNodeWithTag("action:rename-map").assertIsEnabled()
         compose.onNodeWithTag("action:rename-map").performClick()
 
-        compose.onAllNodesWithTag("map:item:Kitchen").assertCountEquals(0)
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:item:Kitchen garden"))
-        compose.onNodeWithTag("map:item:Kitchen garden").assertIsDisplayed()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:selected"))
         compose.onNodeWithTag("map:selected").assertTextContains("Kitchen garden", substring = true)
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:bed:Main"))
+        compose.onAllNodesWithTag("map:item:Kitchen").assertCountEquals(0)
+        scrollToScreenTag("map:item:Kitchen garden")
+        compose.onNodeWithTag("map:item:Kitchen garden").assertIsDisplayed()
+        scrollToScreenTag("map:selected")
+        compose.onNodeWithTag("map:selected").assertTextContains("Kitchen garden", substring = true)
+        scrollToScreenTag("map:bed:Main")
         compose.onNodeWithTag("map:bed:Main").assertIsDisplayed()
     }
 
@@ -283,30 +356,39 @@ class GardenMapsScreenTest {
             val mapName = "Wide garden ${System.nanoTime()}"
             compose.onNodeWithTag("field:map-name").performTextInput(mapName)
             compose.onNodeWithTag("action:create-map").performClick()
-            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:area-rectangle"))
+            compose.onNodeWithTag("map:item:$mapName").performClick()
+            scrollToScreenTag("action:area-rectangle")
             compose.onNodeWithTag("action:area-rectangle").performClick()
             compose.waitUntil(5_000) {
                 compose.onAllNodesWithTag("field:bed-name").fetchSemanticsNodes().isNotEmpty() ||
                     compose.onAllNodesWithTag("message:map-geometry-error").fetchSemanticsNodes().isNotEmpty()
             }
             compose.onAllNodesWithTag("message:map-geometry-error").assertCountEquals(0)
-            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:bed-name"))
+            scrollToScreenTag("field:bed-name")
             compose.onNodeWithTag("field:bed-name").performTextInput("North")
-            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:add-bed"))
+            scrollToScreenTag("action:add-bed")
             compose.onNodeWithTag("action:add-bed").performClick()
-            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:bed:North"))
+            scrollToScreenTag("map:object:bed:North")
             compose.onNodeWithTag("map:object:bed:North").performClick()
             compose.onNodeWithTag("inspector:panel").assertDoesNotExist()
-            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:selection-properties"))
+            scrollToScreenTag("action:selection-properties")
             compose.onNodeWithTag("action:selection-properties").performClick()
 
-            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:geometry-preview"))
+            scrollToScreenTag("map:geometry-preview")
             val canvas = compose.onNodeWithTag("map:geometry-preview")
             val panel = compose.onNodeWithTag("inspector:panel")
             canvas.assertIsDisplayed()
             panel.assertIsDisplayed()
             compose.onNodeWithTag("inspector:sheet").assertDoesNotExist()
-            assert(canvas.fetchSemanticsNode().boundsInRoot.right <= panel.fetchSemanticsNode().boundsInRoot.left)
+            assert(panel.fetchSemanticsNode().boundsInRoot.right <= canvas.fetchSemanticsNode().boundsInRoot.left)
+        }
+
+        private fun scrollToScreenTag(tag: String) {
+            val menu = if (tag.startsWith("map:object:")) "objects" else "add"
+            compose.onNodeWithTag("workspace:rail:$menu").performClick()
+            if (tag != "map:geometry-preview" && tag != "action:selection-properties") {
+                compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag(tag))
+            }
         }
     }
 
@@ -314,26 +396,26 @@ class GardenMapsScreenTest {
     fun gardenerCreatesAndMovesAPlantingGroup() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
         createMap("Group garden")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:area-rectangle"))
+        scrollToScreenTag("action:area-rectangle")
         compose.onNodeWithTag("action:area-rectangle").performClick()
         addBed("Main")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:choose-crop"))
+        scrollToScreenTag("action:choose-crop")
         compose.onNodeWithTag("action:choose-crop").performClick()
         compose.onNodeWithTag("menu:crops").performScrollToNode(hasTestTag("crop:lettuce"))
         compose.onNodeWithTag("crop:lettuce").performClick()
         for ((field, value) in listOf("x" to "0,2", "y" to "0,2", "count" to "2", "in-row" to "0,2",
             "orientation" to "0", "width" to "0,1", "height" to "0,1")) {
-            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:group-new:$field"))
+            scrollToScreenTag("field:group-new:$field")
             compose.onNodeWithTag("field:group-new:$field").performTextInput(value)
         }
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:group-new:apply"))
+        scrollToScreenTag("action:group-new:apply")
         compose.onNodeWithTag("action:group-new:apply").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:group-0:x"))
+        scrollToScreenTag("field:group-0:x")
         compose.onNodeWithTag("field:group-0:x").performTextClearance()
         compose.onNodeWithTag("field:group-0:x").performTextInput("0,3")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:group-0:apply"))
+        scrollToScreenTag("action:group-0:apply")
         compose.onNodeWithTag("action:group-0:apply").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:planting-edit:0-x"))
+        scrollToScreenTag("field:planting-edit:0-x")
         compose.onNodeWithTag("field:planting-edit:0-x").assertTextContains("0,3")
     }
 
@@ -341,31 +423,31 @@ class GardenMapsScreenTest {
     fun gardenerEntersContextualGuidanceWithoutFootprintWarning() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
         createMap("Guidance garden")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:area-rectangle"))
+        scrollToScreenTag("action:area-rectangle")
         compose.onNodeWithTag("action:area-rectangle").performClick()
         addBed("Main")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:choose-crop"))
+        scrollToScreenTag("action:choose-crop")
         compose.onNodeWithTag("action:choose-crop").performClick()
         compose.onNodeWithTag("menu:crops").performScrollToNode(hasTestTag("crop:tomatoes"))
         compose.onNodeWithTag("crop:tomatoes").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:planting-x"))
+        scrollToScreenTag("field:planting-x")
         compose.onNodeWithTag("field:planting-x").performTextInput("0,4")
         compose.onNodeWithTag("field:planting-y").performTextInput("0,4")
         compose.onNodeWithTag("field:planting-width").performTextInput("0,2")
         compose.onNodeWithTag("field:planting-height").performTextInput("0,2")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:add-planting"))
+        scrollToScreenTag("action:add-planting")
         compose.onNodeWithTag("action:add-planting").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:guidance:0:in-row"))
+        scrollToScreenTag("field:guidance:0:in-row")
         compose.onNodeWithTag("field:guidance:0:in-row").performTextInput("1")
         compose.onNodeWithTag("field:guidance:0:between-rows").performTextInput("1,5")
         compose.onNodeWithTag("field:guidance:0:method").performTextInput("Tuteur")
         compose.onNodeWithTag("field:guidance:0:source").performTextInput("Source exemple")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:guidance:0:apply"))
+        scrollToScreenTag("action:guidance:0:apply")
         compose.onNodeWithTag("action:guidance:0:apply").performClick()
         compose.onNodeWithTag("message:planting-outside").assertDoesNotExist()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("guidance:0:status"))
+        scrollToScreenTag("guidance:0:status")
         compose.onNodeWithTag("guidance:0:status").assertTextContains("personnalis", substring = true)
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:guidance-legend"))
+        scrollToScreenTag("map:guidance-legend")
         compose.onNodeWithTag("map:guidance-legend").assertIsDisplayed()
     }
 
@@ -373,39 +455,39 @@ class GardenMapsScreenTest {
     fun gardenerPlacesCropWithCustomFootprintAndCanSaveDespiteWarning() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
         createMap("Kitchen")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:area-rectangle"))
+        scrollToScreenTag("action:area-rectangle")
         compose.onNodeWithTag("action:area-rectangle").performClick()
         addBed("North")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:choose-crop"))
+        scrollToScreenTag("action:choose-crop")
         compose.onNodeWithTag("action:choose-crop").performClick()
         compose.onNodeWithTag("menu:crops").performScrollToNode(hasTestTag("crop:tomatoes"))
         compose.onNodeWithTag("crop:tomatoes").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:add-planting"))
+        scrollToScreenTag("action:add-planting")
         compose.onNodeWithTag("action:add-planting").assertIsNotEnabled()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:planting-x"))
+        scrollToScreenTag("field:planting-x")
         compose.onNodeWithTag("field:planting-x").performTextInput("0,3")
         compose.onNodeWithTag("field:planting-y").performTextInput("0,3")
         compose.onNodeWithTag("field:planting-width").performTextInput("1")
         compose.onNodeWithTag("field:planting-height").performTextInput("1")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:add-planting"))
+        scrollToScreenTag("action:add-planting")
         compose.onNodeWithTag("action:add-planting").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("message:planting-outside"))
+        scrollToScreenTag("message:planting-outside")
         compose.onNodeWithTag("message:planting-outside").assertIsDisplayed()
         compose.onAllNodesWithText("Personnalisé / sans source", substring = true).assertCountEquals(2)
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:planting-edit:0-width"))
+        scrollToScreenTag("field:planting-edit:0-width")
         compose.onNodeWithTag("field:planting-edit:0-width").performTextClearance()
         compose.onNodeWithTag("field:planting-edit:0-width").performTextInput("0,05")
         compose.onNodeWithTag("field:planting-edit:0-height").performTextClearance()
         compose.onNodeWithTag("field:planting-edit:0-height").performTextInput("0,05")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:planting-edit:0:apply"))
+        scrollToScreenTag("action:planting-edit:0:apply")
         compose.onNodeWithTag("action:planting-edit:0:apply").performClick()
         compose.onNodeWithTag("message:planting-outside").assertDoesNotExist()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:planting-width"))
+        scrollToScreenTag("field:planting-width")
         compose.onNodeWithTag("field:planting-width").performTextClearance()
         compose.onNodeWithTag("field:planting-width").performTextInput("0,05")
         compose.onNodeWithTag("field:planting-height").performTextClearance()
         compose.onNodeWithTag("field:planting-height").performTextInput("0,05")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:add-planting"))
+        scrollToScreenTag("action:add-planting")
         compose.onNodeWithTag("action:add-planting").performClick()
         compose.onAllNodesWithTag("message:planting-overlap").assertCountEquals(2)
     }
@@ -413,25 +495,27 @@ class GardenMapsScreenTest {
     @Test
     fun gardenerCreatesSeveralMapsSwitchesBetweenThemAndSetsUnitsIndependently() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
-        compose.onNodeWithTag("screen:garden-maps").assertIsDisplayed()
+        compose.onNodeWithTag("workspace:screen").assertIsDisplayed()
 
         createMap("Back yard")
         createMap("Greenhouse")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:item:Greenhouse"))
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:selected"))
+        scrollToScreenTag("map:item:Greenhouse")
+        scrollToScreenTag("map:selected")
         compose.onNodeWithText("Carte sélectionnée : Greenhouse").assertIsDisplayed()
 
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:item:Back yard"))
+        scrollToScreenTag("map:item:Back yard")
         compose.onNodeWithTag("map:item:Back yard").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:unit:IMPERIAL"))
+        scrollToScreenTag("map:selected")
         compose.onNodeWithText("Carte sélectionnée : Back yard").assertIsDisplayed()
+        scrollToScreenTag("map:unit:IMPERIAL")
         compose.onNodeWithTag("map:unit:IMPERIAL").performClick()
         compose.onNodeWithTag("map:unit:IMPERIAL").assertIsNotEnabled()
 
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:item:Greenhouse"))
+        scrollToScreenTag("map:item:Greenhouse")
         compose.onNodeWithTag("map:item:Greenhouse").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:unit:METRIC"))
+        scrollToScreenTag("map:selected")
         compose.onNodeWithText("Carte sélectionnée : Greenhouse").assertIsDisplayed()
+        scrollToScreenTag("map:unit:METRIC")
         compose.onNodeWithTag("map:unit:METRIC").assertIsNotEnabled()
         compose.onNodeWithTag("map:unit:IMPERIAL").assertIsEnabled()
     }
@@ -440,59 +524,88 @@ class GardenMapsScreenTest {
     fun gardenerShapesGrowingAreaAddsBedsEditsConnectedSegmentAndDisplaysSelectedUnits() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
         createMap("Kitchen plot")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:area-rectangle"))
+        scrollToScreenTag("action:area-rectangle")
         compose.onNodeWithTag("action:area-rectangle").performClick()
         compose.onNodeWithTag("map:geometry-preview").assertIsDisplayed()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:area:0:length"))
+        scrollToScreenTag("field:area:0:length")
         compose.onNodeWithTag("field:area:0:length").assertTextContains("4,00")
 
         addBed("North")
         addBed("South")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:add-bed-segment:North"))
+        scrollToScreenTag("action:add-bed-segment:North")
         compose.onNodeWithTag("action:add-bed-segment:North").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:bed:North:4:length"))
+        scrollToScreenTag("field:bed:North:4:length")
         compose.onNodeWithTag("field:bed:North:4:length").assertIsDisplayed()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:geometry-preview"))
+        scrollToScreenTag("map:geometry-preview")
 
         compose.onNodeWithTag("screen:garden-maps")
             .performScrollToNode(hasTestTag("field:area:1:length"))
         compose.onNodeWithTag("field:area:1:length").performTextClearance()
         compose.onNodeWithTag("field:area:1:length").performTextInput("3,5")
         compose.onNodeWithTag("action:area:1:apply").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("label:area:1"))
+        scrollToScreenTag("label:area:1")
         compose.onNodeWithText("Segment 2 · 3,50 m", substring = true).assertIsDisplayed()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:area:1:direction"))
+        scrollToScreenTag("field:area:1:direction")
         compose.onNodeWithTag("field:area:1:direction").performTextClearance()
         compose.onNodeWithTag("field:area:1:direction").performTextInput("85")
         compose.onNodeWithTag("action:area:1:apply").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("label:area:1"))
+        scrollToScreenTag("label:area:1")
         compose.onNodeWithText("Segment 2 · 3,50 m · 85", substring = true).assertIsDisplayed()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:unit:IMPERIAL"))
+        scrollToScreenTag("map:unit:IMPERIAL")
         compose.onNodeWithTag("map:unit:IMPERIAL").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("label:area:1"))
+        scrollToScreenTag("label:area:1")
         compose.onNodeWithText("Segment 2 · 11,48 ft", substring = true).assertIsDisplayed()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:add-area-segment"))
+        scrollToScreenTag("action:add-area-segment")
         compose.onNodeWithTag("action:add-area-segment").performClick()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:area:4:length"))
+        scrollToScreenTag("field:area:4:length")
         compose.onNodeWithTag("field:area:4:length").assertIsDisplayed()
     }
 
     private fun createMap(name: String) {
+        openWorkspaceMenu("plans")
         compose.onNodeWithTag("field:map-name").performTextInput(name)
         compose.onNodeWithTag("action:create-map").performClick()
+        compose.onNodeWithTag("map:item:$name").performClick()
+        compose.onAllNodesWithTag("map:geometry-preview").assertCountEquals(1)
+        openWorkspaceMenu("add")
     }
 
     private fun addBed(name: String) {
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:bed-name"))
+        scrollToScreenTag("field:bed-name")
         compose.onNodeWithTag("field:bed-name").performTextInput(name)
         compose.onNodeWithTag("field:bed-name").assertTextContains(name)
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:add-bed"))
+        scrollToScreenTag("action:add-bed")
         compose.onNodeWithTag("action:add-bed").assertIsEnabled()
         compose.onNodeWithTag("action:add-bed").performClick()
         compose.onNodeWithTag("field:bed-name").assertTextContains("")
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:bed-count"))
+        scrollToScreenTag("map:bed-count")
         compose.onNodeWithTag("map:bed-count").assertIsDisplayed()
-        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:bed:$name"))
+        scrollToScreenTag("map:bed:$name")
         compose.onNodeWithTag("map:bed:$name").assertIsDisplayed()
+    }
+
+    private fun openWorkspaceMenu(menu: String) {
+        compose.onNodeWithTag("workspace:rail:$menu").performClick()
+        compose.onNodeWithTag("workspace:rail:$menu").assertIsSelected()
+    }
+
+    private fun scrollToScreenTag(tag: String) {
+        val menu = when {
+            tag.startsWith("map:item:") || tag == "map:selected" || tag.startsWith("field:map-") ||
+                tag == "action:rename-map" ||
+                tag.startsWith("action:duplicate-map") || tag.startsWith("action:finish-duplicate-map") ||
+                tag.startsWith("action:cancel-duplicate-map") || tag.startsWith("action:redo-duplicate-map") -> "plans"
+            tag.startsWith("map:unit:") || tag.startsWith("field:grid-") || tag.startsWith("action:grid-") ||
+                tag.startsWith("action:fit-map") || tag.startsWith("action:focus-selection") ||
+                tag.startsWith("action:zoom-") || tag.startsWith("action:pan-") || tag == "map:viewport-zoom" -> "display"
+            tag.startsWith("map:object:") || tag == "map:objects" || tag == "map:selection" ||
+                tag == "action:select-object" || tag == "action:multi-mode" || tag == "multi:count" -> "objects"
+            tag == "selection:common-properties" -> "properties"
+            else -> "add"
+        }
+        openWorkspaceMenu(menu)
+        if (tag !in setOf("map:geometry-preview", "action:selection-properties", "workspace:undo", "workspace:redo")) {
+            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag(tag))
+        }
     }
 }

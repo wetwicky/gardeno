@@ -32,6 +32,15 @@
     <string name="tab_calendar">Calendar</string>
     <string name="tab_garden_maps">Garden maps</string>
     <string name="garden_maps_title">Garden maps</string>
+    <string name="garden_workspace_return">Return to Gardeno</string>
+    <string name="garden_workspace_menu_add">Add</string>
+    <string name="garden_workspace_menu_properties">Properties</string>
+    <string name="garden_workspace_menu_objects">Objects</string>
+    <string name="garden_workspace_menu_plans">Plans</string>
+    <string name="garden_workspace_menu_display">Display</string>
+    <string name="garden_workspace_empty_invitation">Add a Growing Area to begin planning this Garden Map.</string>
+    <string name="garden_workspace_select_object">Choose an object from Objects to view its properties.</string>
+    <string name="garden_workspace_close_menu">Close menu</string>
     <string name="garden_map_name">Map name</string>
     <string name="garden_map_create">Create map</string>
     <string name="garden_map_duplicate">Duplicate map</string>

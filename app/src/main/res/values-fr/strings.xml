@@ -30,6 +30,15 @@
     <string name="tab_calendar">Calendrier</string>
     <string name="tab_garden_maps">Plans de jardin</string>
     <string name="garden_maps_title">Plans de jardin</string>
+    <string name="garden_workspace_return">Retour à Gardeno</string>
+    <string name="garden_workspace_menu_add">Ajouter</string>
+    <string name="garden_workspace_menu_properties">Propriétés</string>
+    <string name="garden_workspace_menu_objects">Objets</string>
+    <string name="garden_workspace_menu_plans">Plans</string>
+    <string name="garden_workspace_menu_display">Affichage</string>
+    <string name="garden_workspace_empty_invitation">Ajoutez une surface de culture pour commencer à aménager ce plan de jardin.</string>
+    <string name="garden_workspace_select_object">Choisissez un objet dans Objets pour afficher ses propriétés.</string>
+    <string name="garden_workspace_close_menu">Fermer le menu</string>
     <string name="garden_map_name">Nom du plan</string>
     <string name="garden_map_create">Créer un plan</string>
     <string name="garden_map_duplicate">Dupliquer le plan</string>

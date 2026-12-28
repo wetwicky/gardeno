@@ -94,9 +94,11 @@ Feature: Optional measurement grid
 
   Scenario: Zoom does not change real-world snapping
     Given the gardener has a Garden Map named "Grid zoom" with a Growing Area, Bed, and Planting
+    And the Planting is positioned at one metre north
     When the gardener enables a quarter metre measurement grid
     And the gardener zooms in and drags the Planting by 0.4 metres
     Then the snapped Planting is at one metre and can be undone
+    And the Planting remains at one metre north
 
   Scenario: Pan does not change real-world snapping
     Given the gardener has a Garden Map named "Grid pan" with a Growing Area, Bed, and Planting
