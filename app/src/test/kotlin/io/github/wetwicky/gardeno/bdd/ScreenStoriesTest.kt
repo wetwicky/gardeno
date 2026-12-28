@@ -65,7 +65,7 @@ internal fun ComposeTestRule.openWorkspaceMenu(menu: String) {
 }
 
 internal fun ComposeTestRule.navigateToWorkspaceTag(tag: String) {
-    if (tag == "map:geometry-preview") {
+    if (tag == "map:geometry-preview" || tag == "placement:canvas") {
         if (onAllNodesWithTag("action:menu-close").fetchSemanticsNodes().isNotEmpty()) {
             onNodeWithTag("action:menu-close").performSemanticsAction(SemanticsActions.OnClick) { it() }
         }
@@ -586,12 +586,16 @@ class GardenCanvasDuplicationSteps {
 
     @When("the gardener duplicates the selected Planting from the inspector")
     fun duplicateSingle() {
+        mapNode("action:pan-up").performClick()
         compose.ensureInspector()
         compose.scrollInspectorTo("action:inspector:duplicate")
         compose.propertyNode("action:inspector:duplicate").performClick()
         val canvas = mapNode("placement:canvas")
+        assertEquals(compose.onNodeWithTag("workspace:canvas").fetchSemanticsNode().boundsInRoot,
+            canvas.fetchSemanticsNode().boundsInRoot)
         val pixels = canvas.fetchSemanticsNode().size
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+            .panBy(Offset(0f, -32f))
         val destination = viewport.worldToCanvas(GardenPoint(0.8, 0.5), Size(pixels.width.toFloat(), pixels.height.toFloat()))
         canvas.performTouchInput { click(destination) }
         mapNode("action:placement-finish").performClick()
@@ -856,11 +860,22 @@ class GardenBedTransferSteps {
     @When("the gardener previews moving the Planting to the second Bed")
     fun preview() {
         node("map:object:planting:0").performClick()
+        node("action:pan-up").performClick()
         compose.openProperties()
         compose.scrollInspectorTo("action:move-to-bed")
         compose.onNodeWithTag("action:move-to-bed").performClick()
         node("action:placement-bed").performClick()
         compose.onNodeWithTag("placement:bed:Destination").performClick()
+        val canvas = node("placement:canvas")
+        assertEquals(compose.onNodeWithTag("workspace:canvas").fetchSemanticsNode().boundsInRoot,
+            canvas.fetchSemanticsNode().boundsInRoot)
+        val size = canvas.fetchSemanticsNode().size
+        val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+            .panBy(Offset(0f, -32f))
+        val destination = viewport.worldToCanvas(GardenPoint(2.5, 0.5), Size(size.width.toFloat(), size.height.toFloat()))
+        canvas.performTouchInput { click(destination) }
+        node("field:placement-x").assertTextContains("2,5")
+        node("field:placement-y").assertTextContains("0,5")
         node("field:placement-x").performTextClearance()
         compose.onNodeWithTag("field:placement-x").performTextInput("2,5")
         node("field:placement-y").performTextClearance()
