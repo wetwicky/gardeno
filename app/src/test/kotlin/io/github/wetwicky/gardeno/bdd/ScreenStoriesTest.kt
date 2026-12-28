@@ -87,6 +87,15 @@ class ScreenStoriesTest {
     @Test
     fun canvasMultiSelectionScenario() = runScenario("US-APP-49-multi-selection.feature")
 
+    @Test
+    fun boundaryHandlesScenario() = runScenario("US-APP-45-boundary-handles.feature")
+
+    @Test
+    fun boundaryEdgeDraftScenario() = runScenario("US-APP-45-edge-draft.feature")
+
+    @Test
+    fun boundaryPreciseVertexScenario() = runScenario("US-APP-45-precise-vertex.feature")
+
     private fun runScenario(feature: String) {
         ScreenScenario.compose = compose
         ScreenScenario.completed = false
@@ -614,6 +623,310 @@ class PlantingOrientationSteps {
         field("field:inspector:width").assertTextContains("0,6")
         field("field:inspector:height").assertTextContains("0,8")
         field("field:inspector:orientation").assertTextContains("45,0")
+        ScreenScenario.completed = true
+    }
+}
+
+class GardenBoundarySteps {
+    private val compose get() = requireNotNull(ScreenScenario.compose)
+
+    private fun selectBed() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:bed:North"))
+        compose.onNodeWithTag("map:object:bed:North").performClick()
+    }
+
+    @When("the gardener adds a vertex after setting a high precision coordinate")
+    fun addPreciseVertex() {
+        selectBed()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:vertex-0-x"))
+        compose.onNodeWithTag("field:inspector:vertex-0-x").performTextClearance()
+        compose.onNodeWithTag("field:inspector:vertex-0-x").performTextInput("0,25001")
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:apply"))
+        compose.onNodeWithTag("action:inspector:apply").performClick()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:boundary:add-0"))
+        compose.onNodeWithTag("action:boundary:add-0").performClick()
+    }
+
+    @Then("the new midpoint retains that precision")
+    fun preciseMidpoint() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:vertex-1-x"))
+        compose.onNodeWithTag("field:inspector:vertex-1-x").assertTextContains("0,750005")
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener enters an edge offset without applying it")
+    fun editEdgeOffsetDraft() {
+        selectBed()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:boundary:edge-1-dx"))
+        compose.onNodeWithTag("field:boundary:edge-1-dx").performTextClearance()
+        compose.onNodeWithTag("field:boundary:edge-1-dx").performTextInput("0,25")
+    }
+
+    @Then("closing the inspector offers draft resolution")
+    fun edgeDraftRequiresResolution() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        compose.onNodeWithTag("dialog:draft:stay").assertExists()
+        compose.onNodeWithTag("dialog:draft:discard").performClick()
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener interrupts a Bed edge resize")
+    fun cancelBedResize() {
+        selectBed()
+        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val size = canvas.fetchSemanticsNode().size
+        val canvasSize = Size(size.width.toFloat(), size.height.toFloat())
+        val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+        val start = viewport.worldToCanvas(GardenPoint(1.25, 0.75), canvasSize)
+        val end = viewport.worldToCanvas(GardenPoint(1.75, 0.75), canvasSize)
+        canvas.performTouchInput { down(start); moveTo(end); cancel() }
+    }
+
+    @Then("the Bed resize is cancelled without an Undo entry")
+    fun cancelledResizeHasNoHistory() {
+        compose.onNodeWithTag("field:inspector:width").assertTextContains("1")
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.onNodeWithTag("action:map-undo").performClick()
+        compose.onNodeWithTag("map:object:planting:0").assertDoesNotExist()
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener zooms in and resizes the Bed by half a metre")
+    fun zoomAndResizeBed() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:zoom-in"))
+        compose.onNodeWithTag("action:zoom-in").performClick()
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:bed:North"))
+        compose.onNodeWithTag("map:object:bed:North").performClick()
+        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val size = canvas.fetchSemanticsNode().size
+        val canvasSize = Size(size.width.toFloat(), size.height.toFloat())
+        val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+            .zoomBy(1.25f, Offset(canvasSize.width / 2, canvasSize.height / 2), canvasSize)
+        val start = viewport.worldToCanvas(GardenPoint(1.25, 0.75), canvasSize)
+        val end = viewport.worldToCanvas(GardenPoint(1.75, 0.75), canvasSize)
+        canvas.performTouchInput { down(start); moveTo(end); up() }
+    }
+
+    @Then("the Bed width is one and a half metres")
+    fun zoomedBedWidth() {
+        compose.onNodeWithTag("field:inspector:width").assertTextContains("1,5")
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener drags near the Bed edge handle")
+    fun resizeFromEnlargedTarget() {
+        selectBed()
+        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val size = canvas.fetchSemanticsNode().size
+        val canvasSize = Size(size.width.toFloat(), size.height.toFloat())
+        val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+        val density = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources.displayMetrics.density
+        val offset = Offset(20f * density, 0f)
+        val start = viewport.worldToCanvas(GardenPoint(1.25, 0.75), canvasSize) + offset
+        val end = viewport.worldToCanvas(GardenPoint(1.75, 0.75), canvasSize) + offset
+        canvas.performTouchInput { down(start); moveTo(end); up() }
+    }
+
+    private fun dragPolygonHandle(start: GardenPoint, end: GardenPoint) {
+        addVertex()
+        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val size = canvas.fetchSemanticsNode().size
+        val canvasSize = Size(size.width.toFloat(), size.height.toFloat())
+        val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+        canvas.performTouchInput {
+            down(viewport.worldToCanvas(start, canvasSize))
+            moveTo(viewport.worldToCanvas(end, canvasSize))
+            up()
+        }
+    }
+
+    @When("the gardener drags an added Bed vertex north")
+    fun dragPolygonVertex() = dragPolygonHandle(GardenPoint(0.75, 0.25), GardenPoint(0.75, 0.6))
+
+    @Then("the moved vertex has the new coordinate")
+    fun polygonVertexMoved() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:vertex-1-y"))
+        compose.onNodeWithTag("field:inspector:vertex-1-y").assertTextContains("0,6")
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener drags an added Bed edge north")
+    fun dragPolygonEdge() = dragPolygonHandle(GardenPoint(1.0, 0.25), GardenPoint(1.0, 0.6))
+
+    @Then("the two edge vertices have the new coordinate")
+    fun polygonEdgeMoved() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:vertex-1-y"))
+        compose.onNodeWithTag("field:inspector:vertex-1-y").assertTextContains("0,6")
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:vertex-2-y"))
+        compose.onNodeWithTag("field:inspector:vertex-2-y").assertTextContains("0,6")
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener previews a Growing Area that excludes the Bed")
+    fun previewInvalidContainment() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:area"))
+        compose.onNodeWithTag("map:object:area").performClick()
+        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val size = canvas.fetchSemanticsNode().size
+        val canvasSize = Size(size.width.toFloat(), size.height.toFloat())
+        val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+        val start = viewport.worldToCanvas(GardenPoint(4.0, 1.5), canvasSize)
+        val end = viewport.worldToCanvas(GardenPoint(1.0, 1.5), canvasSize)
+        canvas.performTouchInput { down(start); moveTo(end) }
+    }
+
+    @Then("the containment preview is rejected on release")
+    fun invalidContainmentRollsBack() {
+        compose.onNodeWithTag("message:movement-preview-invalid").assertExists()
+        compose.onNodeWithTag("map:geometry-preview").performTouchInput { up() }
+        compose.onNodeWithTag("message:map-geometry-error").assertExists()
+        compose.onNodeWithTag("field:inspector:width").assertTextContains("4")
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener moves the Bed east edge by 0.25 metres numerically")
+    fun moveEdgeNumerically() {
+        selectBed()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:boundary:edge-1-dx"))
+        compose.onNodeWithTag("field:boundary:edge-1-dx").performTextClearance()
+        compose.onNodeWithTag("field:boundary:edge-1-dx").performTextInput("0,25")
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:boundary:move-1"))
+        compose.onNodeWithTag("action:boundary:move-1").performClick()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:apply"))
+        compose.onNodeWithTag("action:inspector:apply").performClick()
+    }
+
+    @Then("both edge vertices move by that distance")
+    fun exactEdgeMoved() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:vertex-1-x"))
+        compose.onNodeWithTag("field:inspector:vertex-1-x").assertTextContains("1,5")
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:vertex-2-x"))
+        compose.onNodeWithTag("field:inspector:vertex-2-x").assertTextContains("1,5")
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener resizes the selected Bed using its east edge handle")
+    fun resizeBed() {
+        selectBed()
+        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val size = canvas.fetchSemanticsNode().size
+        val canvasSize = Size(size.width.toFloat(), size.height.toFloat())
+        val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+        val start = viewport.worldToCanvas(GardenPoint(1.25, 0.75), canvasSize)
+        val end = viewport.worldToCanvas(GardenPoint(1.75, 0.75), canvasSize)
+        canvas.performTouchInput { down(start); moveTo(end); up() }
+    }
+
+    @When("the gardener changes the second Bed vertex to 1.5 metres east")
+    fun editVertex() {
+        selectBed()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:vertex-1-x"))
+        compose.onNodeWithTag("field:inspector:vertex-1-x").performTextClearance()
+        compose.onNodeWithTag("field:inspector:vertex-1-x").performTextInput("1,5")
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:apply"))
+        compose.onNodeWithTag("action:inspector:apply").performClick()
+    }
+
+    @Then("the exact Bed vertex is saved without moving its Planting")
+    fun exactVertexSaved() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:vertex-1-x"))
+        compose.onNodeWithTag("field:inspector:vertex-1-x").assertTextContains("1,5")
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:planting-edit:0-x"))
+        compose.onNodeWithTag("field:planting-edit:0-x").assertTextContains("0,5")
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener adds a vertex on the first Bed edge and applies it")
+    fun addVertex() {
+        selectBed()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:boundary:add-0"))
+        compose.onNodeWithTag("action:boundary:add-0").performClick()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:vertex-4-x"))
+        compose.onNodeWithTag("field:inspector:vertex-4-x").assertExists()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:apply"))
+        compose.onNodeWithTag("action:inspector:apply").performClick()
+    }
+
+    @Then("the added vertex can be removed and undone")
+    fun removeVertex() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:boundary:remove-1"))
+        compose.onNodeWithTag("action:boundary:remove-1").performClick()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:apply"))
+        compose.onNodeWithTag("action:inspector:apply").performClick()
+        compose.onNodeWithTag("field:inspector:vertex-4-x").assertDoesNotExist()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.onNodeWithTag("action:map-undo").performClick()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:vertex-4-x"))
+        compose.onNodeWithTag("field:inspector:vertex-4-x").assertExists()
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener collapses the selected Bed edge in a preview")
+    fun previewCollapsedEdge() {
+        selectBed()
+        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val size = canvas.fetchSemanticsNode().size
+        val canvasSize = Size(size.width.toFloat(), size.height.toFloat())
+        val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+        val start = viewport.worldToCanvas(GardenPoint(1.25, 0.75), canvasSize)
+        val end = viewport.worldToCanvas(GardenPoint(0.25, 0.75), canvasSize)
+        canvas.performTouchInput { down(start); moveTo(end) }
+    }
+
+    @Then("releasing restores the previous Bed without an Undo entry")
+    fun invalidResizeRollsBack() {
+        compose.onNodeWithTag("message:movement-preview-invalid").assertExists()
+        compose.onNodeWithTag("map:geometry-preview").performTouchInput { up() }
+        compose.onNodeWithTag("field:inspector:width").assertTextContains("1")
+        compose.onNodeWithTag("message:map-geometry-error").assertExists()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.onNodeWithTag("action:map-undo").performClick()
+        compose.onNodeWithTag("map:object:planting:0").assertDoesNotExist()
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener previews an intersecting Bed vertex")
+    fun previewIntersectingVertex() {
+        addVertex()
+        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        val size = canvas.fetchSemanticsNode().size
+        val canvasSize = Size(size.width.toFloat(), size.height.toFloat())
+        val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+        val start = viewport.worldToCanvas(GardenPoint(0.75, 0.25), canvasSize)
+        val end = viewport.worldToCanvas(GardenPoint(2.0, 1.5), canvasSize)
+        canvas.performTouchInput { down(start); moveTo(end) }
+    }
+
+    @Then("the intersecting preview is rejected on release")
+    fun intersectingPreviewRollsBack() {
+        compose.onNodeWithTag("message:movement-preview-invalid").assertExists()
+        compose.onNodeWithTag("map:geometry-preview").performTouchInput { up() }
+        compose.onNodeWithTag("message:map-geometry-error").assertExists()
+        compose.onNodeWithTag("field:inspector:vertex-1-x").assertTextContains("0,75")
+        ScreenScenario.completed = true
+    }
+
+    @Then("the Bed resize is reversible and its Planting stays fixed")
+    fun resizeIsReversible() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:width"))
+        compose.onNodeWithTag("field:inspector:width").assertTextContains("1,5")
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:map-undo"))
+        compose.onNodeWithTag("action:map-undo").performClick()
+        compose.onNodeWithTag("field:inspector:width").assertTextContains("1")
+        compose.onNodeWithTag("action:map-redo").performClick()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:planting-edit:0-x"))
+        compose.onNodeWithTag("field:planting-edit:0-x").assertTextContains("0,5")
         ScreenScenario.completed = true
     }
 }
