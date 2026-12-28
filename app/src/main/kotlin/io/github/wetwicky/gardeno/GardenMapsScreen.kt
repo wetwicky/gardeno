@@ -102,7 +102,9 @@ fun GardenMapsScreen(
     viewportSession: SnapshotStateMap<UUID, GardenMapCanvasViewport>,
     canUndoMapEdit: Boolean,
     canRedoMapEdit: Boolean,
+    redoableMapCopies: List<GardenMap>,
     onCreateMap: (String) -> Unit,
+    onDuplicateMap: (UUID, String) -> Boolean,
     onRenameMap: (UUID, String) -> Unit,
     onSelectMap: (UUID) -> Unit,
     onApplyMapEdit: (UUID, (GardenMap) -> GardenMap) -> Boolean,
@@ -245,6 +247,8 @@ fun GardenMapsScreen(
         selectedMap?.let { map ->
             var geometryError by rememberSaveable(map.id) { mutableStateOf(false) }
             var placementKind by remember(map.id) { mutableStateOf<String?>(null) }
+            var duplicateOpen by remember(map.id) { mutableStateOf(false) }
+            var duplicateName by remember(map.id) { mutableStateOf("") }
             var duplicateTargets by remember(map.id) { mutableStateOf(emptySet<GardenMapObjectReference>()) }
             var duplicateBase by remember(map.id) { mutableStateOf<GardenMap?>(null) }
             var duplicateAreaError by remember(map.id) { mutableStateOf(false) }
@@ -255,6 +259,11 @@ fun GardenMapsScreen(
                 val observer = LifecycleEventObserver { _, event ->
                     if (event == Lifecycle.Event.ON_STOP) {
                         placementKind = null
+                        duplicateOpen = false
+                        duplicateName = ""
+                        duplicateTargets = emptySet()
+                        duplicateBase = null
+                        duplicateAreaError = false
                         transferSource = null
                         interactionActive = false
                         movementPreview = null
@@ -287,6 +296,11 @@ fun GardenMapsScreen(
                 requestSelection(PendingSelection(map.id, "", emptyList()) {
                     multiMode = false
                     multiKeys = emptySet()
+                    duplicateOpen = false
+                    duplicateName = ""
+                    duplicateTargets = emptySet()
+                    duplicateBase = null
+                    transferSource = null
                     placementKind = kind
                 })
             }
@@ -296,6 +310,9 @@ fun GardenMapsScreen(
                 } else if (targets.isNotEmpty()) {
                     duplicateAreaError = false
                     requestSelection(PendingSelection(map.id, "", emptyList()) {
+                        duplicateOpen = false
+                        duplicateName = ""
+                        transferSource = null
                         duplicateTargets = targets
                         duplicateBase = map
                         placementKind = "duplicate"
@@ -307,6 +324,10 @@ fun GardenMapsScreen(
                 requestSelection(PendingSelection(map.id, "", emptyList()) {
                     multiMode = false
                     multiKeys = emptySet()
+                    duplicateOpen = false
+                    duplicateName = ""
+                    duplicateTargets = emptySet()
+                    duplicateBase = null
                     transferSource = map to selection
                     placementKind = "transfer"
                 })
@@ -384,6 +405,60 @@ fun GardenMapsScreen(
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.testTag("map:selected"),
             )
+            if (duplicateOpen) {
+                Text(stringResource(R.string.garden_map_duplicate_preview))
+                OutlinedTextField(
+                    value = duplicateName,
+                    onValueChange = { duplicateName = it },
+                    label = { Text(stringResource(R.string.garden_map_duplicate_name)) },
+                    modifier = Modifier.fillMaxWidth().testTag("field:duplicate-map-name"),
+                    singleLine = true,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            if (onDuplicateMap(map.id, duplicateName)) {
+                                duplicateOpen = false
+                                duplicateName = ""
+                                inspectorDraft = null
+                            }
+                        },
+                        enabled = duplicateName.isNotBlank() &&
+                            maps.none { it.name.equals(duplicateName.trim(), ignoreCase = true) },
+                        modifier = Modifier.testTag("action:finish-duplicate-map"),
+                    ) { Text(stringResource(R.string.garden_map_duplicate_finish)) }
+                    Button(
+                        onClick = { duplicateOpen = false; duplicateName = "" },
+                        modifier = Modifier.testTag("action:cancel-duplicate-map"),
+                    ) { Text(stringResource(R.string.garden_map_cancel)) }
+                }
+            } else {
+                Button(
+                    onClick = {
+                        requestSelection(PendingSelection(map.id, "", emptyList()) {
+                            placementKind = null
+                            multiMode = false
+                            multiKeys = emptySet()
+                            duplicateTargets = emptySet()
+                            duplicateBase = null
+                            duplicateAreaError = false
+                            transferSource = null
+                            duplicateOpen = true
+                        })
+                    },
+                    modifier = Modifier.testTag("action:duplicate-map"),
+                ) { Text(stringResource(R.string.garden_map_duplicate)) }
+            }
+            redoableMapCopies.forEach { copy ->
+                Button(
+                    onClick = {
+                        requestSelection(PendingSelection(map.id, "", emptyList()) {
+                            if (onRedoMapEdit(copy.id) != null) inspectorDraft = null
+                        })
+                    },
+                    modifier = Modifier.testTag("action:redo-duplicate-map"),
+                ) { Text(stringResource(R.string.garden_map_duplicate_redo, copy.name)) }
+            }
             OutlinedTextField(
                 value = renamedMapName,
                 onValueChange = { renamedMapName = it },

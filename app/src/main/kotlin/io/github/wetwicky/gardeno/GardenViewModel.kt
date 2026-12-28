@@ -49,6 +49,7 @@ data class GardenUiState(
     val selectedGardenMapId: UUID? = null,
     val canUndoGardenMapEdit: Boolean = false,
     val canRedoGardenMapEdit: Boolean = false,
+    val redoableGardenMapCopies: List<GardenMap> = emptyList(),
 )
 
 /** One per Activity. Screens are stateless: they read [state] and call the handlers. */
@@ -117,6 +118,11 @@ class GardenViewModel(
         gardenMaps.renameMap(id, name)
         refresh()
     }
+
+    fun onGardenMapDuplicated(id: UUID, name: String): Boolean = runCatching {
+        gardenMaps.duplicateMap(id, name)
+        refresh()
+    }.isSuccess
 
     fun onGardenMapSelected(id: UUID) {
         gardenMaps.selectMap(id)
@@ -247,6 +253,7 @@ class GardenViewModel(
             selectedGardenMapId = gardenMaps.selectedMap?.id,
             canUndoGardenMapEdit = gardenMaps.selectedMap?.id?.let(gardenMaps::canUndo) == true,
             canRedoGardenMapEdit = gardenMaps.selectedMap?.id?.let(gardenMaps::canRedo) == true,
+            redoableGardenMapCopies = gardenMaps.selectedMap?.id?.let(gardenMaps::redoableCopies) ?: emptyList(),
         )
     }
 }

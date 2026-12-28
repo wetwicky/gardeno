@@ -20,6 +20,62 @@ class GardenMapsPersistenceTest {
         DataStoreGardenMapsRepository(file).use { repository -> GardenMapsService(repository).block() }
 
     @Test
+    fun `duplicate and its undo redo persist without changing the source or calendar`() {
+        val calendar = File(dir, "datastore/garden.json")
+        DataStoreGardenRepository(calendar).use { repository ->
+            GardenService(repository = repository).apply { select(CropId("tomatoes")); flush() }
+        }
+        val calendarBytes = calendar.readBytes().toList()
+        val (original, copy) = launch {
+            val map = createMap("Original")
+            setGrowingArea(GardenPolygon.square(5.0))
+            val bed = addBed("Bed", GardenPolygon.square(3.0))
+            val group = addPlantingGroup(bed.id, CropId("tomatoes"), GardenPoint(1.0, 1.0), 3, 3, 0.4, null, 30.0, 0.2, 0.4)
+            removeGroupMember(map.id, group.memberIds[1])
+            applyMapEdit(map.id) { m ->
+                m.copy(plantings = m.plantings.map { it.copy(orientationDegrees = 45.0, guidanceOffsetDegrees = 20.0) })
+            }
+            val source = selectedMap!!
+            val duplicate = duplicateMap(source.id, "Copy")
+            undo(duplicate.id) shouldBe true
+            flush()
+            file.readText().contains(duplicate.id.toString()) shouldBe false
+            redo(duplicate.id) shouldBe true
+            flush()
+            source to duplicate
+        }
+        launch {
+            maps shouldBe listOf(original, copy)
+            canUndo(copy.id) shouldBe false
+            applyMapEdit(copy.id) { it.copy(growingArea = GardenPolygon.square(6.0)) }
+            maps.single { it.id == original.id } shouldBe original
+            flush()
+        }
+        launch {
+            maps.single { it.id == original.id } shouldBe original
+            maps.single { it.id == copy.id }.growingArea shouldBe GardenPolygon.square(6.0)
+        }
+        calendar.readBytes().toList() shouldBe calendarBytes
+    }
+
+    @Test
+    fun `undoing a duplicate remains removed after reopening`() {
+        val source = launch {
+            val map = createMap("Original")
+            setGrowingArea(GardenPolygon.square(4.0))
+            val before = selectedMap!!
+            val copy = duplicateMap(map.id, "Copy")
+            undo(copy.id) shouldBe true
+            flush()
+            before
+        }
+        launch {
+            maps shouldBe listOf(source)
+            selectedMap shouldBe source
+        }
+    }
+
+    @Test
     fun `group rotation and redo persist adjusted members guidance and vacancies`() {
         val saved = launch {
             val map = createMap("Rotated group")
