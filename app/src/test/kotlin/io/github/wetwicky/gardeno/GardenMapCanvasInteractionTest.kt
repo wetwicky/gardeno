@@ -1,0 +1,125 @@
+package io.github.wetwicky.gardeno
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import io.github.wetwicky.gardeno.core.CropId
+import io.github.wetwicky.gardeno.core.GardenBed
+import io.github.wetwicky.gardeno.core.GardenMap
+import io.github.wetwicky.gardeno.core.GardenPoint
+import io.github.wetwicky.gardeno.core.GardenPolygon
+import io.github.wetwicky.gardeno.core.Planting
+import io.github.wetwicky.gardeno.core.PlantingGroup
+import io.github.wetwicky.gardeno.core.PlantingGuidance
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.UUID
+
+class GardenMapCanvasInteractionTest {
+    private val size = Size(400f, 220f)
+    private val bounds = GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0)
+
+    @Test
+    fun worldAndCanvasCoordinatesRoundTripAfterPanAndZoom() {
+        val mapPoint = GardenPoint(1.25, 0.75)
+        val viewport = GardenMapCanvasViewport(bounds)
+            .zoomBy(2f, Offset(110f, 92f), size)
+            .panBy(Offset(17f, -9f))
+
+        val screenPoint = viewport.worldToCanvas(mapPoint, size)
+        val recoveredPoint = viewport.canvasToWorld(screenPoint, size)
+
+        assertEquals(mapPoint.xMeters, recoveredPoint.xMeters, 1e-9)
+        assertEquals(mapPoint.yMeters, recoveredPoint.yMeters, 1e-9)
+    }
+
+    @Test
+    fun zoomKeepsItsAnchorAndFitRestoresTheWholeMap() {
+        val anchor = Offset(125f, 81f)
+        val viewport = GardenMapCanvasViewport(bounds)
+        val worldAtAnchor = viewport.canvasToWorld(anchor, size)
+
+        val zoomed = viewport.zoomBy(2f, anchor, size)
+
+        assertEquals(anchor.x, zoomed.worldToCanvas(worldAtAnchor, size).x, 1e-4f)
+        assertEquals(anchor.y, zoomed.worldToCanvas(worldAtAnchor, size).y, 1e-4f)
+        val fitted = zoomed.fit(bounds)
+        assertEquals(1f, fitted.zoom)
+        assertEquals(0f, fitted.panX)
+        assertEquals(0f, fitted.panY)
+    }
+
+    @Test
+    fun focusedSelectionIsCenteredWithoutChangingGardenGeometry() {
+        val map = overlappingGarden()
+        val selectionBounds = map.boundsForSelection(
+            GardenMapObjectReference(GardenMapObjectKind.BED, requireNotNull(map.beds.firstOrNull()).id),
+        )!!
+        val focused = GardenMapCanvasViewport(bounds).focus(selectionBounds, size)
+
+        val center = focused.worldToCanvas(selectionBounds.center, size)
+
+        assertEquals(size.width / 2, center.x, 1e-4f)
+        assertEquals(size.height / 2, center.y, 1e-4f)
+        assertEquals(GardenPolygon.rectangle(4.0, 3.0), map.growingArea)
+    }
+
+    @Test
+    fun overlappingTapPrefersPlantingAndOffersItsGroupAndContainers() {
+        val map = overlappingGarden()
+        val planting = requireNotNull(map.plantings.firstOrNull())
+        val point = GardenMapCanvasViewport(bounds).worldToCanvas(planting.center, size)
+
+        val hits = GardenMapCanvasViewport(bounds).hitTest(map, point, size)
+
+        assertEquals(
+            listOf(
+                GardenMapObjectKind.PLANTING,
+                GardenMapObjectKind.PLANTING_GROUP,
+                GardenMapObjectKind.BED,
+                GardenMapObjectKind.GROWING_AREA,
+            ),
+            hits.map { it.kind },
+        )
+    }
+
+    private fun overlappingGarden(): GardenMap {
+        val mapId = UUID.randomUUID()
+        val bedId = UUID.randomUUID()
+        val plantingId = UUID.randomUUID()
+        val groupId = UUID.randomUUID()
+        val planting = Planting(
+            plantingId,
+            bedId,
+            CropId("tomatoes"),
+            GardenPoint(0.5, 0.5),
+            0.1,
+            0.1,
+            PlantingGuidance(inRowMeters = 0.5, betweenRowsMeters = null),
+        )
+        val group = PlantingGroup(
+            groupId,
+            bedId,
+            planting.cropId,
+            GardenPoint(0.5, 0.5),
+            1,
+            1,
+            0.3,
+            null,
+            0.0,
+            0.1,
+            0.1,
+            listOf(plantingId),
+        )
+        return GardenMap(
+            id = mapId,
+            name = "Overlap",
+            growingArea = GardenPolygon.rectangle(4.0, 3.0),
+            beds = listOf(GardenBed(bedId, "North", GardenPolygon.rectangle(1.0, 1.0, 0.25, 0.25))),
+            plantings = listOf(planting),
+            plantingGroups = listOf(group),
+        ).also { map ->
+            assertTrue(map.selectableObjects().map { it.kind }.containsAll(GardenMapObjectKind.entries))
+        }
+    }
+}

@@ -15,11 +15,15 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.geometry.Offset
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.cucumber.java.en.Given
 import io.cucumber.java.en.Then
 import io.cucumber.java.en.When
 import io.github.wetwicky.gardeno.DayWidth
+import io.github.wetwicky.gardeno.GardenMapCanvasViewport
+import io.github.wetwicky.gardeno.GardenMapWorldBounds
 import io.github.wetwicky.gardeno.MainActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -53,6 +57,9 @@ class ScreenStoriesTest {
 
     @Test
     fun exportHelpScenario() = runScenario("US-APP-06-export-help.feature")
+
+    @Test
+    fun canvasSelectionScenario() = runScenario("US-APP-41-canvas-selection.feature")
 
     private fun runScenario(feature: String) {
         ScreenScenario.compose = compose
@@ -230,6 +237,277 @@ class DateExplanationSteps {
         ScreenScenario.completed = true
     }
 }
+
+class GardenCanvasSelectionSteps {
+        private val compose get() = requireNotNull(ScreenScenario.compose)
+
+        private fun mapNode(tag: String) = compose.onNodeWithTag(tag).also {
+            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag(tag))
+        }
+
+        @Given("the gardener has a Garden Map named {string} with a Growing Area and Bed")
+        fun createsMapWithAreaAndBed(name: String) {
+            createMapWithAreaAndBed(name)
+        }
+
+        private fun createMapWithAreaAndBed(name: String) {
+            compose.onNodeWithTag("tab:garden-maps").performClick()
+            mapNode("field:map-name").performTextInput(name)
+            mapNode("action:create-map").performClick()
+            mapNode("action:area-rectangle").performClick()
+            mapNode("field:bed-name").performTextInput("North")
+            mapNode("action:add-bed").performClick()
+        }
+
+        @When("the gardener opens the object list")
+        fun opensObjectList() {
+            mapNode("map:objects")
+        }
+
+        @Then("the Growing Area and Bed are available as labeled choices")
+        fun seesLabeledObjects() {
+            mapNode("map:viewport-zoom").assertTextContains("100", substring = true)
+            mapNode("map:object:area").assertIsDisplayed()
+            mapNode("map:object:bed:North").assertIsDisplayed()
+        }
+
+        @When("the gardener taps the Bed on the canvas")
+        fun tapsBedOnCanvas() = tapCanvas(0.75, 0.75)
+
+        @Then("the Bed is selected directly")
+        fun seesDirectBedSelection() {
+            mapNode("map:selection").assertTextContains("Planche 1 : North", substring = true)
+        }
+
+        @When("the gardener taps the Growing Area outside the Bed")
+        fun tapsGrowingAreaOutsideBed() = tapCanvas(3.0, 2.0)
+
+        @Then("the Growing Area is selected directly")
+        fun seesDirectAreaSelection() {
+            mapNode("map:selection").assertTextContains("Surface de culture", substring = true)
+        }
+
+        @When("the gardener selects the Bed from the object list")
+        fun selectsBedFromObjectList() {
+            mapNode("map:object:bed:North").performClick()
+        }
+
+        @Then("the Bed selection is visible and its geometry is unchanged")
+        fun seesSelectedBedAndItsGeometry() {
+            mapNode("map:selection").assertTextContains("Planche 1 : North", substring = true)
+            mapNode("field:bed:North:0:length").assertTextContains("1,00", substring = true)
+        }
+
+        @Given("the gardener has a Garden Map named {string} with an overlapping planting")
+        fun createsMapWithOverlappingPlanting(name: String) {
+            createMapWithAreaAndBed(name)
+            mapNode("action:choose-crop").performClick()
+            compose.onNodeWithTag("menu:crops").performScrollToNode(hasTestTag("crop:tomatoes"))
+            compose.onNodeWithTag("crop:tomatoes").performClick()
+            listOf(
+                "x" to "0,5",
+                "y" to "0,5",
+                "count" to "2",
+                "in-row" to "1",
+                "orientation" to "0",
+                "width" to "0,1",
+                "height" to "0,1",
+            ).forEach { (field, value) ->
+                mapNode("field:group-new:$field").performTextInput(value)
+            }
+            mapNode("action:group-new:apply").performClick()
+            mapNode("field:guidance:group-0:in-row").performTextInput("0,4")
+            mapNode("action:guidance:group-0:apply").performClick()
+        }
+
+        @When("the gardener taps the visible planting")
+        fun tapsPlanting() {
+            val canvas = mapNode("map:geometry-preview")
+            val canvasSize = canvas.fetchSemanticsNode().size
+            val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+            val point = viewport.worldToCanvas(
+                io.github.wetwicky.gardeno.core.GardenPoint(0.5, 0.5),
+                androidx.compose.ui.geometry.Size(canvasSize.width.toFloat(), canvasSize.height.toFloat()),
+            )
+            canvas.performTouchInput {
+                down(position = point)
+                up()
+            }
+        }
+
+        @Then("the Planting is selected ahead of its Group and containers")
+        fun seesSpecificSelectionAndAlternatives() {
+            mapNode("map:selection").assertTextContains("Plantation 1 : Tomates", substring = true)
+            mapNode("action:select-object").performClick()
+            listOf("planting:0", "group:0", "bed:North", "area").forEach { choice ->
+                compose.onNodeWithTag("map:choose-object:$choice").assertIsDisplayed()
+            }
+        }
+
+        @When("the gardener chooses its Group, Bed, and Growing Area")
+        fun choosesParentsFromOverlapMenu() {
+            listOf(
+                "group:0" to "Groupe de plantations 1",
+                "bed:North" to "Planche 1 : North",
+                "area" to "Surface de culture",
+            ).forEach { (tag, label) ->
+                mapNode("action:select-object").performClick()
+                compose.onNodeWithTag("map:choose-object:$tag").performClick()
+                mapNode("map:selection").assertTextContains(label, substring = true)
+            }
+        }
+
+        @Then("each chosen object is visibly selected")
+        fun confirmsParentSelections() {
+            mapNode("map:object:area").assertIsDisplayed()
+        }
+
+        @When("the gardener taps between the Group members")
+        fun tapsBetweenGroupMembers() {
+            val canvas = mapNode("map:geometry-preview")
+            val canvasSize = canvas.fetchSemanticsNode().size
+            val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+            val point = viewport.worldToCanvas(
+                io.github.wetwicky.gardeno.core.GardenPoint(1.0, 0.5),
+                androidx.compose.ui.geometry.Size(canvasSize.width.toFloat(), canvasSize.height.toFloat()),
+            )
+            canvas.performTouchInput {
+                down(position = point)
+                up()
+            }
+        }
+
+        @Then("the whole Planting Group is selected directly")
+        fun seesDirectGroupSelection() {
+            mapNode("map:selection").assertTextContains("Groupe de plantations 1", substring = true)
+        }
+
+        @When("the gardener zooms and pans the map")
+        fun zoomsAndPansMap() {
+            repeat(2) { mapNode("action:zoom-in").performClick() }
+            mapNode("action:pan-right").performClick()
+        }
+
+        @Then("the fitted view and selection focus controls are available")
+        fun seesViewportControls() {
+            mapNode("action:fit-map").assertIsDisplayed()
+            mapNode("map:object:bed:North").performClick()
+            mapNode("action:focus-selection").assertIsDisplayed()
+        }
+
+        @When("the gardener opens another map and returns")
+        fun opensAndReturnsFromOtherMap() {
+            mapNode("field:map-name").performTextInput("Second session map")
+            mapNode("action:create-map").performClick()
+            mapNode("action:area-rectangle").performClick()
+            mapNode("action:zoom-in").performClick()
+            mapNode("map:item:Session garden").performClick()
+            compose.onNodeWithTag("tab:calendar").performClick()
+            compose.onNodeWithTag("tab:garden-maps").performClick()
+        }
+
+        @Then("the first map retains its viewport and stored dimensions")
+        fun seesViewportAndDimensionsPersistInSession() {
+            mapNode("map:viewport-zoom").assertTextContains("156", substring = true)
+            mapNode("field:bed:North:0:length").assertTextContains("1,00", substring = true)
+            mapNode("action:fit-map").performClick()
+            mapNode("map:viewport-zoom").assertTextContains("100", substring = true)
+            mapNode("map:object:bed:North").performClick()
+            mapNode("action:focus-selection").performClick()
+            mapNode("map:viewport-zoom").assertTextContains("300", substring = true)
+            val length = mapNode("field:bed:North:0:length")
+            length.performTextClearance()
+            length.performTextInput("1,5")
+            mapNode("action:bed:North:0:apply").performClick()
+            mapNode("map:viewport-zoom").assertTextContains("300", substring = true)
+            mapNode("field:bed:North:0:length").assertTextContains("1,5", substring = true)
+        }
+
+        @When("the gardener pinches the map to zoom")
+        fun pinchesMapToZoom() {
+            val canvas = mapNode("map:geometry-preview")
+            canvas.performTouchInput {
+                val first = Offset(width * 0.4f, height * 0.5f)
+                val second = Offset(width * 0.6f, height * 0.5f)
+                down(pointerId = 1, position = first)
+                down(pointerId = 2, position = second)
+                moveTo(pointerId = 1, position = Offset(width * 0.25f, height * 0.5f))
+                moveTo(pointerId = 2, position = Offset(width * 0.75f, height * 0.5f))
+                up(pointerId = 2)
+                up(pointerId = 1)
+            }
+        }
+
+        @Then("the viewport changes without changing the Bed dimensions")
+        fun verifiesNavigationDoesNotEditGeometry() {
+            assertTrue("Pinch should zoom in", zoomPercent() > 100)
+            mapNode("field:bed:North:0:length").assertTextContains("1,00", substring = true)
+        }
+
+        @When("the gardener drags empty canvas to pan")
+        fun dragsEmptyCanvasToPan() {
+            mapNode("map:object:bed:North").performClick()
+            val canvas = mapNode("map:geometry-preview")
+            val canvasSize = canvas.fetchSemanticsNode().size
+            val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+            val bedCenter = viewport.worldToCanvas(
+                io.github.wetwicky.gardeno.core.GardenPoint(0.75, 0.75),
+                androidx.compose.ui.geometry.Size(canvasSize.width.toFloat(), canvasSize.height.toFloat()),
+            )
+            val blankPoint = Offset(canvasSize.width * 0.8f, canvasSize.height * 0.3f)
+            canvas.performTouchInput {
+                down(position = blankPoint)
+                moveTo(position = blankPoint + Offset(50f, 25f))
+                moveTo(position = blankPoint + Offset(55f, 30f))
+                up()
+            }
+            mapNode("map:selection").assertTextContains("Planche 1 : North", substring = true)
+            canvas.performTouchInput {
+                down(position = bedCenter + Offset(55f, 30f))
+                up()
+            }
+        }
+
+        @Then("the canvas pans without moving or deselecting the Bed")
+        fun verifiesPanKeepsGardenGeometry() {
+            mapNode("map:selection").assertTextContains("Planche 1 : North", substring = true)
+            val canvas = mapNode("map:geometry-preview")
+            val canvasSize = canvas.fetchSemanticsNode().size
+            val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+            val bedCenter = viewport.worldToCanvas(
+                io.github.wetwicky.gardeno.core.GardenPoint(0.75, 0.75),
+                androidx.compose.ui.geometry.Size(canvasSize.width.toFloat(), canvasSize.height.toFloat()),
+            )
+            canvas.performTouchInput {
+                down(position = bedCenter + Offset(55f, 30f))
+                up()
+            }
+            mapNode("map:selection").assertTextContains("Planche 1 : North", substring = true)
+            mapNode("field:bed:North:0:length").assertTextContains("1,00", substring = true)
+            ScreenScenario.completed = true
+        }
+
+        private fun zoomPercent(): Int {
+            val text = mapNode("map:viewport-zoom").fetchSemanticsNode().config[
+                androidx.compose.ui.semantics.SemanticsProperties.Text,
+            ].single().text
+            return Regex("""\d+""").find(text)?.value?.toInt() ?: 0
+        }
+
+        private fun tapCanvas(xMeters: Double, yMeters: Double) {
+            val canvas = mapNode("map:geometry-preview")
+            val canvasSize = canvas.fetchSemanticsNode().size
+            val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+            val point = viewport.worldToCanvas(
+                io.github.wetwicky.gardeno.core.GardenPoint(xMeters, yMeters),
+                androidx.compose.ui.geometry.Size(canvasSize.width.toFloat(), canvasSize.height.toFloat()),
+            )
+            canvas.performTouchInput {
+                down(position = point)
+                up()
+            }
+        }
+    }
 
 class CalendarScreenSteps {
     private val compose get() = requireNotNull(ScreenScenario.compose)

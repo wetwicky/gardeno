@@ -1,6 +1,8 @@
 package io.github.wetwicky.gardeno
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -20,12 +23,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -33,9 +41,13 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.wetwicky.gardeno.core.GardenMap
@@ -63,6 +75,7 @@ import kotlin.math.sin
 fun GardenMapsScreen(
     maps: List<GardenMap>,
     selectedMapId: UUID?,
+    viewportSession: SnapshotStateMap<UUID, GardenMapCanvasViewport>,
     onCreateMap: (String) -> Unit,
     onRenameMap: (UUID, String) -> Unit,
     onSelectMap: (UUID) -> Unit,
@@ -78,7 +91,12 @@ fun GardenMapsScreen(
     onGroupGuidanceChanged: (UUID, PlantingGuidance?) -> Unit,
 ) {
     var mapName by rememberSaveable { mutableStateOf("") }
+    val density = LocalDensity.current.density
     val selectedMap = maps.firstOrNull { it.id == selectedMapId }
+    val viewports = viewportSession
+    var selectedObjectKey by rememberSaveable(selectedMapId) { mutableStateOf("") }
+    var overlappingCandidates by remember(selectedMapId) { mutableStateOf(emptyList<GardenMapObjectReference>()) }
+    var chooserExpanded by rememberSaveable(selectedMapId) { mutableStateOf(false) }
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("screen:garden-maps").padding(16.dp),
@@ -126,6 +144,14 @@ fun GardenMapsScreen(
         selectedMap?.let { map ->
             var geometryError by rememberSaveable(map.id) { mutableStateOf(false) }
             var renamedMapName by rememberSaveable(map.id, map.name) { mutableStateOf(map.name) }
+            val selectableObjects = map.selectableObjects()
+            val selectedObject = selectableObjects.firstOrNull { it.key == selectedObjectKey }
+            val currentBounds = map.canvasBounds()
+            val viewport = currentBounds?.let { viewports[map.id] ?: GardenMapCanvasViewport(it) }
+            var canvasSize by remember { mutableStateOf(Size.Zero) }
+            SideEffect {
+                if (currentBounds != null) viewports.putIfAbsent(map.id, GardenMapCanvasViewport(currentBounds))
+            }
             Text(
                 stringResource(R.string.garden_map_selected_named, map.name),
                 style = MaterialTheme.typography.titleMedium,
@@ -163,7 +189,123 @@ fun GardenMapsScreen(
                 )
             }
             map.growingArea?.let { area ->
-                GardenMapPreview(map, Modifier.fillMaxWidth().height(220.dp).testTag("map:geometry-preview"))
+                GardenMapPreview(
+                    map = map,
+                    viewport = requireNotNull(viewport),
+                    selectedObject = selectedObject,
+                    onCanvasSizeChanged = { canvasSize = it },
+                    onTap = { position, size ->
+                        val hits = requireNotNull(viewport).hitTest(map, position, size, density)
+                        selectedObjectKey = hits.firstOrNull()?.key.orEmpty()
+                        overlappingCandidates = hits
+                        chooserExpanded = false
+                    },
+                    onViewportChanged = { viewports[map.id] = it },
+                    modifier = Modifier.fillMaxWidth().height(220.dp).testTag("map:geometry-preview"),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { viewports[map.id] = requireNotNull(viewport).fit(requireNotNull(map.canvasBounds())) },
+                        modifier = Modifier.testTag("action:fit-map"),
+                    ) { Text(stringResource(R.string.garden_map_fit)) }
+                    Button(
+                        onClick = {
+                            val bounds = selectedObject?.let(map::boundsForSelection)
+                            if (bounds != null) viewports[map.id] = requireNotNull(viewport).focus(bounds, canvasSize)
+                        },
+                        enabled = selectedObject != null && canvasSize != Size.Zero,
+                        modifier = Modifier.testTag("action:focus-selection"),
+                    ) { Text(stringResource(R.string.garden_map_focus)) }
+                }
+                Text(
+                    stringResource(R.string.garden_map_viewport_zoom, (requireNotNull(viewport).zoom * 100).toInt()),
+                    modifier = Modifier.testTag("map:viewport-zoom"),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            val size = canvasSize
+                            viewports[map.id] = requireNotNull(viewport).zoomBy(1.25f, Offset(size.width / 2, size.height / 2), size)
+                        },
+                        modifier = Modifier.testTag("action:zoom-in"),
+                    ) { Text(stringResource(R.string.garden_map_zoom_in)) }
+                    Button(
+                        onClick = {
+                            val size = canvasSize
+                            viewports[map.id] = requireNotNull(viewport).zoomBy(0.8f, Offset(size.width / 2, size.height / 2), size)
+                        },
+                        modifier = Modifier.testTag("action:zoom-out"),
+                    ) { Text(stringResource(R.string.garden_map_zoom_out)) }
+                }
+                val panControls = listOf(
+                    "left" to (Offset(-32f, 0f) to R.string.garden_map_pan_left),
+                    "right" to (Offset(32f, 0f) to R.string.garden_map_pan_right),
+                    "up" to (Offset(0f, -32f) to R.string.garden_map_pan_up),
+                    "down" to (Offset(0f, 32f) to R.string.garden_map_pan_down),
+                )
+                panControls.chunked(2).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { (direction, control) ->
+                            Button(
+                                onClick = { viewports[map.id] = requireNotNull(viewport).panBy(control.first) },
+                                modifier = Modifier.weight(1f).testTag("action:pan-$direction"),
+                            ) { Text(stringResource(control.second)) }
+                        }
+                    }
+                }
+                selectedObject?.let {
+                    Text(
+                        stringResource(R.string.garden_map_selection, gardenMapObjectLabel(map, it)),
+                        modifier = Modifier.testTag("map:selection"),
+                    )
+                }
+                if (overlappingCandidates.size > 1) {
+                    Box {
+                        Button(
+                            onClick = { chooserExpanded = true },
+                            modifier = Modifier.testTag("action:select-object"),
+                        ) { Text(stringResource(R.string.garden_map_select_object)) }
+                        DropdownMenu(expanded = chooserExpanded, onDismissRequest = { chooserExpanded = false }) {
+                            overlappingCandidates.forEach { candidate ->
+                                DropdownMenuItem(
+                                    text = { Text(gardenMapObjectLabel(map, candidate)) },
+                                    onClick = {
+                                        selectedObjectKey = candidate.key
+                                        chooserExpanded = false
+                                    },
+                                    modifier = Modifier.testTag(
+                                        "map:choose-object:${gardenMapObjectTestTag(map, candidate).removePrefix("map:object:")}",
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth().testTag("map:objects"),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(stringResource(R.string.garden_map_objects), style = MaterialTheme.typography.titleSmall)
+                    selectableObjects.forEach { item ->
+                        val isSelected = item.key == selectedObjectKey
+                        Button(
+                            onClick = {
+                                selectedObjectKey = item.key
+                                overlappingCandidates = emptyList()
+                                chooserExpanded = false
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer
+                                else MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSecondaryContainer,
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                                .testTag(gardenMapObjectTestTag(map, item))
+                                .semantics { selected = isSelected },
+                        ) { Text(gardenMapObjectLabel(map, item)) }
+                    }
+                }
                 if (map.plantings.any { it.guidance != null }) {
                     Text(stringResource(R.string.guidance_legend), modifier = Modifier.testTag("map:guidance-legend"))
                 }
@@ -616,55 +758,84 @@ private fun EdgeEditor(
 }
 
 @Composable
-private fun GardenMapPreview(map: GardenMap, modifier: Modifier = Modifier) {
-    val previewDescription = stringResource(R.string.garden_map_preview_description, map.name)
-    val shapes = listOfNotNull(map.growingArea) + map.beds.map { it.polygon }
-    val footprintCorners = map.plantings.flatMap {
-        listOf(
-            GardenPoint(it.center.xMeters - it.widthMeters / 2, it.center.yMeters - it.heightMeters / 2),
-            GardenPoint(it.center.xMeters + it.widthMeters / 2, it.center.yMeters + it.heightMeters / 2),
-        )
-    }
-    val guidanceCorners = map.plantings.flatMap { planting ->
-        val guidance = planting.guidance
-        val angle = Math.toRadians(map.plantingGroups.firstOrNull { planting.id in it.memberIds }?.orientationDegrees ?: 0.0)
-        val inRow = (guidance?.inRowMeters ?: 0.0) / 2
-        val betweenRows = (guidance?.betweenRowsMeters ?: 0.0) / 2
-        val halfX = abs(inRow * cos(angle)) + abs(betweenRows * sin(angle))
-        val halfY = abs(inRow * sin(angle)) + abs(betweenRows * cos(angle))
-        listOf(
-            GardenPoint(planting.center.xMeters - halfX, planting.center.yMeters - halfY),
-            GardenPoint(planting.center.xMeters + halfX, planting.center.yMeters + halfY),
-        )
-    }
-    val points = shapes.flatMap { it.vertices } + footprintCorners + guidanceCorners
-    val minX = points.minOf { it.xMeters }
-    val maxX = points.maxOf { it.xMeters }
-    val minY = points.minOf { it.yMeters }
-    val maxY = points.maxOf { it.yMeters }
+private fun GardenMapPreview(
+    map: GardenMap,
+    viewport: GardenMapCanvasViewport,
+    selectedObject: GardenMapObjectReference?,
+    onCanvasSizeChanged: (Size) -> Unit,
+    onTap: (Offset, Size) -> Unit,
+    onViewportChanged: (GardenMapCanvasViewport) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val zoomDescription = stringResource(R.string.garden_map_canvas_description, map.name, (viewport.zoom * 100).toInt())
     val labels = map.plantings.associate { it.id to stringResource(cropNameRes(it.cropId)) }
+    val latestViewport by rememberUpdatedState(viewport)
+    val latestOnTap by rememberUpdatedState(onTap)
+    val latestOnViewportChanged by rememberUpdatedState(onViewportChanged)
+    val latestOnCanvasSizeChanged by rememberUpdatedState(onCanvasSizeChanged)
     Canvas(
-        modifier.semantics { contentDescription = previewDescription },
+        modifier
+            .semantics { contentDescription = zoomDescription }
+            .onSizeChanged { latestOnCanvasSizeChanged(Size(it.width.toFloat(), it.height.toFloat())) }
+            .pointerInput(map.id) {
+                awaitEachGesture {
+                    val firstDown = awaitFirstDown(requireUnconsumed = false)
+                    var changed = false
+                    var accumulatedPan = Offset.Zero
+                    var gestureViewport = latestViewport
+                    do {
+                        val event = awaitPointerEvent()
+                        val active = event.changes.filter { it.pressed || it.previousPressed }
+                        if (active.isNotEmpty()) {
+                            val previousCentroid = active.pointerCentroid(previous = true)
+                            val centroid = active.pointerCentroid(previous = false)
+                            val pan = centroid - previousCentroid
+                            accumulatedPan += pan
+                            val zoom = if (active.size > 1) {
+                                active.pointerSpread(previousCentroid, previous = true).let { before ->
+                                    if (before > 0f) active.pointerSpread(centroid, previous = false) / before else 1f
+                                }
+                            } else {
+                                1f
+                            }
+                            val canvasSizeInPx = Size(size.width.toFloat(), size.height.toFloat())
+                            if (changed) {
+                                gestureViewport = gestureViewport.zoomBy(zoom, centroid, canvasSizeInPx).panBy(pan)
+                                latestOnViewportChanged(gestureViewport)
+                            } else if (active.size > 1 && (zoom != 1f || pan != Offset.Zero)) {
+                                changed = true
+                                gestureViewport = gestureViewport.zoomBy(zoom, centroid, canvasSizeInPx).panBy(pan)
+                                latestOnViewportChanged(gestureViewport)
+                            } else if (accumulatedPan.getDistance() > viewConfiguration.touchSlop) {
+                                changed = true
+                                gestureViewport = gestureViewport.panBy(accumulatedPan)
+                                latestOnViewportChanged(gestureViewport)
+                                accumulatedPan = Offset.Zero
+                            }
+                            if (changed) event.changes.forEach { it.consume() }
+                        }
+                    }
+                    while (event.changes.any { it.pressed })
+                    if (!changed) latestOnTap(firstDown.position, Size(size.width.toFloat(), size.height.toFloat()))
+                }
+            },
     ) {
-        val padding = 18f
-        val spanX = (maxX - minX).coerceAtLeast(0.01)
-        val spanY = (maxY - minY).coerceAtLeast(0.01)
-        val scale = minOf((size.width - padding * 2) / spanX.toFloat(), (size.height - padding * 2) / spanY.toFloat())
-        val origin = Offset(padding, size.height - padding)
         val area = map.growingArea ?: return@Canvas
-        val areaPath = area.toPath(minX, minY, scale, origin)
+        val canvasSize = Size(size.width, size.height)
+        val areaPath = area.toPath(viewport, canvasSize)
         drawPath(areaPath, Color(0xFFB7D7A8), style = Fill)
         drawPath(areaPath, Color(0xFF345D32), style = Stroke(width = 3f))
         map.beds.forEachIndexed { index, bed ->
-            val path = bed.polygon.toPath(minX, minY, scale, origin)
+            val path = bed.polygon.toPath(viewport, canvasSize)
             val colors = listOf(Color(0xFF9DCCF0), Color(0xFFEAC37C), Color(0xFFD6A5D8), Color(0xFFF19B86))
             drawPath(path, colors[index % colors.size], style = Fill)
             drawPath(path, Color(0xFF34495E), style = Stroke(width = 2f))
         }
+
         map.plantings.forEach { planting ->
-            val center = planting.center.toCanvasPoint(minX, minY, scale, origin)
-            val width = (planting.widthMeters * scale).toFloat()
-            val height = (planting.heightMeters * scale).toFloat()
+            val center = viewport.worldToCanvas(planting.center, canvasSize)
+            val width = (planting.widthMeters * viewport.pixelsPerMeter(canvasSize)).toFloat()
+            val height = (planting.heightMeters * viewport.pixelsPerMeter(canvasSize)).toFloat()
             drawRect(Color(0x6641852D), Offset(center.x - width / 2, center.y - height / 2), androidx.compose.ui.geometry.Size(width, height))
             drawRect(Color(0xFF245A1A), Offset(center.x - width / 2, center.y - height / 2), androidx.compose.ui.geometry.Size(width, height), style = Stroke(width = 2f))
             drawCircle(Color.White, radius = 16f, center = center)
@@ -679,21 +850,128 @@ private fun GardenMapPreview(map: GardenMap, modifier: Modifier = Modifier) {
             val dash = PathEffect.dashPathEffect(floatArrayOf(8f, 5f))
             val angle = Math.toRadians(map.plantingGroups.firstOrNull { planting.id in it.memberIds }?.orientationDegrees ?: 0.0)
             planting.guidance?.inRowMeters?.let {
-                val half = (it * scale / 2).toFloat()
+                val half = (it * viewport.pixelsPerMeter(canvasSize) / 2).toFloat()
                 val dx = (half * cos(angle)).toFloat()
                 val dy = (half * sin(angle)).toFloat()
                 drawLine(Color(0xFF6826A3), Offset(center.x - dx, center.y + dy), Offset(center.x + dx, center.y - dy),
                     strokeWidth = 4f, pathEffect = dash)
             }
             planting.guidance?.betweenRowsMeters?.let {
-                val half = (it * scale / 2).toFloat()
+                val half = (it * viewport.pixelsPerMeter(canvasSize) / 2).toFloat()
                 val dx = (half * sin(angle)).toFloat()
                 val dy = (half * cos(angle)).toFloat()
                 drawLine(Color(0xFF6826A3), Offset(center.x - dx, center.y - dy), Offset(center.x + dx, center.y + dy),
                     strokeWidth = 4f, pathEffect = dash)
             }
         }
+        map.plantingGroups.forEach { group ->
+            val bounds = map.boundsForSelection(GardenMapObjectReference(GardenMapObjectKind.PLANTING_GROUP, group.id))
+            if (bounds != null) {
+                val topLeft = viewport.worldToCanvas(GardenPoint(bounds.minX, bounds.maxY), canvasSize)
+                val bottomRight = viewport.worldToCanvas(GardenPoint(bounds.maxX, bounds.minY), canvasSize)
+                drawRect(
+                    Color(0x6634495E),
+                    topLeft,
+                    androidx.compose.ui.geometry.Size(bottomRight.x - topLeft.x, bottomRight.y - topLeft.y),
+                    style = Stroke(width = 1.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 5f))),
+                )
+            }
+        }
+        selectedObject?.let { selection ->
+            when (selection.kind) {
+                GardenMapObjectKind.GROWING_AREA -> {
+                    map.growingArea?.let { drawPath(it.toPath(viewport, canvasSize), Color(0xFF1565C0), style = Stroke(width = 6f)) }
+                }
+                GardenMapObjectKind.BED -> {
+                    map.beds.firstOrNull { it.id == selection.id }?.let {
+                        drawPath(it.polygon.toPath(viewport, canvasSize), Color(0xFF1565C0), style = Stroke(width = 6f))
+                    }
+                }
+                GardenMapObjectKind.PLANTING -> {
+                    map.plantings.firstOrNull { it.id == selection.id }?.let {
+                        val center = viewport.worldToCanvas(it.center, canvasSize)
+                        val halfWidth = maxOf((it.widthMeters * viewport.pixelsPerMeter(canvasSize) / 2).toFloat(), 18f)
+                        val halfHeight = maxOf((it.heightMeters * viewport.pixelsPerMeter(canvasSize) / 2).toFloat(), 18f)
+                        drawRect(
+                            Color(0xFF1565C0),
+                            Offset(center.x - halfWidth, center.y - halfHeight),
+                            androidx.compose.ui.geometry.Size(halfWidth * 2, halfHeight * 2),
+                            style = Stroke(width = 5f),
+                        )
+                    }
+                }
+                GardenMapObjectKind.PLANTING_GROUP -> {
+                    val group = map.plantingGroups.firstOrNull { it.id == selection.id }
+                    val members = map.plantings.filter { group != null && it.id in group.memberIds }
+                    val centers = members.map { viewport.worldToCanvas(it.center, canvasSize) }
+                    if (centers.isNotEmpty()) {
+                        val width = members.maxOf { it.widthMeters.toFloat() * viewport.pixelsPerMeter(canvasSize) }
+                        val height = members.maxOf { it.heightMeters.toFloat() * viewport.pixelsPerMeter(canvasSize) }
+                        val left = centers.minOf { it.x } - width / 2 - 5f
+                        val right = centers.maxOf { it.x } + width / 2 + 5f
+                        val top = centers.minOf { it.y } - height / 2 - 5f
+                        val bottom = centers.maxOf { it.y } + height / 2 + 5f
+                        drawRect(Color(0xFF1565C0), Offset(left, top), androidx.compose.ui.geometry.Size(right - left, bottom - top), style = Stroke(width = 5f))
+                    }
+                }
+            }
+        }
     }
+}
+
+private fun List<androidx.compose.ui.input.pointer.PointerInputChange>.pointerCentroid(previous: Boolean): Offset =
+    Offset(
+        map { if (previous) it.previousPosition.x else it.position.x }.average().toFloat(),
+        map { if (previous) it.previousPosition.y else it.position.y }.average().toFloat(),
+    )
+
+private fun List<androidx.compose.ui.input.pointer.PointerInputChange>.pointerSpread(
+    center: Offset,
+    previous: Boolean,
+): Float = map { if (previous) it.previousPosition else it.position }
+    .map { (it - center).getDistance() }
+    .average()
+    .toFloat()
+
+@Composable
+private fun gardenMapObjectLabel(map: GardenMap, item: GardenMapObjectReference): String = when (item.kind) {
+    GardenMapObjectKind.GROWING_AREA -> stringResource(R.string.garden_map_growing_area)
+    GardenMapObjectKind.BED -> {
+        val index = map.beds.indexOfFirst { it.id == item.id }
+        stringResource(R.string.garden_map_object_bed, index + 1, map.beds[index].name)
+    }
+    GardenMapObjectKind.PLANTING_GROUP -> {
+        val index = map.plantingGroups.indexOfFirst { it.id == item.id }
+        val group = map.plantingGroups[index]
+        stringResource(
+            R.string.garden_map_object_planting_group,
+            index + 1,
+            stringResource(cropNameRes(group.cropId)),
+            map.beds.first { it.id == group.bedId }.name,
+        )
+    }
+    GardenMapObjectKind.PLANTING -> {
+        val index = map.plantings.indexOfFirst { it.id == item.id }
+        val planting = map.plantings.first { it.id == item.id }
+        stringResource(
+            R.string.garden_map_object_planting,
+            index + 1,
+            stringResource(cropNameRes(planting.cropId)),
+            map.beds.first { it.id == planting.bedId }.name,
+        )
+    }
+}
+
+private fun gardenMapObjectTestTag(map: GardenMap, item: GardenMapObjectReference): String = when (item.kind) {
+    GardenMapObjectKind.GROWING_AREA -> "map:object:area"
+    GardenMapObjectKind.BED -> {
+        val index = map.beds.indexOfFirst { it.id == item.id }
+        val name = map.beds[index].name
+        val suffix = if (map.beds.count { it.name == name } > 1) ":${index + 1}" else ""
+        "map:object:bed:$name$suffix"
+    }
+    GardenMapObjectKind.PLANTING_GROUP -> "map:object:group:${map.plantingGroups.indexOfFirst { it.id == item.id }}"
+    GardenMapObjectKind.PLANTING -> "map:object:planting:${map.plantings.indexOfFirst { it.id == item.id }}"
 }
 
 private fun cropSymbol(id: CropId): String = when (id.value) {
@@ -714,17 +992,14 @@ private fun cropSymbol(id: CropId): String = when (id.value) {
     else -> "🌱"
 }
 
-private fun GardenPolygon.toPath(minX: Double, minY: Double, scale: Float, origin: Offset) =
+private fun GardenPolygon.toPath(viewport: GardenMapCanvasViewport, size: Size) =
     Path().apply {
         vertices.forEachIndexed { index, point ->
-            val position = point.toCanvasPoint(minX, minY, scale, origin)
+            val position = viewport.worldToCanvas(point, size)
             if (index == 0) moveTo(position.x, position.y) else lineTo(position.x, position.y)
         }
         close()
     }
-
-private fun GardenPoint.toCanvasPoint(minX: Double, minY: Double, scale: Float, origin: Offset) =
-    Offset(origin.x + ((xMeters - minX) * scale).toFloat(), origin.y - ((yMeters - minY) * scale).toFloat())
 
 private fun GardenMapUnits.unitLabel() = if (this == GardenMapUnits.METRIC) "m" else "ft"
 
