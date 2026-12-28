@@ -35,6 +35,7 @@ Keep it simple, with a clean interface that is easy to test automatically.
 - Delete a selected object or multiple selection after reviewing the complete affected contents. Container deletion cascades, and one Undo restores the whole graph.
 - Use the Add palette to preview rectangles, traced polygons, Plantings, or row/grid Groups; Finish saves one undoable edit, while Cancel, switching maps, or leaving the app discards the preview. Exact coordinate entry is also available.
 - Confirm deletion or detach Group members without moving the others. The inspector distinguishes Layout Capacity from Active Member Count, confirms removal of occupied positions when capacity shrinks, and offers a confirmed, undoable layout reset.
+- Use Move to Bed for an independent Planting or whole Group on the same map. Choose a destination and preview by tapping or entering coordinates; Finish commits one undoable edit and Cancel discards it. Detach a Group member before moving it independently.
 - Optionally enter per-planting in-row and between-row guidance, its growing method, harvest stage, and source attribution. Purple dashed advisory distances are distinct from the physical footprint and do not imply crop compatibility. Entries are custom and any source is gardener-supplied, not verified; no crop defaults are supplied.
 - Calendar workflows use BDD scenarios and TDD unit coverage; Garden Maps use focused domain, persistence, and Compose tests.
 

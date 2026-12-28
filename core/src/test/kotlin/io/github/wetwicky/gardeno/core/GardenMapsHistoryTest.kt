@@ -68,6 +68,57 @@ class GardenMapsHistoryTest {
     }
 
     @Test
+    fun `detached member transfer leaves a gap and invalid destinations are rejected`() {
+        val service = GardenMapsService()
+        val map = service.createMap("Detach")
+        service.setGrowingArea(GardenPolygon.square(6.0))
+        val source = service.addBed("Source", GardenPolygon.square(2.0))
+        val destination = service.addBed("Destination", GardenPolygon.square(2.0, 3.0, 0.0))
+        service.addPlanting(destination.id, CropId("lettuce"), PlantingPlacement(GardenPoint(3.2, 0.5), 0.3, 0.3))
+        val group = service.addPlantingGroup(source.id, CropId("tomatoes"), GardenPoint(0.5, 0.5), 3, 3, 0.4, null, 0.0, 0.3, 0.3)
+        val member = group.memberIds[1]
+        val original = service.selectedMap!!
+        runCatching { original.transferToBed(GardenMapMoveTarget.Planting(member), destination.id, GardenPoint(4.0, 1.0)) }.isFailure shouldBe true
+        service.detachGroupMember(map.id, member)
+        val detached = service.selectedMap!!
+        detached.plantingGroups.single().memberPositions shouldBe listOf(0, 2)
+        val invalid = detached.transferToBed(GardenMapMoveTarget.Planting(member), destination.id, GardenPoint(5.5, 1.0))
+        service.isValidMapEdit(map.id, invalid) shouldBe false
+        runCatching { service.applyMapEdit(map.id) { invalid } }.isFailure shouldBe true
+        service.selectedMap shouldBe detached
+        val moved = detached.transferToBed(GardenMapMoveTarget.Planting(member), destination.id, GardenPoint(3.1, 0.5))
+        service.isValidMapEdit(map.id, moved) shouldBe true
+        moved.plantingWarnings(member).contains(PlantingWarning.OUTSIDE_BED) shouldBe true
+        moved.plantingWarnings(member).contains(PlantingWarning.OVERLAP) shouldBe true
+        service.applyMapEdit(map.id) { moved }
+        service.undo(map.id) shouldBe true
+        service.selectedMap shouldBe detached
+        service.undo(map.id) shouldBe true
+        service.selectedMap shouldBe original
+    }
+
+    @Test
+    fun `transfer of an independent planting is previewed then committed and undone atomically`() {
+        val service = GardenMapsService()
+        val map = service.createMap("Transfer")
+        service.setGrowingArea(GardenPolygon.square(6.0))
+        val source = service.addBed("Source", GardenPolygon.square(2.0))
+        val destination = service.addBed("Destination", GardenPolygon.square(2.0, 3.0, 0.0))
+        val planting = service.addPlanting(source.id, CropId("tomatoes"), PlantingPlacement(GardenPoint(1.0, 1.0), 0.4, 0.3))
+        val before = service.selectedMap!!
+        val preview = before.transferToBed(GardenMapMoveTarget.Planting(planting.id), destination.id, GardenPoint(4.0, 1.0))
+
+        service.selectedMap shouldBe before
+        service.isValidMapEdit(map.id, preview) shouldBe true
+        service.applyMapEdit(map.id) { preview }
+        service.selectedMap!!.plantings.single() shouldBe planting.copy(bedId = destination.id, center = GardenPoint(4.0, 1.0))
+        service.undo(map.id) shouldBe true
+        service.selectedMap shouldBe before
+        service.redo(map.id) shouldBe true
+        service.selectedMap shouldBe preview
+    }
+
+    @Test
     fun `rotated canopy warnings reflect visible footprint`() {
         val service = GardenMapsService()
         val map = service.createMap("Footprint")
