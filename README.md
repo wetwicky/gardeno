@@ -30,6 +30,7 @@ Keep it simple, with a clean interface that is easy to test automatically.
 - Place individual catalog crops by center coordinates inside a Bed. Enter custom, unsourced mature-canopy width and height; the scaled map shows physical-footprint warnings without preventing automatic saving. Map plantings remain independent of calendar selections.
 - Create rows or grids with a crop, first-plant coordinates, count, directional spacing and orientation. Edit a group together or adjust individual members; custom or source-attributed guidance is advisory, and group guidance can be applied to all members. No crop-pair compatibility is inferred.
 - Select Garden Map objects before dragging them, or use the inspector's exact coordinates. Moving a Growing Area, Bed or Planting Group carries its contents; completed moves autosave and support Undo and Redo.
+- Enable the optional measurement grid and choose its spacing to snap canvas moves and boundary or Planting resize handles; it is off by default. Exact numeric controls remain available.
 - Duplicate a map to copy its Growing Area and plan into a separately named map. Cancel before creating it, or use Undo and Redo to remove and restore the completed copy during the session.
 - Reshape a selected Growing Area or Bed with boundary handles or exact vertex and edge controls. Contents stay in place, and invalid outlines are rejected without saving.
 - Resize and rotate a selected Planting with canopy handles or exact inspector values. Its guidance turns with the canopy; unfinished or invalid edits are not saved.

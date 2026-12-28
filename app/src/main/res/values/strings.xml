@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
+    <string name="measurement_grid_spacing">Grid spacing (%1$s)</string>
+    <string name="measurement_grid_enable">Enable measurement grid</string>
+    <string name="measurement_grid_disable">Disable measurement grid</string>
     <string name="move_to_bed">Move to Bed</string>
     <string name="garden_map_multi_mode">Select multiple</string>
     <string name="garden_map_multi_done">Done selecting multiple</string>

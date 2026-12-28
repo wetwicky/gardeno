@@ -246,6 +246,11 @@ fun GardenMapsScreen(
 
         selectedMap?.let { map ->
             var geometryError by rememberSaveable(map.id) { mutableStateOf(false) }
+            var gridEnabled by rememberSaveable(map.id) { mutableStateOf(false) }
+            var gridSpacingMeters by rememberSaveable(map.id) { mutableStateOf(0.25) }
+            var gridSpacingText by rememberSaveable(map.id, map.displayUnits) {
+                mutableStateOf(map.displayUnits.toDisplay(gridSpacingMeters).toString())
+            }
             var placementKind by remember(map.id) { mutableStateOf<String?>(null) }
             var duplicateOpen by remember(map.id) { mutableStateOf(false) }
             var duplicateName by remember(map.id) { mutableStateOf("") }
@@ -490,6 +495,26 @@ fun GardenMapsScreen(
                     }
                 }
             }
+            OutlinedTextField(
+                value = gridSpacingText,
+                onValueChange = { gridSpacingText = it },
+                enabled = !gridEnabled,
+                label = { Text(stringResource(R.string.measurement_grid_spacing, map.displayUnits.unitLabel())) },
+                modifier = Modifier.fillMaxWidth().testTag("field:grid-spacing"),
+                singleLine = true,
+            )
+            if (gridEnabled) {
+                Button(onClick = { gridEnabled = false }, modifier = Modifier.testTag("action:grid-disable")) {
+                    Text(stringResource(R.string.measurement_grid_disable))
+                }
+            } else {
+                val spacing = parseNumber(gridSpacingText)?.let(map.displayUnits::toMeters)
+                Button(
+                    onClick = { gridSpacingMeters = requireNotNull(spacing); gridEnabled = true },
+                    enabled = spacing != null && spacing.isFinite() && spacing > 0.0,
+                    modifier = Modifier.testTag("action:grid-enable"),
+                ) { Text(stringResource(R.string.measurement_grid_enable)) }
+            }
             if (geometryError) {
                 Text(
                     stringResource(R.string.garden_map_invalid_geometry),
@@ -698,6 +723,7 @@ fun GardenMapsScreen(
                             preview = movementPreview,
                             viewport = requireNotNull(viewport),
                             selectedObject = selectedObject,
+                            gridSpacingMeters = gridSpacingMeters.takeIf { gridEnabled },
                             multiMode = multiMode,
                             multiSelection = multiSelection,
                             onMultiSelection = { multiKeys = (multiKeys + it.map { item -> item.key }) },
@@ -751,6 +777,7 @@ fun GardenMapsScreen(
                         preview = movementPreview,
                         viewport = requireNotNull(viewport),
                         selectedObject = selectedObject,
+                        gridSpacingMeters = gridSpacingMeters.takeIf { gridEnabled },
                         multiMode = multiMode,
                         multiSelection = multiSelection,
                         onMultiSelection = { multiKeys = (multiKeys + it.map { item -> item.key }) },
@@ -2510,6 +2537,7 @@ private fun GardenMapPreview(
     preview: GardenMap? = null,
     viewport: GardenMapCanvasViewport,
     selectedObject: GardenMapObjectReference?,
+    gridSpacingMeters: Double? = null,
     multiMode: Boolean = false,
     multiSelection: Set<GardenMapObjectReference> = emptySet(),
     additionalHighlights: Set<GardenMapObjectReference> = emptySet(),
@@ -2554,7 +2582,7 @@ private fun GardenMapPreview(
         modifier
             .semantics { contentDescription = zoomDescription }
             .onSizeChanged { latestOnCanvasSizeChanged(Size(it.width.toFloat(), it.height.toFloat())) }
-            .pointerInput(map, selectedObject?.key, multiMode, multiSelection, interactionEnabled, movementEnabled) {
+            .pointerInput(map, selectedObject?.key, multiMode, multiSelection, interactionEnabled, movementEnabled, gridSpacingMeters) {
                 if (interactionEnabled) awaitEachGesture {
                     val firstDown = awaitFirstDown(requireUnconsumed = false)
                     var changed = false
@@ -2632,15 +2660,30 @@ private fun GardenMapPreview(
                                             val angle = Math.toRadians(selectedPlanting.orientationDegrees)
                                             val delta = centroid - firstDown.position
                                             val scale = gestureViewport.pixelsPerMeter(canvasSizeInPx)
+                                            var deltaX = delta.x / scale.toDouble()
+                                            var deltaY = -delta.y / scale.toDouble()
+                                            if (gridSpacingMeters != null && canopyHandle != CanopyHandle.ROTATION) {
+                                                val widthHandle = canopyHandle == CanopyHandle.WIDTH
+                                                val distance = if (widthHandle) selectedPlanting.widthMeters / 2 else selectedPlanting.heightMeters / 2
+                                                val axisX = if (widthHandle) cos(angle) else -sin(angle)
+                                                val axisY = if (widthHandle) sin(angle) else cos(angle)
+                                                val anchor = GardenPoint(
+                                                    selectedPlanting.center.xMeters + axisX * distance,
+                                                    selectedPlanting.center.yMeters + axisY * distance,
+                                                )
+                                                val snapped = snapTranslation(anchor, deltaX, deltaY, gridSpacingMeters)
+                                                deltaX = snapped.first
+                                                deltaY = snapped.second
+                                            }
                                             invalidCanopy = false
                                             val changedPlanting = when (canopyHandle) {
                                                 CanopyHandle.WIDTH -> {
-                                                    val width = selectedPlanting.widthMeters + 2 * (delta.x * cos(angle) - delta.y * sin(angle)) / scale
+                                                    val width = selectedPlanting.widthMeters + 2 * (deltaX * cos(angle) + deltaY * sin(angle))
                                                     invalidCanopy = !width.isFinite() || width <= 0.0
                                                     selectedPlanting.copy(widthMeters = if (invalidCanopy) 0.0001 else width)
                                                 }
                                                 CanopyHandle.HEIGHT -> {
-                                                    val height = selectedPlanting.heightMeters + 2 * (-delta.x * sin(angle) - delta.y * cos(angle)) / scale
+                                                    val height = selectedPlanting.heightMeters + 2 * (-deltaX * sin(angle) + deltaY * cos(angle))
                                                     invalidCanopy = !height.isFinite() || height <= 0.0
                                                     selectedPlanting.copy(heightMeters = if (invalidCanopy) 0.0001 else height)
                                                 }
@@ -2671,6 +2714,11 @@ private fun GardenMapPreview(
                                             val end = gestureViewport.canvasToWorld(centroid, canvasSizeInPx)
                                             dx = end.xMeters - start.xMeters
                                             dy = end.yMeters - start.yMeters
+                                            if (gridSpacingMeters != null) {
+                                                val snapped = snapTranslation(start, dx, dy, gridSpacingMeters)
+                                                dx = snapped.first
+                                                dy = snapped.second
+                                            }
                                             latestOnMovementPreview(runCatching {
                                                 startMap.translate(multiSelection.map { it.moveTarget() }.toSet(), dx, dy)
                                             }.getOrNull())
@@ -2685,6 +2733,14 @@ private fun GardenMapPreview(
                                         val end = gestureViewport.canvasToWorld(centroid, canvasSizeInPx)
                                         dx = end.xMeters - start.xMeters
                                         dy = end.yMeters - start.yMeters
+                                        if (gridSpacingMeters != null) {
+                                            val anchor = boundaryHandle?.let { handle ->
+                                                requireNotNull(startMap.boundary(selection)).handles().first { it.first == handle }.second
+                                            } ?: start
+                                            val snapped = snapTranslation(anchor, dx, dy, gridSpacingMeters)
+                                            dx = snapped.first
+                                            dy = snapped.second
+                                        }
                                         if (boundaryHandle != null) {
                                             latestOnBoundaryPreview(requireNotNull(startMap.boundary(selection)).reshapeVertices(boundaryHandle, dx, dy))
                                         }
@@ -2769,6 +2825,33 @@ private fun GardenMapPreview(
             val colors = listOf(Color(0xFF9DCCF0), Color(0xFFEAC37C), Color(0xFFD6A5D8), Color(0xFFF19B86))
             drawPath(path, colors[index % colors.size], style = Fill)
             drawPath(path, Color(0xFF34495E), style = Stroke(width = 2f))
+        }
+        gridSpacingMeters?.let { spacing ->
+            val pixels = spacing * viewport.pixelsPerMeter(canvasSize)
+            if (pixels.isFinite() && pixels > 0) {
+                val factor = kotlin.math.ceil(12.0 / pixels).coerceAtLeast(1.0)
+                val visibleSpacing = spacing * factor
+                val a = viewport.canvasToWorld(Offset.Zero, canvasSize)
+                val b = viewport.canvasToWorld(Offset(canvasSize.width, canvasSize.height), canvasSize)
+                val left = minOf(a.xMeters, b.xMeters)
+                val right = maxOf(a.xMeters, b.xMeters)
+                val bottom = minOf(a.yMeters, b.yMeters)
+                val top = maxOf(a.yMeters, b.yMeters)
+                var x = kotlin.math.ceil(left / visibleSpacing) * visibleSpacing
+                var count = 0
+                while (x <= right && count++ < 500) {
+                    val screenX = viewport.worldToCanvas(GardenPoint(x, 0.0), canvasSize).x
+                    drawLine(Color(0x66334455), Offset(screenX, 0f), Offset(screenX, canvasSize.height))
+                    x += visibleSpacing
+                }
+                var y = kotlin.math.ceil(bottom / visibleSpacing) * visibleSpacing
+                count = 0
+                while (y <= top && count++ < 500) {
+                    val screenY = viewport.worldToCanvas(GardenPoint(0.0, y), canvasSize).y
+                    drawLine(Color(0x66334455), Offset(0f, screenY), Offset(canvasSize.width, screenY))
+                    y += visibleSpacing
+                }
+            }
         }
         boundaryPreview?.let { vertices ->
             if (vertices.isNotEmpty()) {

@@ -32,6 +32,21 @@ class GardenMapsScreenTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     @Test
+    fun measurementGridIsOptionalAndRejectsInvalidSpacing() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Measurement grid")
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:grid-enable"))
+        compose.onNodeWithTag("field:grid-spacing").performTextClearance()
+        compose.onNodeWithTag("field:grid-spacing").performTextInput("0")
+        compose.onNodeWithTag("action:grid-enable").assertIsNotEnabled()
+        compose.onNodeWithTag("field:grid-spacing").performTextClearance()
+        compose.onNodeWithTag("field:grid-spacing").performTextInput("0,25")
+        compose.onNodeWithTag("action:grid-enable").assertIsEnabled().performClick()
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:grid-disable"))
+        compose.onNodeWithTag("action:grid-disable").assertIsDisplayed()
+    }
+
+    @Test
     fun areaPlacementRemainsDraftUntilFinishAndCanBeUndone() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
         createMap("Placement draft")
