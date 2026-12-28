@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.7.0](https://github.com/wetwicky/gardeno/compare/v0.6.0...v0.7.0) (2026-12-28)
+
+
+### Features
+
+* **app:** add named garden maps ([bd01011](https://github.com/wetwicky/gardeno/commit/bd01011359c1d5514d84fad6559352d979d5ec95))
+* **app:** edit garden areas and beds ([41e7932](https://github.com/wetwicky/gardeno/commit/41e793270cd5050c06c2d6bd4b2e4e511ec7a8fe))
+* **app:** externalize strings to en and fr resources with locale-aware formatting ([bc179bd](https://github.com/wetwicky/gardeno/commit/bc179bd5171e95a888b5987ac88614da545f52ff))
+* **app:** place individual crops to scale ([f46eedd](https://github.com/wetwicky/gardeno/commit/f46eedd58d27ba10476ab01eb1c718cf9c9d724e))
+* **app:** plan rows and grids as groups ([6ac4a90](https://github.com/wetwicky/gardeno/commit/6ac4a905c0f995ea0a707585ac1043d6b4352592))
+* **app:** show planting guidance ([48ce2a8](https://github.com/wetwicky/gardeno/commit/48ce2a8ebfacc359d6e7bc43dd0e94eaf70d6335))
+* **core:** add language-agnostic domain types and formatters ([ab5b1b3](https://github.com/wetwicky/gardeno/commit/ab5b1b378b76be37def3ebf9fd1b82ecf7e2c37c))
+* **frost:** use AAFC grid estimates for distant places ([34bfa58](https://github.com/wetwicky/gardeno/commit/34bfa588c476ed7c7063c010a80c1fed3c73992a)), refs [#12](https://github.com/wetwicky/gardeno/issues/12)
+* **maps:** add contextual planting guidance ([d41412a](https://github.com/wetwicky/gardeno/commit/d41412a7c3ecfa5af17202b7e98bf988e0b9aabe))
+* **maps:** allow renaming garden maps ([4d20eb6](https://github.com/wetwicky/gardeno/commit/4d20eb68e5e1af7368139c1f45ffa64c02b883ab))
+* **maps:** create and reopen named garden maps ([8043cd8](https://github.com/wetwicky/gardeno/commit/8043cd8abbd93e3eb577732f12934211f9ff9eac))
+* **maps:** place individual crops to scale ([ac12aaa](https://github.com/wetwicky/gardeno/commit/ac12aaa05f37d225230800568bd45e4508b8c0d7))
+* **maps:** plan editable planting groups ([24360ae](https://github.com/wetwicky/gardeno/commit/24360ae3366368312f90c846b841ac70a6ecf500))
+* **maps:** shape growing areas and beds ([af5558e](https://github.com/wetwicky/gardeno/commit/af5558e59c035abee87feca0a6cd37f1bf469006))
+
+
+### Bug Fixes
+
+* **app:** complete garden map review findings ([1d6489f](https://github.com/wetwicky/gardeno/commit/1d6489f4695acd91dd4b0df18a1bb43e2a24a772))
+
 ## [0.6.0](https://github.com/wetwicky/gardeno/compare/v0.5.0...v0.6.0) (2026-12-23)
 
 
