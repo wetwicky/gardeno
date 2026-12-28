@@ -209,6 +209,13 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
         )
     }
 
+    fun createGrowingArea(mapId: UUID, polygon: GardenPolygon) {
+        applyMapEdit(mapId) { map ->
+            require(map.growingArea == null) { "A Garden Map already has a Growing Area." }
+            map.copy(growingArea = polygon)
+        }
+    }
+
     fun setGrowingArea(polygon: GardenPolygon) {
         val map = requireSelectedMap()
         require(map.beds.all { polygon.contains(it.polygon) }) { "Growing Area must contain every Bed." }

@@ -31,6 +31,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -59,7 +60,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.wetwicky.gardeno.core.GardenMap
+import io.github.wetwicky.gardeno.core.GardenBed
 import io.github.wetwicky.gardeno.core.CropCatalog
 import io.github.wetwicky.gardeno.core.CropId
 import io.github.wetwicky.gardeno.core.GardenPoint
@@ -224,6 +229,15 @@ fun GardenMapsScreen(
 
         selectedMap?.let { map ->
             var geometryError by rememberSaveable(map.id) { mutableStateOf(false) }
+            var placementKind by remember(map.id) { mutableStateOf<String?>(null) }
+            val lifecycleOwner = LocalLifecycleOwner.current
+            DisposableEffect(lifecycleOwner, map.id) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_STOP) placementKind = null
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
             var renamedMapName by rememberSaveable(map.id, map.name) { mutableStateOf(map.name) }
             val selectableObjects = map.selectableObjects()
             val selectedObject = selectableObjects.firstOrNull { it.key == selectedObjectKey }
@@ -236,6 +250,9 @@ fun GardenMapsScreen(
             }
             fun undoMapEdit() = reloadInspectorDraft(onUndoMapEdit(map.id))
             fun redoMapEdit() = reloadInspectorDraft(onRedoMapEdit(map.id))
+            fun startPlacement(kind: String) {
+                requestSelection(PendingSelection(map.id, "", emptyList()) { placementKind = kind })
+            }
             fun applyVisibleInspectorDraft() {
                 val selection = selectedObject ?: return
                 val draft = currentDraft ?: return
@@ -277,6 +294,9 @@ fun GardenMapsScreen(
             }
             val currentBounds = map.canvasBounds()
             val viewport = currentBounds?.let { viewports[map.id] ?: GardenMapCanvasViewport(it) }
+            val placementViewport = viewports[map.id] ?: GardenMapCanvasViewport(
+                currentBounds ?: GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0),
+            )
             var canvasSize by remember { mutableStateOf(Size.Zero) }
             SideEffect {
                 if (currentBounds != null) viewports.putIfAbsent(map.id, GardenMapCanvasViewport(currentBounds))
@@ -305,6 +325,7 @@ fun GardenMapsScreen(
                         onClick = {
                             requestSelection(
                                 PendingSelection(map.id, selectedObjectKey, overlappingCandidates) {
+                                    placementKind = null
                                     onUnitsChanged(units)
                                 },
                             )
@@ -322,6 +343,92 @@ fun GardenMapsScreen(
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.testTag("message:map-geometry-error"),
                 )
+            }
+            if (placementKind == null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = {
+                        requestSelection(PendingSelection(map.id, selectedObjectKey, overlappingCandidates) { undoMapEdit() })
+                    }, enabled = canUndoMapEdit,
+                        modifier = Modifier.testTag("action:placement-undo")) {
+                        Text(stringResource(R.string.garden_map_undo))
+                    }
+                    Button(onClick = {
+                        requestSelection(PendingSelection(map.id, selectedObjectKey, overlappingCandidates) { redoMapEdit() })
+                    }, enabled = canRedoMapEdit,
+                        modifier = Modifier.testTag("action:placement-redo")) {
+                        Text(stringResource(R.string.garden_map_redo))
+                    }
+                }
+            }
+            if (placementKind == "planting" || placementKind == "group") {
+                PlantingPlacementEditor(
+                    map = map,
+                    groupMode = placementKind == "group",
+                    onValidate = { onValidateMapEdit(map.id, it) },
+                    viewport = placementViewport,
+                    onViewportChanged = { viewports[map.id] = it },
+                    onCancel = { placementKind = null },
+                    onFinish = { group, plantings ->
+                        val applied = onApplyMapEdit(map.id) {
+                            it.copy(plantings = it.plantings + plantings,
+                                plantingGroups = it.plantingGroups + listOfNotNull(group))
+                        }
+                        if (applied) placementKind = null
+                        applied
+                    },
+                )
+            } else if (placementKind != null) {
+                GrowingAreaPlacement(
+                    map = map,
+                    polygonMode = placementKind!!.endsWith("polygon"),
+                    bedMode = placementKind!!.startsWith("bed"),
+                    onValidate = { onValidateMapEdit(map.id, it) },
+                    viewport = placementViewport,
+                    onViewportChanged = { viewports[map.id] = it },
+                    onCancel = { placementKind = null },
+                    onFinish = { area, name ->
+                        val applied = onApplyMapEdit(map.id) {
+                            if (placementKind!!.startsWith("bed")) {
+                                require(name.isNotBlank())
+                                it.copy(beds = it.beds + GardenBed(UUID.randomUUID(), name.trim(), area))
+                            } else {
+                                require(it.growingArea == null)
+                                it.copy(growingArea = area)
+                            }
+                        }
+                        if (applied) placementKind = null
+                        applied
+                    },
+                )
+            } else {
+            Text(stringResource(R.string.placement_palette), style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.testTag("placement:palette"))
+            if (map.growingArea == null) {
+                Button(
+                    onClick = { startPlacement("area-rectangle") },
+                    modifier = Modifier.testTag("action:placement-area-rectangle"),
+                ) { Text(stringResource(R.string.placement_area_rectangle)) }
+                Button(
+                    onClick = { startPlacement("area-polygon") },
+                    modifier = Modifier.testTag("action:placement-area-polygon"),
+                ) { Text(stringResource(R.string.placement_area_polygon)) }
+            } else {
+                Button(onClick = { startPlacement("bed-rectangle") },
+                    modifier = Modifier.testTag("action:placement-bed-rectangle")) {
+                    Text(stringResource(R.string.placement_bed_rectangle))
+                }
+                Button(onClick = { startPlacement("bed-polygon") },
+                    modifier = Modifier.testTag("action:placement-bed-polygon")) {
+                    Text(stringResource(R.string.placement_bed_polygon))
+                }
+                Button(onClick = { startPlacement("planting") }, enabled = map.beds.isNotEmpty(),
+                    modifier = Modifier.testTag("action:placement-planting")) {
+                    Text(stringResource(R.string.placement_planting))
+                }
+                Button(onClick = { startPlacement("group") }, enabled = map.beds.isNotEmpty(),
+                    modifier = Modifier.testTag("action:placement-group")) {
+                    Text(stringResource(R.string.group_create))
+                }
             }
             map.growingArea?.let { area ->
                 if (wideInspector && selectedObject != null && currentDraft != null) {
@@ -535,6 +642,7 @@ fun GardenMapsScreen(
             if (map.beds.isNotEmpty()) {
                 PlantingsEditor(map, onPlantingAdded, onPlantingChanged, onGuidanceChanged, onGroupAdded, onGroupChanged, onGroupGuidanceChanged)
             }
+            }
 
             if (!wideInspector && selectedObject != null && currentDraft != null) {
                 ModalBottomSheet(
@@ -602,6 +710,243 @@ fun GardenMapsScreen(
                 pendingCapacity = null
                 confirm()
             })
+        }
+    }
+}
+
+@Composable
+private fun PlantingPlacementEditor(
+    map: GardenMap, groupMode: Boolean, onCancel: () -> Unit,
+    onValidate: (GardenMap) -> Boolean,
+    viewport: GardenMapCanvasViewport, onViewportChanged: (GardenMapCanvasViewport) -> Unit,
+    onFinish: (PlantingGroup?, List<Planting>) -> Boolean,
+) {
+    val units = map.displayUnits
+    val locale = currentLocale()
+    var bedId by remember { mutableStateOf<UUID?>(null) }
+    var cropId by remember { mutableStateOf<CropId?>(null) }
+    var bedExpanded by remember { mutableStateOf(false) }
+    var cropExpanded by remember { mutableStateOf(false) }
+    var x by remember { mutableStateOf("") }
+    var y by remember { mutableStateOf("") }
+    var width by remember { mutableStateOf("") }
+    var height by remember { mutableStateOf("") }
+    var count by remember { mutableStateOf("") }
+    var columns by remember { mutableStateOf("") }
+    var inRow by remember { mutableStateOf("") }
+    var betweenRows by remember { mutableStateOf("") }
+    var orientation by remember { mutableStateOf("0") }
+    var grid by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf(false) }
+    val id = remember { UUID.randomUUID() }
+    val groupId = remember { UUID.randomUUID() }
+    val memberIds = remember(count) {
+        count.toIntOrNull()?.takeIf { it in 1..1000 }?.let { n -> List(n) { UUID.randomUUID() } }.orEmpty()
+    }
+    val planting = runCatching {
+        Planting(id, requireNotNull(bedId), requireNotNull(cropId),
+            GardenPoint(units.toMeters(requireNotNull(parseNumber(x))), units.toMeters(requireNotNull(parseNumber(y)))),
+            units.toMeters(requireNotNull(parseNumber(width))), units.toMeters(requireNotNull(parseNumber(height))))
+    }.getOrNull()
+    val group = if (groupMode) runCatching {
+        val base = requireNotNull(planting)
+        val n = requireNotNull(count.toIntOrNull())
+        val cols = if (grid) requireNotNull(columns.toIntOrNull()) else n
+        if (grid) require(cols < n)
+        PlantingGroup(groupId, base.bedId, base.cropId, base.center, n, cols,
+            units.toMeters(requireNotNull(parseNumber(inRow))),
+            if (grid) units.toMeters(requireNotNull(parseNumber(betweenRows))) else null,
+            requireNotNull(parseNumber(orientation)), base.widthMeters, base.heightMeters, memberIds)
+    }.getOrNull() else null
+    val members = when {
+        group != null -> group.memberIds.mapIndexed { index, memberId ->
+            Planting(memberId, group.bedId, group.cropId, group.position(index), group.widthMeters, group.heightMeters,
+                guidanceOffsetDegrees = group.orientationDegrees)
+        }
+        !groupMode && planting != null -> listOf(planting)
+        else -> emptyList()
+    }
+    val preview = map.copy(plantings = map.plantings + members, plantingGroups = map.plantingGroups + listOfNotNull(group))
+    val invalidPreview = members.isNotEmpty() && !onValidate(preview)
+    val warnings = members.flatMap { preview.plantingWarnings(it.id) }.toSet()
+    LaunchedEffect(preview) { error = false }
+    Text(stringResource(if (groupMode) R.string.group_create else R.string.placement_planting), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.placement_tap_position))
+    if (PlantingWarning.OUTSIDE_BED in warnings) Text(stringResource(R.string.planting_outside))
+    if (PlantingWarning.OVERLAP in warnings) Text(stringResource(R.string.planting_overlap))
+    if (error || invalidPreview) Text(stringResource(R.string.planting_invalid), color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.testTag("message:placement-invalid"))
+    GardenMapPreview(
+        map = preview,
+        viewport = viewport,
+        selectedObject = when {
+            group != null -> GardenMapObjectReference(GardenMapObjectKind.PLANTING_GROUP, group.id)
+            !groupMode && planting != null -> GardenMapObjectReference(GardenMapObjectKind.PLANTING, planting.id)
+            else -> null
+        },
+        onCanvasSizeChanged = {},
+        onTap = { position, size ->
+            val point = viewport.canvasToWorld(position, size)
+            x = formatMapNumber(point.xMeters, units, locale)
+            y = formatMapNumber(point.yMeters, units, locale)
+        },
+        onViewportChanged = onViewportChanged,
+        placementVertices = listOfNotNull(runCatching {
+            GardenPoint(units.toMeters(requireNotNull(parseNumber(x))), units.toMeters(requireNotNull(parseNumber(y))))
+        }.getOrNull()),
+        modifier = Modifier.fillMaxWidth().height(220.dp).testTag("placement:canvas"),
+    )
+    Box {
+        Button(onClick = { bedExpanded = true }, modifier = Modifier.testTag("action:placement-bed")) {
+            Text(map.beds.firstOrNull { it.id == bedId }?.name ?: stringResource(R.string.placement_choose_bed))
+        }
+        DropdownMenu(expanded = bedExpanded, onDismissRequest = { bedExpanded = false }) {
+            map.beds.forEach { bed ->
+                DropdownMenuItem(text = { Text(bed.name) }, onClick = { bedId = bed.id; bedExpanded = false },
+                    modifier = Modifier.testTag("placement:bed:${bed.name}"))
+            }
+        }
+    }
+    Box {
+        Button(onClick = { cropExpanded = true }, modifier = Modifier.testTag("action:placement-crop")) {
+            Text(cropId?.let { stringResource(cropNameRes(it)) } ?: stringResource(R.string.planting_choose_crop))
+        }
+        DropdownMenu(expanded = cropExpanded, onDismissRequest = { cropExpanded = false },
+            modifier = Modifier.testTag("placement:crop-menu")) {
+            CropCatalog.crops.forEach { crop ->
+                DropdownMenuItem(text = { Text(stringResource(cropNameRes(crop.id))) },
+                    onClick = { cropId = crop.id; cropExpanded = false },
+                    modifier = Modifier.testTag("placement:crop:${crop.id.value}"))
+            }
+        }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(x, { x = it }, label = { Text(stringResource(R.string.planting_x, units.unitLabel())) },
+            modifier = Modifier.weight(1f).testTag("field:placement-x"), singleLine = true)
+        OutlinedTextField(y, { y = it }, label = { Text(stringResource(R.string.planting_y, units.unitLabel())) },
+            modifier = Modifier.weight(1f).testTag("field:placement-y"), singleLine = true)
+    }
+    DimensionInputs(width, { width = it }, height, { height = it }, units, "placement")
+    if (groupMode) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { grid = false }, enabled = grid, modifier = Modifier.testTag("action:placement-row")) {
+                Text(stringResource(R.string.group_row))
+            }
+            Button(onClick = { grid = true }, enabled = !grid, modifier = Modifier.testTag("action:placement-grid")) {
+                Text(stringResource(R.string.group_grid))
+            }
+        }
+        OutlinedTextField(count, { count = it }, label = { Text(stringResource(R.string.group_count)) },
+            modifier = Modifier.fillMaxWidth().testTag("field:placement-count"), singleLine = true)
+        if (grid) OutlinedTextField(columns, { columns = it }, label = { Text(stringResource(R.string.group_columns)) },
+            modifier = Modifier.fillMaxWidth().testTag("field:placement-columns"), singleLine = true)
+        OutlinedTextField(inRow, { inRow = it }, label = { Text(stringResource(R.string.guidance_in_row, units.unitLabel())) },
+            modifier = Modifier.fillMaxWidth().testTag("field:placement-in-row"), singleLine = true)
+        if (grid) OutlinedTextField(betweenRows, { betweenRows = it }, label = { Text(stringResource(R.string.guidance_between_rows, units.unitLabel())) },
+            modifier = Modifier.fillMaxWidth().testTag("field:placement-between-rows"), singleLine = true)
+        OutlinedTextField(orientation, { orientation = it }, label = { Text(stringResource(R.string.group_orientation)) },
+            modifier = Modifier.fillMaxWidth().testTag("field:placement-orientation"), singleLine = true)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = onCancel, modifier = Modifier.testTag("action:placement-cancel")) {
+            Text(stringResource(R.string.garden_map_cancel))
+        }
+        Button(onClick = { error = !onFinish(group, members) },
+            enabled = if (groupMode) group != null else planting != null,
+            modifier = Modifier.testTag("action:placement-finish")) { Text(stringResource(R.string.placement_finish)) }
+    }
+}
+
+@Composable
+private fun GrowingAreaPlacement(
+    map: GardenMap, polygonMode: Boolean, bedMode: Boolean,
+    onValidate: (GardenMap) -> Boolean,
+    viewport: GardenMapCanvasViewport, onViewportChanged: (GardenMapCanvasViewport) -> Unit,
+    onCancel: () -> Unit, onFinish: (GardenPolygon, String) -> Boolean,
+) {
+    val units = map.displayUnits
+    val locale = currentLocale()
+    var x by remember { mutableStateOf("0") }
+    var y by remember { mutableStateOf("0") }
+    var width by remember { mutableStateOf(if (bedMode) "1" else "4") }
+    var height by remember { mutableStateOf(if (bedMode) "1" else "3") }
+    var name by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf(false) }
+    var vertices by remember { mutableStateOf(emptyList<GardenPoint>()) }
+    val previewBedId = remember { UUID.randomUUID() }
+    val polygon = runCatching {
+        if (polygonMode) GardenPolygon(vertices) else GardenPolygon.rectangle(
+            units.toMeters(requireNotNull(parseNumber(width))),
+            units.toMeters(requireNotNull(parseNumber(height))),
+            units.toMeters(requireNotNull(parseNumber(x))),
+            units.toMeters(requireNotNull(parseNumber(y))),
+        )
+    }.getOrNull()
+    val title = when {
+        bedMode && polygonMode -> R.string.placement_bed_polygon
+        bedMode -> R.string.placement_bed_rectangle
+        polygonMode -> R.string.placement_area_polygon
+        else -> R.string.placement_area_rectangle
+    }
+    val preview = if (bedMode && polygon != null) {
+        map.copy(beds = map.beds + GardenBed(previewBedId, name, polygon))
+    } else if (bedMode) map else map.copy(growingArea = polygon)
+    val invalidPreview = (!polygonMode && polygon == null) ||
+        (polygonMode && vertices.size >= 3 && polygon == null) ||
+        (polygon != null && !onValidate(preview))
+    LaunchedEffect(preview, vertices, width, height, x, y) { error = false }
+    Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(if (polygonMode) R.string.placement_tap_vertices else R.string.placement_tap_position))
+    if (error || invalidPreview) Text(stringResource(R.string.garden_map_invalid_geometry), color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.testTag("message:placement-invalid"))
+    GardenMapPreview(
+        map = preview,
+        viewport = viewport,
+        selectedObject = if (polygon == null) null else if (bedMode) {
+            GardenMapObjectReference(GardenMapObjectKind.BED, previewBedId)
+        } else GardenMapObjectReference(GardenMapObjectKind.GROWING_AREA, map.id),
+        onCanvasSizeChanged = {},
+        onTap = { position, size ->
+            val point = viewport.canvasToWorld(position, size)
+            if (polygonMode) vertices = vertices + point else {
+                x = formatMapNumber(point.xMeters, units, locale)
+                y = formatMapNumber(point.yMeters, units, locale)
+            }
+        },
+        onViewportChanged = onViewportChanged,
+        placementVertices = if (polygonMode) vertices else emptyList(),
+        modifier = Modifier.fillMaxWidth().height(220.dp).testTag("placement:canvas"),
+    )
+    if (bedMode) {
+        OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.garden_map_bed_name)) },
+            modifier = Modifier.fillMaxWidth().testTag("field:placement-name"), singleLine = true)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(x, { x = it }, label = { Text(stringResource(R.string.planting_x, units.unitLabel())) },
+            modifier = Modifier.weight(1f).testTag("field:placement-x"), singleLine = true)
+        OutlinedTextField(y, { y = it }, label = { Text(stringResource(R.string.planting_y, units.unitLabel())) },
+            modifier = Modifier.weight(1f).testTag("field:placement-y"), singleLine = true)
+    }
+    if (polygonMode) {
+        Button(onClick = {
+            val px = parseNumber(x)
+            val py = parseNumber(y)
+            if (px != null && py != null) vertices = vertices + GardenPoint(units.toMeters(px), units.toMeters(py))
+        }, enabled = parseNumber(x) != null && parseNumber(y) != null,
+            modifier = Modifier.testTag("action:placement-add-vertex")) {
+            Text(stringResource(R.string.placement_add_vertex))
+        }
+    } else {
+        DimensionInputs(width, { width = it }, height, { height = it }, units, "placement")
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = onCancel, modifier = Modifier.testTag("action:placement-cancel")) {
+            Text(stringResource(R.string.garden_map_cancel))
+        }
+        Button(onClick = { error = polygon == null || !onFinish(polygon, name) },
+            enabled = polygon != null && (!bedMode || name.isNotBlank()),
+            modifier = Modifier.testTag("action:placement-finish")) {
+            Text(stringResource(R.string.placement_finish))
         }
     }
 }
@@ -1451,18 +1796,19 @@ private fun EdgeEditor(
 @Composable
 private fun GardenMapPreview(
     map: GardenMap,
-    preview: GardenMap?,
+    preview: GardenMap? = null,
     viewport: GardenMapCanvasViewport,
     selectedObject: GardenMapObjectReference?,
-    movementEnabled: Boolean,
-    onMovementPreview: (GardenMap?) -> Unit,
-    onMovementCommit: (GardenMap, GardenMapObjectReference, Double, Double) -> Unit,
-    onCanopyCommit: (GardenMap, GardenMap) -> Unit,
-    onCanopyInvalid: (Boolean) -> Unit,
+    movementEnabled: Boolean = false,
+    onMovementPreview: (GardenMap?) -> Unit = {},
+    onMovementCommit: (GardenMap, GardenMapObjectReference, Double, Double) -> Unit = { _, _, _, _ -> },
+    onCanopyCommit: (GardenMap, GardenMap) -> Unit = { _, _ -> },
+    onCanopyInvalid: (Boolean) -> Unit = {},
     onCanvasSizeChanged: (Size) -> Unit,
     onTap: (Offset, Size) -> Unit,
     onViewportChanged: (GardenMapCanvasViewport) -> Unit,
     modifier: Modifier = Modifier,
+    placementVertices: List<GardenPoint> = emptyList(),
 ) {
     val zoomDescription = stringResource(R.string.garden_map_canvas_description, map.name, (viewport.zoom * 100).toInt())
     val labels = map.plantings.associate { it.id to stringResource(cropNameRes(it.cropId)) }
@@ -1493,7 +1839,7 @@ private fun GardenMapPreview(
                     val allowMovement = latestMovementEnabled
                     val selectedPlanting = latestSelection?.takeIf { it.kind == GardenMapObjectKind.PLANTING }
                         ?.let { ref -> startMap.plantings.firstOrNull { it.id == ref.id } }
-                    val handle = selectedPlanting?.let { planting ->
+                    val handle = selectedPlanting?.takeIf { allowMovement }?.let { planting ->
                         canopyHandles(planting, gestureViewport, canvasSizeInPx, density)
                             .entries.firstOrNull { (it.value - firstDown.position).getDistance() <= 20f * density }?.key
                     }
@@ -1609,11 +1955,12 @@ private fun GardenMapPreview(
             },
     ) {
         val map = preview ?: map
-        val area = map.growingArea ?: return@Canvas
         val canvasSize = Size(size.width, size.height)
-        val areaPath = area.toPath(viewport, canvasSize)
-        drawPath(areaPath, Color(0xFFB7D7A8), style = Fill)
-        drawPath(areaPath, Color(0xFF345D32), style = Stroke(width = 3f))
+        map.growingArea?.let { area ->
+            val areaPath = area.toPath(viewport, canvasSize)
+            drawPath(areaPath, Color(0xFFB7D7A8), style = Fill)
+            drawPath(areaPath, Color(0xFF345D32), style = Stroke(width = 3f))
+        }
         map.beds.forEachIndexed { index, bed ->
             val path = bed.polygon.toPath(viewport, canvasSize)
             val colors = listOf(Color(0xFF9DCCF0), Color(0xFFEAC37C), Color(0xFFD6A5D8), Color(0xFFF19B86))
@@ -1688,9 +2035,11 @@ private fun GardenMapPreview(
                             close()
                         }
                         drawPath(path, Color(0xFF1565C0), style = Stroke(width = 5f))
-                        canopyHandles(it, viewport, canvasSize, density).forEach { (kind, position) ->
-                            drawLine(Color(0xFF1565C0), viewport.worldToCanvas(it.center, canvasSize), position, strokeWidth = 2f)
-                            drawCircle(if (kind == CanopyHandle.ROTATION) Color(0xFF8A3DBA) else Color(0xFF1565C0), radius = 8f * density, center = position)
+                        if (movementEnabled) {
+                            canopyHandles(it, viewport, canvasSize, density).forEach { (kind, position) ->
+                                drawLine(Color(0xFF1565C0), viewport.worldToCanvas(it.center, canvasSize), position, strokeWidth = 2f)
+                                drawCircle(if (kind == CanopyHandle.ROTATION) Color(0xFF8A3DBA) else Color(0xFF1565C0), radius = 8f * density, center = position)
+                            }
                         }
                     }
                 }
@@ -1707,6 +2056,9 @@ private fun GardenMapPreview(
                         val bottom = centers.maxOf { it.y } + height / 2 + 5f
                         drawRect(Color(0xFF1565C0), Offset(left, top), androidx.compose.ui.geometry.Size(right - left, bottom - top), style = Stroke(width = 5f))
                     }
+                    val points = placementVertices.map { viewport.worldToCanvas(it, canvasSize) }
+                    points.zipWithNext().forEach { (start, end) -> drawLine(Color(0xFF1565C0), start, end, strokeWidth = 5f) }
+                    points.forEach { drawCircle(Color(0xFF1565C0), radius = 7f, center = it) }
                 }
             }
         }
