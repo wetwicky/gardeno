@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -24,6 +26,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -54,12 +57,14 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -137,6 +142,7 @@ fun GardenMapsScreen(
     var overlappingCandidates by remember(selectedMapId) { mutableStateOf(emptyList<GardenMapObjectReference>()) }
     var chooserExpanded by rememberSaveable(selectedMapId) { mutableStateOf(false) }
     var inspectorDraft by remember { mutableStateOf<InspectorDraft?>(null) }
+    var inspectorVisible by rememberSaveable(selectedMapId) { mutableStateOf(false) }
     var pendingSelection by remember { mutableStateOf<PendingSelection?>(null) }
     var pendingCapacity by remember { mutableStateOf<Pair<List<Int>, () -> Unit>?>(null) }
     var movementPreview by remember(selectedMapId) { mutableStateOf<GardenMap?>(null) }
@@ -151,6 +157,7 @@ fun GardenMapsScreen(
         invalidCanopyPreview = false
         boundaryPreview = null
         if (target.mapId != selectedMapId) {
+            inspectorVisible = false
             selectedObjectKey = ""
             overlappingCandidates = emptyList()
             chooserExpanded = false
@@ -160,6 +167,7 @@ fun GardenMapsScreen(
                 multiKeys = if (target.objectKey in multiKeys) multiKeys - target.objectKey else multiKeys + target.objectKey
             } else {
                 selectedObjectKey = target.objectKey
+                if (target.objectKey.isEmpty()) inspectorVisible = false
             }
             overlappingCandidates = if (multiMode) emptyList() else target.candidates
             chooserExpanded = false
@@ -559,6 +567,7 @@ fun GardenMapsScreen(
                         if (multiMode) {
                             multiMode = false
                             multiKeys = emptySet()
+                            inspectorVisible = false
                         } else {
                             requestSelection(PendingSelection(map.id, "", emptyList()) {
                                 inspectorDraft = null
@@ -573,11 +582,17 @@ fun GardenMapsScreen(
                     var moveX by remember(map.id) { mutableStateOf("0") }
                     var moveY by remember(map.id) { mutableStateOf("0") }
                     Text(stringResource(R.string.garden_map_multi_count, multiSelection.size), modifier = Modifier.testTag("multi:count"))
+                    if (inspectorVisible) {
+                    Column(modifier = Modifier.testTag("selection:common-properties")) {
+                    TextButton(onClick = { inspectorVisible = false },
+                        modifier = Modifier.testTag("action:common-properties-close")) {
+                        Text(stringResource(R.string.garden_map_close_inspector))
+                    }
                     Button(onClick = { startDuplicate(multiSelection) }, enabled = multiSelection.isNotEmpty(),
                         modifier = Modifier.testTag("action:duplicate")) {
                         Text(stringResource(R.string.duplicate_action))
                     }
-                    Button(onClick = { multiKeys = emptySet() }, modifier = Modifier.testTag("action:multi-clear")) {
+                    Button(onClick = { multiKeys = emptySet(); inspectorVisible = false }, modifier = Modifier.testTag("action:multi-clear")) {
                         Text(stringResource(R.string.garden_map_multi_clear))
                     }
                     Button(
@@ -613,6 +628,8 @@ fun GardenMapsScreen(
                         Button(onClick = ::redoMapEdit, enabled = canRedoMapEdit, modifier = Modifier.testTag("action:multi-redo")) {
                             Text(stringResource(R.string.garden_map_redo))
                         }
+                    }
+                    }
                     }
                 }
             }
@@ -720,7 +737,20 @@ fun GardenMapsScreen(
                 }
             }
             map.growingArea?.let { area ->
+                var additionalPointerDetected by remember(map.id) { mutableStateOf(false) }
                 val previewContent: @Composable (Modifier) -> Unit = { modifier ->
+                    Box(modifier.pointerInput(map.id) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            additionalPointerDetected = false
+                            do {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                if (event.changes.count { it.pressed || it.previousPressed } > 1) {
+                                    additionalPointerDetected = true
+                                }
+                            } while (event.changes.any { it.pressed })
+                        }
+                    }) {
                     GardenMapPreview(
                         map = map,
                         preview = movementPreview,
@@ -733,6 +763,7 @@ fun GardenMapsScreen(
                         onMultiMovementCommit = ::commitMultiMovement,
                         interactionEnabled = interactionActive,
                         movementEnabled = currentDraft?.isDirty != true,
+                        additionalPointerDetected = { additionalPointerDetected },
                         onMovementPreview = { movementPreview = it },
                         boundaryPreview = boundaryPreview,
                         onBoundaryPreview = { boundaryPreview = it },
@@ -748,11 +779,38 @@ fun GardenMapsScreen(
                             requestSelection(PendingSelection(map.id, hits.firstOrNull()?.key.orEmpty(), hits))
                         },
                         onViewportChanged = { viewports[map.id] = it },
-                        modifier = modifier.bringIntoViewRequester(canvasBringIntoViewRequester)
+                        modifier = Modifier.fillMaxSize().bringIntoViewRequester(canvasBringIntoViewRequester)
                             .testTag("map:geometry-preview"),
                     )
+                    val propertiesTargets = if (multiMode) multiSelection else setOfNotNull(selectedObject)
+                    if (propertiesTargets.isNotEmpty() && !inspectorVisible && canvasSize != Size.Zero) {
+                        val bounds = GardenMapWorldBounds.of(propertiesTargets.mapNotNull(map::boundsForSelection).flatMap {
+                            listOf(GardenPoint(it.minX, it.minY), GardenPoint(it.maxX, it.maxY))
+                        }) ?: requireNotNull(viewport).worldBounds
+                            val anchor = requireNotNull(viewport).worldToCanvas(
+                                GardenPoint(bounds.maxX, bounds.maxY), canvasSize,
+                            )
+                            val label = stringResource(R.string.garden_map_open_properties)
+                            FloatingActionButton(
+                                onClick = {
+                                    if (additionalPointerDetected) return@FloatingActionButton
+                                    if (selectedObject != null && currentDraft == null) {
+                                        inspectorDraft = createInspectorDraft(map, selectedObject, locale)
+                                    }
+                                    inspectorVisible = true
+                                },
+                                modifier = Modifier.offset {
+                                    IntOffset(
+                                        (anchor.x + 12 * density).coerceIn(0f, (canvasSize.width - 48 * density).coerceAtLeast(0f)).toInt(),
+                                        (anchor.y - 56 * density).coerceIn(0f, (canvasSize.height - 48 * density).coerceAtLeast(0f)).toInt(),
+                                    )
+                                }.size(48.dp).testTag("action:selection-properties")
+                                    .semantics { contentDescription = label },
+                            ) { Text("\u2699") }
+                    }
+                    }
                 }
-                if (wideInspector && selectedObject != null && currentDraft != null) {
+                if (inspectorVisible && wideInspector && selectedObject != null && currentDraft != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         previewContent(Modifier.weight(1f).height(320.dp))
                         GardenMapInspectorPanel(
@@ -774,7 +832,11 @@ fun GardenMapsScreen(
                             onDuplicate = { startDuplicate(setOf(selectedObject)) },
                             onSelectObject = { requestSelection(PendingSelection(map.id, it.key, emptyList())) },
                             onSelectMap = { requestSelection(PendingSelection(it.id, "", emptyList())) },
-                            onClose = { requestSelection(PendingSelection(map.id, "", emptyList())) },
+                            onClose = {
+                                requestSelection(PendingSelection(map.id, selectedObjectKey, overlappingCandidates) {
+                                    inspectorVisible = false
+                                })
+                            },
                             modifier = Modifier.weight(1f).heightIn(max = 380.dp),
                         )
                     }
@@ -939,9 +1001,13 @@ fun GardenMapsScreen(
             }
             }
 
-            if (placementKind == null && !wideInspector && selectedObject != null && currentDraft != null) {
+            if (inspectorVisible && placementKind == null && !wideInspector && selectedObject != null && currentDraft != null) {
                 ModalBottomSheet(
-                    onDismissRequest = { requestSelection(PendingSelection(map.id, "", emptyList())) },
+                    onDismissRequest = {
+                        requestSelection(PendingSelection(map.id, selectedObjectKey, overlappingCandidates) {
+                            inspectorVisible = false
+                        })
+                    },
                     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false),
                     modifier = Modifier.testTag("inspector:sheet"),
                 ) {
@@ -964,7 +1030,11 @@ fun GardenMapsScreen(
                         onDuplicate = { startDuplicate(setOf(selectedObject)) },
                         onSelectObject = { requestSelection(PendingSelection(map.id, it.key, emptyList())) },
                         onSelectMap = { requestSelection(PendingSelection(it.id, "", emptyList())) },
-                        onClose = { requestSelection(PendingSelection(map.id, "", emptyList())) },
+                        onClose = {
+                            requestSelection(PendingSelection(map.id, selectedObjectKey, overlappingCandidates) {
+                                inspectorVisible = false
+                            })
+                        },
                         modifier = Modifier,
                     )
                 }
@@ -2523,6 +2593,7 @@ private fun GardenMapPreview(
     onMultiMovementCommit: (GardenMap, Set<GardenMapObjectReference>, Double, Double) -> Unit = { _, _, _, _ -> },
     interactionEnabled: Boolean = true,
     movementEnabled: Boolean = false,
+    additionalPointerDetected: () -> Boolean = { false },
     onMovementPreview: (GardenMap?) -> Unit = {},
     boundaryPreview: List<GardenPoint>? = null,
     onBoundaryPreview: (List<GardenPoint>?) -> Unit = {},
@@ -2546,6 +2617,7 @@ private fun GardenMapPreview(
     val latestMap by rememberUpdatedState(map)
     val latestSelection by rememberUpdatedState(selectedObject)
     val latestMovementEnabled by rememberUpdatedState(movementEnabled)
+    val latestAdditionalPointerDetected by rememberUpdatedState(additionalPointerDetected)
     val latestOnMovementPreview by rememberUpdatedState(onMovementPreview)
     val latestOnBoundaryPreview by rememberUpdatedState(onBoundaryPreview)
     val latestOnMovementCommit by rememberUpdatedState(onMovementCommit)
@@ -2601,7 +2673,10 @@ private fun GardenMapPreview(
                         do {
                             val event = awaitPointerEvent()
                             val active = event.changes.filter { it.pressed || it.previousPressed }
-                            if (event.changes.any { it.isConsumed }) {
+                            if (event.changes.any { it.isConsumed } ||
+                                latestAdditionalPointerDetected() &&
+                                (canopyHandle != null || boundaryHandle != null || groupHandle ||
+                                    moveStarted && (selection != null || multiMode))) {
                                 interrupted = true
                                 latestOnMovementPreview(null)
                                 latestOnBoundaryPreview(null)

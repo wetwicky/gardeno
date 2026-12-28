@@ -68,6 +68,7 @@
     <string name="placement_tap_vertices">Touchez les sommets successifs ou entrez chaque coordonnée et ajoutez-la.</string>
     <string name="placement_add_vertex">Ajouter un sommet</string>
     <string name="placement_finish">Terminer</string>
+    <string name="garden_map_open_properties">Ouvrir les propriétés</string>
     <string name="garden_map_inspector_title">Propriétés · %1$s</string>
     <string name="garden_map_undo">Annuler</string>
     <string name="garden_map_redo">Rétablir</string>
