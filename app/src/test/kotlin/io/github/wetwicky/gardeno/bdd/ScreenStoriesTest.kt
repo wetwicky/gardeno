@@ -37,7 +37,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-private object ScreenScenario {
+internal object ScreenScenario {
     var compose: ComposeTestRule? = null
     var completed = false
     var recreate: (() -> Unit)? = null
