@@ -1091,8 +1091,6 @@ private fun createInspectorDraft(
                 "in-row" to formatMapNumber(it.inRowMeters, map.displayUnits, locale),
                 "between-rows" to formatMapNumber(it.betweenRowsMeters, map.displayUnits, locale),
                 "orientation" to it.orientationDegrees.toString().replace('.', java.text.DecimalFormatSymbols.getInstance(locale).decimalSeparator),
-                "width" to formatMapNumber(it.widthMeters, map.displayUnits, locale),
-                "height" to formatMapNumber(it.heightMeters, map.displayUnits, locale),
             )
         }
     } ?: return null
@@ -1195,8 +1193,6 @@ private fun applyInspectorDraft(
                         map.displayUnits.toMeters(requireNotNull(parseNumber(it)))
                     },
                     orientationDegrees = if (draft.values["orientation"] != draft.original["orientation"]) number("orientation") else group.orientationDegrees,
-                    widthMeters = if (draft.values["width"] != draft.original["width"]) meters("width") else group.widthMeters,
-                    heightMeters = if (draft.values["height"] != draft.original["height"]) meters("height") else group.heightMeters,
                 )
                 applyGroupEdit(map.id, changed)
             }
@@ -1423,10 +1419,12 @@ private fun inspectorDraftIsValid(kind: GardenMapObjectKind, draft: InspectorDra
             val count = draft.values["count"]?.toIntOrNull()
             val columns = draft.values["columns"]?.toIntOrNull()
             val betweenRows = draft.values["between-rows"].orEmpty()
+            val validInRow = positive("in-row") || draft.values["in-row"] == draft.original["in-row"]
+            val validBetweenRows = positive("between-rows") ||
+                (betweenRows.isNotBlank() && draft.values["between-rows"] == draft.original["between-rows"])
             count != null && count in 1..1000 && columns != null && columns in 1..count &&
-                positive("in-row") && (betweenRows.isBlank() || positive("between-rows")) &&
-                (columns == count || positive("between-rows")) && number("orientation") != null &&
-                positive("width") && positive("height")
+                validInRow && (betweenRows.isBlank() || validBetweenRows) &&
+                (columns == count || validBetweenRows) && number("orientation") != null
         }
     }
 }

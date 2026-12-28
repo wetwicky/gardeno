@@ -25,3 +25,8 @@ Feature: Planting Group rotation
     Given the gardener has a Garden Map with a two-member Planting Group
     When the gardener applies an exact Group rotation
     Then the second member turns around the Group origin
+
+  Scenario: Exact rotation retains very small valid Group measurements
+    Given the gardener has a Group with very small valid spacing and canopy dimensions
+    When the gardener applies an exact Group rotation
+    Then the Group angle is ninety degrees

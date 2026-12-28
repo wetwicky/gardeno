@@ -108,6 +108,28 @@ class ScreenStoriesTest {
 class GroupRotationSteps {
     private val compose get() = requireNotNull(ScreenScenario.compose)
 
+    @Given("the gardener has a Group with very small valid spacing and canopy dimensions")
+    fun createsSmallGroup() {
+        fun mapNode(tag: String) = compose.onNodeWithTag(tag).also {
+            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag(tag))
+        }
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        mapNode("field:map-name").performTextInput("Small group")
+        mapNode("action:create-map").performClick()
+        mapNode("action:area-rectangle").performClick()
+        mapNode("field:bed-name").performTextInput("North")
+        mapNode("action:add-bed").performClick()
+        mapNode("action:choose-crop").performClick()
+        compose.onNodeWithTag("menu:crops").performScrollToNode(hasTestTag("crop:tomatoes"))
+        compose.onNodeWithTag("crop:tomatoes").performClick()
+        listOf("x" to "0,4", "y" to "0,4", "count" to "2", "in-row" to "0,00001",
+            "orientation" to "0", "width" to "0,00001", "height" to "0,00001").forEach { (key, value) ->
+            mapNode("field:group-new:$key").performTextInput(value)
+        }
+        mapNode("action:group-new:apply").performClick()
+        mapNode("map:object:group:0").performClick()
+    }
+
     private fun turnHandle(interrupt: Boolean, cancel: Boolean = false) {
         compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:geometry-preview"))
         val canvas = compose.onNodeWithTag("map:geometry-preview")
@@ -166,6 +188,7 @@ class GroupRotationSteps {
         compose.onNodeWithTag("field:inspector:orientation").performTextClearance()
         compose.onNodeWithTag("field:inspector:orientation").performTextInput("90")
         compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:apply"))
+        compose.onNodeWithTag("action:inspector:apply").assertIsEnabled()
         compose.onNodeWithTag("action:inspector:apply").performClick()
     }
 
@@ -192,6 +215,19 @@ class GroupRotationSteps {
         compose.onNodeWithTag("inspector:object:planting:1").performClick()
         compose.onNodeWithTag("field:inspector:x").assertTextContains("0,4", substring = true)
         compose.onNodeWithTag("field:inspector:y").assertTextContains("0,7", substring = true)
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:orientation"))
+        compose.onNodeWithTag("field:inspector:orientation").assertTextContains("90", substring = true)
+        ScreenScenario.completed = true
+    }
+
+    @Then("the Group angle is ninety degrees")
+    fun smallGroupTurns() {
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:orientation"))
+        compose.onNodeWithTag("field:inspector:orientation").assertTextContains("90", substring = true)
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:group:0"))
+        compose.onNodeWithTag("map:object:group:0").performClick()
         compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:orientation"))
         compose.onNodeWithTag("field:inspector:orientation").assertTextContains("90", substring = true)
         ScreenScenario.completed = true
