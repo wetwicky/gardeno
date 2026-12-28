@@ -566,6 +566,7 @@ fun GardenMapsScreen(
                         if (multiMode) {
                             multiMode = false
                             multiKeys = emptySet()
+                            inspectorVisible = false
                         } else {
                             requestSelection(PendingSelection(map.id, "", emptyList()) {
                                 inspectorDraft = null
@@ -580,11 +581,17 @@ fun GardenMapsScreen(
                     var moveX by remember(map.id) { mutableStateOf("0") }
                     var moveY by remember(map.id) { mutableStateOf("0") }
                     Text(stringResource(R.string.garden_map_multi_count, multiSelection.size), modifier = Modifier.testTag("multi:count"))
+                    if (inspectorVisible) {
+                    Column(modifier = Modifier.testTag("selection:common-properties")) {
+                    TextButton(onClick = { inspectorVisible = false },
+                        modifier = Modifier.testTag("action:common-properties-close")) {
+                        Text(stringResource(R.string.garden_map_close_inspector))
+                    }
                     Button(onClick = { startDuplicate(multiSelection) }, enabled = multiSelection.isNotEmpty(),
                         modifier = Modifier.testTag("action:duplicate")) {
                         Text(stringResource(R.string.duplicate_action))
                     }
-                    Button(onClick = { multiKeys = emptySet() }, modifier = Modifier.testTag("action:multi-clear")) {
+                    Button(onClick = { multiKeys = emptySet(); inspectorVisible = false }, modifier = Modifier.testTag("action:multi-clear")) {
                         Text(stringResource(R.string.garden_map_multi_clear))
                     }
                     Button(
@@ -620,6 +627,8 @@ fun GardenMapsScreen(
                         Button(onClick = ::redoMapEdit, enabled = canRedoMapEdit, modifier = Modifier.testTag("action:multi-redo")) {
                             Text(stringResource(R.string.garden_map_redo))
                         }
+                    }
+                    }
                     }
                 }
             }
@@ -759,15 +768,22 @@ fun GardenMapsScreen(
                         modifier = Modifier.fillMaxSize().bringIntoViewRequester(canvasBringIntoViewRequester)
                             .testTag("map:geometry-preview"),
                     )
-                    if (selectedObject != null && !inspectorVisible && canvasSize != Size.Zero) {
-                        val bounds = map.boundsForSelection(selectedObject)
-                        if (bounds != null) {
+                    val propertiesTargets = if (multiMode) multiSelection else setOfNotNull(selectedObject)
+                    if (propertiesTargets.isNotEmpty() && !inspectorVisible && canvasSize != Size.Zero) {
+                        val bounds = GardenMapWorldBounds.of(propertiesTargets.mapNotNull(map::boundsForSelection).flatMap {
+                            listOf(GardenPoint(it.minX, it.minY), GardenPoint(it.maxX, it.maxY))
+                        }) ?: requireNotNull(viewport).worldBounds
                             val anchor = requireNotNull(viewport).worldToCanvas(
                                 GardenPoint(bounds.maxX, bounds.maxY), canvasSize,
                             )
                             val label = stringResource(R.string.garden_map_open_properties)
                             FloatingActionButton(
-                                onClick = { inspectorVisible = true },
+                                onClick = {
+                                    if (selectedObject != null && currentDraft == null) {
+                                        inspectorDraft = createInspectorDraft(map, selectedObject, locale)
+                                    }
+                                    inspectorVisible = true
+                                },
                                 modifier = Modifier.offset {
                                     IntOffset(
                                         (anchor.x + 12 * density).coerceIn(0f, (canvasSize.width - 48 * density).coerceAtLeast(0f)).toInt(),
@@ -776,7 +792,6 @@ fun GardenMapsScreen(
                                 }.size(48.dp).testTag("action:selection-properties")
                                     .semantics { contentDescription = label },
                             ) { Text("\u2699") }
-                        }
                     }
                     }
                 }
