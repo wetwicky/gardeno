@@ -49,6 +49,42 @@ class GardenMapsScreenTest {
         compose.onNodeWithTag("map:bed:Main").assertIsDisplayed()
     }
 
+    @RunWith(AndroidJUnit4::class)
+    @Config(qualifiers = "fr-rCA-w700dp-h800dp")
+    class GardenMapWideInspectorTest {
+        @get:Rule
+        val compose = createAndroidComposeRule<MainActivity>()
+
+        @Test
+        fun selectedBedUsesSidePanelBesideTheVisibleCanvas() {
+            compose.onNodeWithTag("tab:garden-maps").performClick()
+            val mapName = "Wide garden ${System.nanoTime()}"
+            compose.onNodeWithTag("field:map-name").performTextInput(mapName)
+            compose.onNodeWithTag("action:create-map").performClick()
+            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:area-rectangle"))
+            compose.onNodeWithTag("action:area-rectangle").performClick()
+            compose.waitUntil(5_000) {
+                compose.onAllNodesWithTag("field:bed-name").fetchSemanticsNodes().isNotEmpty() ||
+                    compose.onAllNodesWithTag("message:map-geometry-error").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onAllNodesWithTag("message:map-geometry-error").assertCountEquals(0)
+            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("field:bed-name"))
+            compose.onNodeWithTag("field:bed-name").performTextInput("North")
+            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:add-bed"))
+            compose.onNodeWithTag("action:add-bed").performClick()
+            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:bed:North"))
+            compose.onNodeWithTag("map:object:bed:North").performClick()
+
+            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:geometry-preview"))
+            val canvas = compose.onNodeWithTag("map:geometry-preview")
+            val panel = compose.onNodeWithTag("inspector:panel")
+            canvas.assertIsDisplayed()
+            panel.assertIsDisplayed()
+            compose.onNodeWithTag("inspector:sheet").assertDoesNotExist()
+            assert(canvas.fetchSemanticsNode().boundsInRoot.right <= panel.fetchSemanticsNode().boundsInRoot.left)
+        }
+    }
+
     @Test
     fun gardenerCreatesAndMovesAPlantingGroup() {
         compose.onNodeWithTag("tab:garden-maps").performClick()

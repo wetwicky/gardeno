@@ -120,6 +120,13 @@ interface GardenMapsRepository {
 }
 
 class GardenMapsService(private val repository: GardenMapsRepository? = null) {
+    private data class MapHistory(
+        var undo: List<GardenMap> = emptyList(),
+        var redo: List<GardenMap> = emptyList(),
+    )
+
+    private val history = mutableMapOf<UUID, MapHistory>()
+
     var state: GardenMapsState = repository?.load()?.withValidSelection() ?: GardenMapsState()
         private set(value) {
             field = value
@@ -128,6 +135,50 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
 
     val maps: List<GardenMap> get() = state.maps
     val selectedMap: GardenMap? get() = state.selectedMap
+
+    fun canUndo(mapId: UUID): Boolean = history[mapId]?.undo?.isNotEmpty() == true
+
+    fun canRedo(mapId: UUID): Boolean = history[mapId]?.redo?.isNotEmpty() == true
+
+    /**
+     * Commits one validated Garden Map edit. Gestures, bulk operations, and inspector Apply
+     * can share this boundary so each completed user action is atomic and undoable.
+     */
+    fun applyMapEdit(mapId: UUID, edit: (GardenMap) -> GardenMap): GardenMap {
+        val current = state.maps.first { it.id == mapId }
+        val updated = edit(current)
+        require(updated.id == mapId) { "An edit cannot change the Garden Map identity." }
+        require(updated.name == current.name && updated.displayUnits == current.displayUnits) {
+            "Map name and display units are managed separately from geometry edits."
+        }
+        validateMap(updated)
+        if (updated == current) return current
+        val mapHistory = history.getOrPut(mapId) { MapHistory() }
+        mapHistory.undo = (mapHistory.undo + current).takeLast(MAX_HISTORY_PER_MAP)
+        mapHistory.redo = emptyList()
+        persistMap(updated)
+        return updated
+    }
+
+    fun undo(mapId: UUID): Boolean {
+        val mapHistory = history[mapId] ?: return false
+        val previous = mapHistory.undo.lastOrNull() ?: return false
+        val current = state.maps.first { it.id == mapId }
+        mapHistory.undo = mapHistory.undo.dropLast(1)
+        mapHistory.redo = (mapHistory.redo + current).takeLast(MAX_HISTORY_PER_MAP)
+        persistMap(previous.copy(name = current.name, displayUnits = current.displayUnits))
+        return true
+    }
+
+    fun redo(mapId: UUID): Boolean {
+        val mapHistory = history[mapId] ?: return false
+        val next = mapHistory.redo.lastOrNull() ?: return false
+        val current = state.maps.first { it.id == mapId }
+        mapHistory.redo = mapHistory.redo.dropLast(1)
+        mapHistory.undo = (mapHistory.undo + current).takeLast(MAX_HISTORY_PER_MAP)
+        persistMap(next.copy(name = current.name, displayUnits = current.displayUnits))
+        return true
+    }
 
     fun createMap(name: String): GardenMap {
         val map = GardenMap(UUID.randomUUID(), name.trim().also { require(it.isNotEmpty()) })
@@ -209,7 +260,15 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
     }
 
     fun updatePlantingGroup(group: PlantingGroup) {
-        val map = requireSelectedMap()
+        updatePlantingGroup(requireSelectedMap().id, group)
+    }
+
+    fun updatePlantingGroup(mapId: UUID, group: PlantingGroup) {
+        applyMapEdit(mapId) { map -> map.withUpdatedPlantingGroup(group) }
+    }
+
+    private fun GardenMap.withUpdatedPlantingGroup(group: PlantingGroup): GardenMap {
+        val map = this
         val old = map.plantingGroups.first { it.id == group.id }
         require(group.bedId == old.bedId && group.cropId == old.cropId && group.memberIds == old.memberIds && group.guidance == old.guidance)
         val ids = old.memberIds.take(group.count) + (old.memberIds.size until group.count).map { UUID.randomUUID() }
@@ -231,10 +290,10 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
                 )
             }
         }
-        replaceMap(map.copy(
+        return copy(
             plantings = map.plantings.filterNot { it.id in old.memberIds } + members,
             plantingGroups = map.plantingGroups.map { if (it.id == group.id) updated else it },
-        ))
+        )
     }
 
     fun updatePlantingGroupGuidance(id: UUID, guidance: PlantingGuidance?) {
@@ -270,7 +329,41 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
         requireNotNull(selectedMap) { "Select a Garden Map before editing its geometry." }
 
     private fun replaceMap(updated: GardenMap) {
+        applyMapEdit(updated.id) { updated }
+    }
+
+    private fun persistMap(updated: GardenMap) {
         state = state.copy(maps = state.maps.map { map -> if (map.id == updated.id) updated else map })
+    }
+
+    private fun validateMap(map: GardenMap) {
+        require(map.growingArea != null || map.beds.isEmpty()) { "Create a Growing Area before adding Beds." }
+        require(map.beds.map { it.id }.distinct().size == map.beds.size)
+        require(map.plantings.map { it.id }.distinct().size == map.plantings.size)
+        require(map.plantingGroups.map { it.id }.distinct().size == map.plantingGroups.size)
+        require(map.growingArea?.let { area -> map.beds.all { area.contains(it.polygon) } } != false) {
+            "Growing Area must contain every Bed."
+        }
+        require(map.plantings.all { planting ->
+            map.beds.any { it.id == planting.bedId } && CropCatalog.crops.any { it.id == planting.cropId }
+        })
+        val groupedPlantingIds = map.plantingGroups.flatMap { it.memberIds }
+        require(groupedPlantingIds.distinct().size == groupedPlantingIds.size)
+        require(map.plantingGroups.all { group ->
+            group.memberIds.size == group.count && group.memberIds.all { memberId ->
+                map.plantings.count {
+                    it.id == memberId && it.bedId == group.bedId && it.cropId == group.cropId
+                } == 1
+            }
+        })
+        require(map.plantings.all { planting ->
+            planting.id in groupedPlantingIds ||
+                map.beds.first { it.id == planting.bedId }.polygon.contains(planting.center)
+        }) { "Planting center must be inside its Bed." }
+    }
+
+    private companion object {
+        const val MAX_HISTORY_PER_MAP = 100
     }
 }
 

@@ -47,6 +47,8 @@ data class GardenUiState(
     val gardenWasReset: Boolean = false,
     val gardenMaps: List<GardenMap> = emptyList(),
     val selectedGardenMapId: UUID? = null,
+    val canUndoGardenMapEdit: Boolean = false,
+    val canRedoGardenMapEdit: Boolean = false,
 )
 
 /** One per Activity. Screens are stateless: they read [state] and call the handlers. */
@@ -119,6 +121,28 @@ class GardenViewModel(
     fun onGardenMapSelected(id: UUID) {
         gardenMaps.selectMap(id)
         refresh()
+    }
+
+    fun onGardenMapEdit(mapId: UUID, edit: (GardenMap) -> GardenMap): Boolean = runCatching {
+        gardenMaps.applyMapEdit(mapId, edit)
+        refresh()
+    }.isSuccess
+
+    fun onGardenMapGroupEdit(mapId: UUID, group: PlantingGroup): Boolean = runCatching {
+        gardenMaps.updatePlantingGroup(mapId, group)
+        refresh()
+    }.isSuccess
+
+    fun onGardenMapUndo(mapId: UUID): GardenMap? {
+        if (!gardenMaps.undo(mapId)) return null
+        refresh()
+        return gardenMaps.maps.firstOrNull { it.id == mapId }
+    }
+
+    fun onGardenMapRedo(mapId: UUID): GardenMap? {
+        if (!gardenMaps.redo(mapId)) return null
+        refresh()
+        return gardenMaps.maps.firstOrNull { it.id == mapId }
     }
 
     fun onGardenMapUnitsChanged(units: GardenMapUnits) {
@@ -209,6 +233,8 @@ class GardenViewModel(
             previewingNextSeason = season.isNext,
             gardenMaps = gardenMaps.maps,
             selectedGardenMapId = gardenMaps.selectedMap?.id,
+            canUndoGardenMapEdit = gardenMaps.selectedMap?.id?.let(gardenMaps::canUndo) == true,
+            canRedoGardenMapEdit = gardenMaps.selectedMap?.id?.let(gardenMaps::canRedo) == true,
         )
     }
 }
