@@ -5,6 +5,21 @@ import org.junit.jupiter.api.Test
 
 class GardenMapsHistoryTest {
     @Test
+    fun `creating a Growing Area cannot replace an existing one and is one undoable edit`() {
+        val service = GardenMapsService()
+        val map = service.createMap("Placement")
+        val area = GardenPolygon.square(4.0)
+
+        service.createGrowingArea(map.id, area)
+        runCatching { service.createGrowingArea(map.id, GardenPolygon.square(2.0)) }.isFailure shouldBe true
+        service.selectedMap!!.growingArea shouldBe area
+        service.undo(map.id) shouldBe true
+        service.selectedMap!!.growingArea shouldBe null
+        service.redo(map.id) shouldBe true
+        service.selectedMap!!.growingArea shouldBe area
+    }
+
+    @Test
     fun `undo and redo are isolated per map and a new edit invalidates only its map redo`() {
         val service = GardenMapsService()
         val first = service.createMap("First")
