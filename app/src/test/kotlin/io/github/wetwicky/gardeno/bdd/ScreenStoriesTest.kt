@@ -52,6 +52,10 @@ private fun ComposeTestRule.ensureInspector() {
     if (onAllNodesWithTag("inspector:panel").fetchSemanticsNodes().isEmpty()) openProperties()
 }
 
+private fun ComposeTestRule.ensureCommonProperties() {
+    if (onAllNodesWithTag("selection:common-properties").fetchSemanticsNodes().isEmpty()) openProperties()
+}
+
 private fun ComposeTestRule.assertNumericField(tag: String, expected: Double, tolerance: Double = 1e-6) {
     val value = onNodeWithTag(tag).fetchSemanticsNode()
         .config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text.replace(',', '.').toDouble()
@@ -447,6 +451,7 @@ class GardenCanvasDuplicationSteps {
     fun cancelDuplicate() {
         mapNode("action:multi-mode").performClick()
         mapNode("map:object:planting:0").performClick()
+        compose.ensureCommonProperties()
         mapNode("action:duplicate").performClick()
         mapNode("field:duplicate-x").performTextInput("0,8")
         mapNode("field:duplicate-y").performTextInput("0,5")
@@ -456,6 +461,7 @@ class GardenCanvasDuplicationSteps {
 
     @Then("a duplicate can be placed and undone")
     fun finishAndUndo() {
+        compose.ensureCommonProperties()
         mapNode("action:duplicate").performClick()
         mapNode("field:duplicate-x").performTextInput("0,8")
         mapNode("field:duplicate-y").performTextInput("0,5")
@@ -500,6 +506,7 @@ class GardenCanvasDuplicationSteps {
         mapNode("map:object:bed:North").performClick()
         mapNode("map:object:group:0").performClick()
         mapNode("map:object:planting:0").performClick()
+        compose.ensureCommonProperties()
         mapNode("action:duplicate").performClick()
         mapNode("field:duplicate-x").performTextInput("1,5")
         mapNode("field:duplicate-y").performTextInput("0,25")
@@ -545,6 +552,7 @@ class GardenCanvasDuplicationSteps {
         mapNode("action:multi-mode").performClick()
         mapNode("map:object:area").performClick()
         mapNode("map:object:planting:0").performClick()
+        compose.ensureCommonProperties()
         mapNode("action:duplicate").performClick()
     }
 
@@ -608,6 +616,7 @@ class GardenCanvasDeletionSteps {
         mapNode("map:object:bed:North").performClick()
         mapNode("map:object:group:0").performClick()
         mapNode("map:object:planting:0").performClick()
+        compose.ensureCommonProperties()
         mapNode("action:multi-delete").performClick()
         compose.onNodeWithTag("dialog:delete:contents").assertTextContains("North", substring = true)
         compose.onNodeWithTag("dialog:delete:contents").assertTextContains("Tomate", substring = true)
@@ -865,6 +874,7 @@ class GardenCanvasMultiSelectionSteps {
     @Then("the count changes and Clear removes the selection")
     fun clearSelection() {
         mapNode("multi:count").assertTextContains("1", substring = true)
+        compose.ensureCommonProperties()
         mapNode("action:multi-clear").performClick()
         mapNode("multi:count").assertTextContains("0", substring = true)
         ScreenScenario.completed = true
@@ -916,6 +926,7 @@ class GardenCanvasMultiSelectionSteps {
         mapNode("map:object:group:0").performClick()
         mapNode("map:object:planting:0").performClick()
         mapNode("multi:count").assertTextContains("3", substring = true)
+        compose.ensureCommonProperties()
         mapNode("field:multi-dx").performTextClearance()
         compose.onNodeWithTag("field:multi-dx").performTextInput("0,4")
         mapNode("action:multi-move").performClick()
@@ -949,6 +960,7 @@ class GardenCanvasMultiSelectionSteps {
         startMulti()
         mapNode("map:object:planting:0").performClick()
         gesture(0.5, 0.5, 0.8, 0.5, cancel = true)
+        compose.ensureCommonProperties()
         mapNode("field:multi-dx").performTextClearance()
         compose.onNodeWithTag("field:multi-dx").performTextInput("5")
         mapNode("action:multi-move").performClick()
@@ -1031,6 +1043,7 @@ class GardenCanvasMultiSelectionSteps {
         mapNode("action:multi-mode").performClick()
         mapNode("map:object:planting:0").performClick()
         mapNode("map:object:planting:1").performClick()
+        compose.ensureCommonProperties()
         mapNode("field:multi-dx").performTextClearance()
         compose.onNodeWithTag("field:multi-dx").performTextInput("0,2")
         mapNode("action:multi-move").performClick()
@@ -1073,6 +1086,7 @@ class GardenCanvasMultiSelectionSteps {
         mapNode("action:multi-mode").performClick()
         mapNode("map:object:bed:North").performClick()
         mapNode("map:object:planting:0").performClick()
+        compose.ensureCommonProperties()
         mapNode("field:multi-dx").performTextClearance()
         compose.onNodeWithTag("field:multi-dx").performTextInput("1")
         mapNode("action:multi-move").performClick()
@@ -1104,6 +1118,7 @@ class GardenCanvasMultiSelectionSteps {
         mapNode("multi:count").assertTextContains("0", substring = true)
         gesture(0.15, 0.15, 0.85, 0.85)
         mapNode("multi:count").assertTextContains("1", substring = true)
+        compose.ensureCommonProperties()
         mapNode("field:multi-dx").performTextClearance()
         compose.onNodeWithTag("field:multi-dx").performTextInput("0,2")
         mapNode("action:multi-move").performClick()
