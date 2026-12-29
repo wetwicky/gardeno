@@ -161,7 +161,7 @@ data class GardenMapCanvasViewport(
         val baseScale = fitScale(size)
         val margin = MAP_PADDING_PX * 2
         val focusWidth = (bounds.width * baseScale).toFloat().coerceAtLeast(1f)
-        val focusHeight = (bounds.height * baseScale).toFloat().coerceAtLeast(1f)
+        val focusHeight = (bounds.height * baseScale * GROUND_DEPTH_SCALE).toFloat().coerceAtLeast(1f)
         val nextZoom = min(
             (size.width - margin) / focusWidth,
             (size.height - margin) / focusHeight,
@@ -193,7 +193,7 @@ data class GardenMapCanvasViewport(
         val scale = fitScale(size)
         return GardenPoint(
             worldBounds.minX + (base.x - MAP_PADDING_PX) / scale,
-            worldBounds.minY + (size.height - MAP_PADDING_PX - base.y) / scale,
+            worldBounds.minY + (size.height - MAP_PADDING_PX - base.y) / (scale * GROUND_DEPTH_SCALE),
         )
     }
 
@@ -203,19 +203,20 @@ data class GardenMapCanvasViewport(
         val scale = fitScale(size)
         return Offset(
             MAP_PADDING_PX + ((point.xMeters - worldBounds.minX) * scale).toFloat(),
-            size.height - MAP_PADDING_PX - ((point.yMeters - worldBounds.minY) * scale).toFloat(),
+            size.height - MAP_PADDING_PX - ((point.yMeters - worldBounds.minY) * scale * GROUND_DEPTH_SCALE).toFloat(),
         )
     }
 
     private fun fitScale(size: Size): Float = min(
         (size.width - MAP_PADDING_PX * 2) / worldBounds.width.toFloat(),
-        (size.height - MAP_PADDING_PX * 2) / worldBounds.height.toFloat(),
+        (size.height - MAP_PADDING_PX * 2) / (worldBounds.height.toFloat() * GROUND_DEPTH_SCALE),
     )
 
     companion object {
         const val MIN_ZOOM = 0.01f
         const val MAX_ZOOM = 8f
         const val MAP_PADDING_PX = 18f
+        const val GROUND_DEPTH_SCALE = 0.72f
         const val MINIMUM_PLANTING_HIT_TARGET_DP = 48f
     }
 }

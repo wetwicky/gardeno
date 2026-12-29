@@ -172,7 +172,8 @@ private fun largestUnobstructedWorkspace(
         val margin = fitWorkspaceMargin(it, density)
         minOf(
             (it.width - 2 * margin).coerceAtLeast(1f) / bounds.width.toFloat(),
-            (it.height - 2 * margin).coerceAtLeast(1f) / bounds.height.toFloat(),
+            (it.height - 2 * margin).coerceAtLeast(1f) /
+                (bounds.height.toFloat() * GardenMapCanvasViewport.GROUND_DEPTH_SCALE),
         )
     }
 }
@@ -1627,7 +1628,8 @@ fun GardenMapsScreen(
                                     val scale = fitted.pixelsPerMeter(workspaceCanvasSize)
                                     val zoom = minOf(
                                         (available.width - 2 * margin).coerceAtLeast(1f) / (bounds.width.toFloat() * scale),
-                                        (available.height - 2 * margin).coerceAtLeast(1f) / (bounds.height.toFloat() * scale),
+                                        (available.height - 2 * margin).coerceAtLeast(1f) /
+                                            (bounds.height.toFloat() * scale * GardenMapCanvasViewport.GROUND_DEPTH_SCALE),
                                         GardenMapCanvasViewport.MAX_ZOOM,
                                     )
                                     val canvasCenter = Offset(workspaceCanvasSize.width / 2f, workspaceCanvasSize.height / 2f)
@@ -3436,9 +3438,10 @@ private fun GardenMapPreview(
                                     if (accumulatedPan.getDistance() > viewConfiguration.touchSlop) moveStarted = true
                                     if (moveStarted && allowMovement) {
                                         proposedCanopy = runCatching {
-                                            val center = gestureViewport.worldToCanvas(selectedGroup.origin, canvasSizeInPx)
-                                            val startAngle = atan2((center.y - firstDown.position.y).toDouble(), (firstDown.position.x - center.x).toDouble())
-                                            val endAngle = atan2((center.y - centroid.y).toDouble(), (centroid.x - center.x).toDouble())
+                                            val start = gestureViewport.canvasToWorld(firstDown.position, canvasSizeInPx)
+                                            val end = gestureViewport.canvasToWorld(centroid, canvasSizeInPx)
+                                            val startAngle = atan2(start.yMeters - selectedGroup.origin.yMeters, start.xMeters - selectedGroup.origin.xMeters)
+                                            val endAngle = atan2(end.yMeters - selectedGroup.origin.yMeters, end.xMeters - selectedGroup.origin.xMeters)
                                             startMap.rotatePlantingGroup(selectedGroup.id, selectedGroup.orientationDegrees + Math.toDegrees(endAngle - startAngle))
                                         }.getOrNull()
                                         invalidCanopy = proposedCanopy == null
@@ -3450,12 +3453,11 @@ private fun GardenMapPreview(
                                     if (accumulatedPan.getDistance() > viewConfiguration.touchSlop) moveStarted = true
                                     if (moveStarted && allowMovement) {
                                         proposedCanopy = runCatching {
-                                            val center = gestureViewport.worldToCanvas(selectedPlanting.center, canvasSizeInPx)
                                             val angle = Math.toRadians(selectedPlanting.orientationDegrees)
                                             val delta = centroid - firstDown.position
                                             val scale = gestureViewport.pixelsPerMeter(canvasSizeInPx)
                                             var deltaX = delta.x / scale.toDouble()
-                                            var deltaY = -delta.y / scale.toDouble()
+                                            var deltaY = -delta.y / (scale * GardenMapCanvasViewport.GROUND_DEPTH_SCALE).toDouble()
                                             if (gridSpacingMeters != null && canopyHandle != CanopyHandle.ROTATION) {
                                                 val widthHandle = canopyHandle == CanopyHandle.WIDTH
                                                 val distance = if (widthHandle) selectedPlanting.widthMeters / 2 else selectedPlanting.heightMeters / 2
@@ -3482,8 +3484,10 @@ private fun GardenMapPreview(
                                                     selectedPlanting.copy(heightMeters = if (invalidCanopy) 0.0001 else height)
                                                 }
                                                 CanopyHandle.ROTATION -> {
-                                                    val startAngle = atan2((center.y - firstDown.position.y).toDouble(), (firstDown.position.x - center.x).toDouble())
-                                                    val endAngle = atan2((center.y - centroid.y).toDouble(), (centroid.x - center.x).toDouble())
+                                                    val start = gestureViewport.canvasToWorld(firstDown.position, canvasSizeInPx)
+                                                    val end = gestureViewport.canvasToWorld(centroid, canvasSizeInPx)
+                                                    val startAngle = atan2(start.yMeters - selectedPlanting.center.yMeters, start.xMeters - selectedPlanting.center.xMeters)
+                                                    val endAngle = atan2(end.yMeters - selectedPlanting.center.yMeters, end.xMeters - selectedPlanting.center.xMeters)
                                                     selectedPlanting.copy(orientationDegrees = selectedPlanting.orientationDegrees + Math.toDegrees(endAngle - startAngle))
                                                 }
                                             }
@@ -3690,14 +3694,14 @@ private fun GardenMapPreview(
             planting.guidance?.inRowMeters?.let {
                 val half = (it * viewport.pixelsPerMeter(canvasSize) / 2).toFloat()
                 val dx = (half * cos(angle)).toFloat()
-                val dy = (half * sin(angle)).toFloat()
+                val dy = (half * sin(angle) * GardenMapCanvasViewport.GROUND_DEPTH_SCALE).toFloat()
                 drawLine(Color(0xFF6826A3), Offset(center.x - dx, center.y + dy), Offset(center.x + dx, center.y - dy),
                     strokeWidth = 4f, pathEffect = dash)
             }
             planting.guidance?.betweenRowsMeters?.let {
                 val half = (it * viewport.pixelsPerMeter(canvasSize) / 2).toFloat()
                 val dx = (half * sin(angle)).toFloat()
-                val dy = (half * cos(angle)).toFloat()
+                val dy = (half * cos(angle) * GardenMapCanvasViewport.GROUND_DEPTH_SCALE).toFloat()
                 drawLine(Color(0xFF6826A3), Offset(center.x - dx, center.y - dy), Offset(center.x + dx, center.y + dy),
                     strokeWidth = 4f, pathEffect = dash)
             }
@@ -3747,7 +3751,9 @@ private fun GardenMapPreview(
                     val centers = members.map { viewport.worldToCanvas(it.center, canvasSize) }
                     if (centers.isNotEmpty()) {
                         val width = members.maxOf { it.widthMeters.toFloat() * viewport.pixelsPerMeter(canvasSize) }
-                        val height = members.maxOf { it.heightMeters.toFloat() * viewport.pixelsPerMeter(canvasSize) }
+                        val height = members.maxOf {
+                            it.heightMeters.toFloat() * viewport.pixelsPerMeter(canvasSize) * GardenMapCanvasViewport.GROUND_DEPTH_SCALE
+                        }
                         val left = centers.minOf { it.x } - width / 2 - 5f
                         val right = centers.maxOf { it.x } + width / 2 + 5f
                         val top = centers.minOf { it.y } - height / 2 - 5f
@@ -3783,19 +3789,20 @@ private enum class CanopyHandle { WIDTH, HEIGHT, ROTATION }
 
 private fun groupRotationHandle(group: PlantingGroup, viewport: GardenMapCanvasViewport, size: Size, density: Float): Offset {
     val angle = Math.toRadians(group.orientationDegrees)
-    return viewport.worldToCanvas(group.origin, size) +
-        Offset(-sin(angle).toFloat(), -cos(angle).toFloat()) * (80f * density)
+    val axis = Offset(-sin(angle).toFloat(), -cos(angle).toFloat() * GardenMapCanvasViewport.GROUND_DEPTH_SCALE)
+    return viewport.worldToCanvas(group.origin, size) + axis / axis.getDistance() * (80f * density)
 }
 
 private fun canopyHandles(planting: Planting, viewport: GardenMapCanvasViewport, size: Size, density: Float): Map<CanopyHandle, Offset> {
     val center = viewport.worldToCanvas(planting.center, size)
     val angle = Math.toRadians(planting.orientationDegrees)
-    val x = Offset(cos(angle).toFloat(), -sin(angle).toFloat())
-    val y = Offset(-sin(angle).toFloat(), -cos(angle).toFloat())
-    val width = maxOf((planting.widthMeters * viewport.pixelsPerMeter(size) / 2).toFloat(), 48f * density)
-    val height = maxOf((planting.heightMeters * viewport.pixelsPerMeter(size) / 2).toFloat(), 48f * density)
-    return mapOf(CanopyHandle.WIDTH to center + x * width, CanopyHandle.HEIGHT to center + y * height,
-        CanopyHandle.ROTATION to center + y * (height + 48f * density))
+    val x = Offset(cos(angle).toFloat(), -sin(angle).toFloat() * GardenMapCanvasViewport.GROUND_DEPTH_SCALE)
+    val y = Offset(-sin(angle).toFloat(), -cos(angle).toFloat() * GardenMapCanvasViewport.GROUND_DEPTH_SCALE)
+    val width = maxOf((planting.widthMeters * viewport.pixelsPerMeter(size) / 2).toFloat() * x.getDistance(), 48f * density)
+    val height = maxOf((planting.heightMeters * viewport.pixelsPerMeter(size) / 2).toFloat() * y.getDistance(), 48f * density)
+    return mapOf(CanopyHandle.WIDTH to center + x / x.getDistance() * width,
+        CanopyHandle.HEIGHT to center + y / y.getDistance() * height,
+        CanopyHandle.ROTATION to center + y / y.getDistance() * (height + 48f * density))
 }
 
 private fun List<androidx.compose.ui.input.pointer.PointerInputChange>.pointerCentroid(previous: Boolean): Offset =
