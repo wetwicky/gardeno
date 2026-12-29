@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.9.0](https://github.com/wetwicky/gardeno/compare/v0.8.0...v0.9.0) (2026-12-29)
+
+
+### Features
+
+* **app:** add accessible curved workspace rail ([34d9957](https://github.com/wetwicky/gardeno/commit/34d9957b115497786866f4fa297bf42a79b4317d))
+* **app:** add adaptive workspace panels ([f0bc71a](https://github.com/wetwicky/gardeno/commit/f0bc71a44b478bc2abd61cbf10bea8fb9daff58a))
+* **app:** fit garden maps around workspace overlays ([be0cea1](https://github.com/wetwicky/gardeno/commit/be0cea18c7fe60340d67ea535494829d62e2ec80))
+* **app:** integrate curved workspace rail ([12cb021](https://github.com/wetwicky/gardeno/commit/12cb021ac2623f27fdf78029bbf216ebdc015de4))
+* **app:** integrate immersive workspace shell ([8678eff](https://github.com/wetwicky/gardeno/commit/8678eff0bcd5e8f72154e8684b6c4ac6a5f1ddc7))
+* **app:** integrate overlay-aware map fit ([8915797](https://github.com/wetwicky/gardeno/commit/8915797fc08eea528d21ac1ef6373e7edb3e125e))
+* **app:** integrate passive selection properties ([5fa2484](https://github.com/wetwicky/gardeno/commit/5fa24846c246945e6bf88be2709f10a1848ac9da))
+* **app:** integrate workspace gesture ownership ([05d9271](https://github.com/wetwicky/gardeno/commit/05d9271af4c8f428f543d3c01027b64dfde2bf97))
+* **app:** open common selection properties deliberately ([8cb85de](https://github.com/wetwicky/gardeno/commit/8cb85de534951a84d58fc8949ea8ae9f7c81f058)), refs [#99](https://github.com/wetwicky/gardeno/issues/99)
+* **app:** separate selection from property visibility ([ef04815](https://github.com/wetwicky/gardeno/commit/ef04815ce6a47c2f9e38fe3305d6a2873b73f7ff)), refs [#99](https://github.com/wetwicky/gardeno/issues/99)
+* **workspace:** add adaptive protected panels ([35a25e2](https://github.com/wetwicky/gardeno/commit/35a25e22e847f9674cfb681b6c240f3b3575e33d))
+* **workspace:** add immersive Garden Maps shell ([8ae4291](https://github.com/wetwicky/gardeno/commit/8ae4291d9df332b993fb52c68cfe9094be083751)), refs [#100](https://github.com/wetwicky/gardeno/issues/100)
+* **workspace:** preserve map gesture ownership ([4019a49](https://github.com/wetwicky/gardeno/commit/4019a4998b14bd732b0c8df502ea1b572abbf584))
+
+
+### Bug Fixes
+
+* **app:** expose properties for multiple selection ([7139cb1](https://github.com/wetwicky/gardeno/commit/7139cb178d50b358a0e19426eccdd8412bc2283e))
+* **app:** integrate curved rail gesture correction ([b55bbf5](https://github.com/wetwicky/gardeno/commit/b55bbf582347d63986f8bf862e2dd1d658e4fcc7))
+* **app:** integrate workspace placement correction ([2a4fb34](https://github.com/wetwicky/gardeno/commit/2a4fb349cd38854d1221471be8f5b335321d12de))
+* **app:** keep workspace controls clear of gesture insets ([010df9c](https://github.com/wetwicky/gardeno/commit/010df9cc4374e2f273c2c50c133acdb46d92cff1))
+* **app:** preserve map gestures around curved rail ([e284427](https://github.com/wetwicky/gardeno/commit/e284427120e5b2a39a85dbb72f78bf7d6ab7fc6d))
+* **app:** preserve placement through object panels ([0521b33](https://github.com/wetwicky/gardeno/commit/0521b33d247f2f675ba517d57636db24eaebff7c))
+* **app:** preserve resize interruption across property overlay ([9ed65a9](https://github.com/wetwicky/gardeno/commit/9ed65a9ead8cf70e942d1db6ea7de4a73b60c617)), refs [#99](https://github.com/wetwicky/gardeno/issues/99)
+* **app:** preserve useful fit on short displays ([3b26c38](https://github.com/wetwicky/gardeno/commit/3b26c384f9cc884f44fb7d34cfc7f83c93ca9db4))
+* **workspace:** block object selection during placement ([8852987](https://github.com/wetwicky/gardeno/commit/885298740c6ec073d08cd0841ecc34749eca6ea8))
+* **workspace:** center recovery and protect invitation ([e651d0a](https://github.com/wetwicky/gardeno/commit/e651d0a16bf80efcc278f051256375ade8dde5d3))
+* **workspace:** guard commands during manipulation ([e5da54b](https://github.com/wetwicky/gardeno/commit/e5da54b036fad05cd160181baf6e9ece5646c78b))
+* **workspace:** place previews on the full map canvas ([27c3b2e](https://github.com/wetwicky/gardeno/commit/27c3b2e8eb55286e574e8f9056d8e465c1648cbd))
+
 ## [0.8.0](https://github.com/wetwicky/gardeno/compare/v0.7.0...v0.8.0) (2026-12-28)
 
 
