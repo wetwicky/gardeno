@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="fr">
+    <string name="settings_open">Paramètres</string>
+    <string name="settings_title">Paramètres</string>
+    <string name="settings_map_appearance">Style de la carte du jardin</string>
+    <string name="settings_appearance_cozy">Chaleureux</string>
+    <string name="settings_appearance_cozy_description">Style de la carte du jardin : chaleureux</string>
     <string name="crop_name_unknown">Plante inconnue</string>
     <string name="measurement_grid_spacing">Espacement de la grille (%1$s)</string>
     <string name="measurement_grid_enable">Activer la grille de mesure</string>
