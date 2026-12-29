@@ -259,6 +259,59 @@ class GardenMapsScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "fr-rCA-w360dp-h640dp")
+    fun railAvoidsSystemGestureInsets() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        val initialCanvas = compose.onNodeWithTag("workspace:canvas").fetchSemanticsNode().boundsInRoot
+        compose.runOnUiThread {
+            val insets = androidx.core.view.WindowInsetsCompat.Builder()
+                .setInsets(
+                    androidx.core.view.WindowInsetsCompat.Type.systemGestures(),
+                    androidx.core.graphics.Insets.of(40, 24, 40, 32),
+                ).build()
+            androidx.core.view.ViewCompat.dispatchApplyWindowInsets(compose.activity.window.decorView, insets)
+        }
+        compose.waitForIdle()
+        val workspace = compose.onNodeWithTag("workspace:screen").fetchSemanticsNode().boundsInRoot
+        assertEquals(initialCanvas, compose.onNodeWithTag("workspace:canvas").fetchSemanticsNode().boundsInRoot)
+        val rail = compose.onNodeWithTag("workspace:rail").fetchSemanticsNode().boundsInRoot
+        assertTrue("Rail $rail must avoid the system gesture strip at ${workspace.right}",
+            rail.right <= workspace.right - 40f)
+        val invitation = compose.onNodeWithTag("workspace:empty-invitation").fetchSemanticsNode().boundsInRoot
+        assertTrue("Invitation $invitation must remain clear of rail $rail", invitation.right <= rail.left)
+        listOf("add", "properties", "objects", "plans", "display").forEach { menu ->
+            val bounds = compose.onNodeWithTag("workspace:rail:$menu").fetchSemanticsNode().boundsInRoot
+            assertTrue("Rail command $menu at $bounds must avoid the system gesture strip", bounds.right <= workspace.right - 40f)
+        }
+        val back = compose.onNodeWithTag("workspace:return").fetchSemanticsNode().boundsInRoot
+        assertTrue("Return $back must avoid the system gesture strip", back.left >= workspace.left + 40f)
+        assertTrue("Return $back must avoid the top system interaction area", back.top >= workspace.top + 24f)
+        val recovery = compose.onNodeWithTag("workspace:recovery").fetchSemanticsNode().boundsInRoot
+        assertTrue("Recovery $recovery must avoid the bottom system interaction area", recovery.bottom <= workspace.bottom - 32f)
+        assertTrue("Rail $rail must avoid vertical system interaction areas",
+            rail.top >= workspace.top + 24f && rail.bottom <= workspace.bottom - 32f)
+        createMap("Inset fit")
+        scrollToScreenTag("action:area-rectangle")
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        scrollToScreenTag("map:object:area")
+        compose.onNodeWithTag("map:object:area").performClick()
+        openWorkspaceMenu("display")
+        val panel = compose.onNodeWithTag("screen:garden-maps").fetchSemanticsNode().boundsInRoot
+        assertTrue("Panel $panel must avoid the system gesture strip", panel.left >= workspace.left + 40f)
+        assertTrue("Panel $panel must avoid the bottom system interaction area", panel.bottom <= workspace.bottom - 32f)
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:fit-map"))
+        compose.onNodeWithTag("action:fit-map").performClick()
+        val fittedProperties = compose.onNodeWithTag("action:selection-properties").fetchSemanticsNode().boundsInRoot
+        assertTrue("Fit must keep properties $fittedProperties inside safe interaction areas",
+            fittedProperties.left >= workspace.left + 40f && fittedProperties.right <= workspace.right - 40f &&
+                fittedProperties.top >= workspace.top + 24f && fittedProperties.bottom <= workspace.bottom - 32f)
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:pan-right"))
+        repeat(30) { compose.onNodeWithTag("action:pan-right").performClick() }
+        val properties = compose.onNodeWithTag("action:selection-properties").fetchSemanticsNode().boundsInRoot
+        assertTrue("Properties $properties must avoid the system gesture strip", properties.right <= workspace.right - 40f)
+    }
+
+    @Test
     fun selectingBedWaitsForExplicitPropertiesAndKeepsSelectionWhenClosed() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
         createMap("Passive selection")
