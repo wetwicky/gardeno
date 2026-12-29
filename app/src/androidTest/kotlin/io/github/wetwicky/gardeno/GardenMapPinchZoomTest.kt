@@ -3,6 +3,7 @@ package io.github.wetwicky.gardeno
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
+import android.view.Window
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateMapOf
@@ -15,6 +16,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.wetwicky.gardeno.core.GardenMap
 import io.github.wetwicky.gardeno.core.GardenPoint
 import io.github.wetwicky.gardeno.core.GardenPolygon
+import java.util.Collections
 import java.util.UUID
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -22,13 +24,16 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Pinch-to-zoom on the Garden Map screen with OS-injected two-finger touches. The screen is hosted alone on
- * an in-memory synthetic map, so the test reads and writes none of the app's saved data.
+ * Pinch-to-zoom on the Garden Map screen with two-finger touches injected through the system. The screen is
+ * hosted alone on an in-memory synthetic map, so the test reads and writes none of the app's saved data.
  */
 @RunWith(AndroidJUnit4::class)
 class GardenMapPinchZoomTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
+
+    /** What reached the activity, so that a failure separates undelivered touches from an ignored pinch. */
+    private val received = Collections.synchronizedList(mutableListOf<String>())
 
     @Test
     fun pinchingTheIllustratedMapZoomsInAndOut() {
@@ -38,12 +43,12 @@ class GardenMapPinchZoomTest {
         pinch(fromHalfSpan = 0.08f, toHalfSpan = 0.16f)
         compose.waitForIdle()
         val zoomedIn = zoomPercent()
-        assertTrue("Spreading two fingers must zoom in: $initial% to $zoomedIn%", zoomedIn > initial)
+        assertTrue("Spreading two fingers must zoom in: $initial% to $zoomedIn%; received $received", zoomedIn > initial)
 
         pinch(fromHalfSpan = 0.16f, toHalfSpan = 0.08f)
         compose.waitForIdle()
         val zoomedOut = zoomPercent()
-        assertTrue("Closing two fingers must zoom out: $zoomedIn% to $zoomedOut%", zoomedOut < zoomedIn)
+        assertTrue("Closing two fingers must zoom out: $zoomedIn% to $zoomedOut%; received $received", zoomedOut < zoomedIn)
     }
 
     private fun showSyntheticMap() {
@@ -89,7 +94,18 @@ class GardenMapPinchZoomTest {
                 )
             }
         }
-        compose.waitForIdle()
+        compose.runOnUiThread { recordTouches(compose.activity.window) }
+        compose.waitUntil("the map window has focus", 10_000) { compose.activity.hasWindowFocus() }
+    }
+
+    private fun recordTouches(window: Window) {
+        val original = window.callback
+        window.callback = object : Window.Callback by original {
+            override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+                received += "${MotionEvent.actionToString(event.action)}x${event.pointerCount}"
+                return original.dispatchTouchEvent(event)
+            }
+        }
     }
 
     /** The zoom the map announces to accessibility services, in either app language. */
@@ -101,6 +117,7 @@ class GardenMapPinchZoomTest {
 
     /** Moves two fingers apart or together around the map center; half spans are fractions of its width. */
     private fun pinch(fromHalfSpan: Float, toHalfSpan: Float) {
+        received.clear()
         val canvas = compose.onNodeWithTag("map:geometry-preview").fetchSemanticsNode().boundsInWindow
         val window = IntArray(2)
         compose.runOnUiThread { compose.activity.window.decorView.getLocationOnScreen(window) }
@@ -131,10 +148,8 @@ class GardenMapPinchZoomTest {
                 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0,
             )
             try {
-                assertTrue(
-                    "The system rejected the touch event",
-                    InstrumentationRegistry.getInstrumentation().uiAutomation.injectInputEvent(event, true),
-                )
+                // Unlike UiAutomation, this fails when another window (a system dialog, the launcher) would get the touch.
+                InstrumentationRegistry.getInstrumentation().sendPointerSync(event)
             } finally {
                 event.recycle()
             }
@@ -153,5 +168,9 @@ class GardenMapPinchZoomTest {
         }
         inject(MotionEvent.ACTION_POINTER_UP or secondPointer, end)
         inject(MotionEvent.ACTION_UP, end.take(1))
+        assertTrue(
+            "The two-finger move did not reach the map window; received $received",
+            "ACTION_MOVEx2" in received,
+        )
     }
 }
