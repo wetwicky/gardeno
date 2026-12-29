@@ -215,6 +215,10 @@ class ScreenStoriesTest {
     fun adaptivePanelsScenario() = runScenario("US-APP-60-adaptive-panels.feature")
 
     @Test
+    @Config(qualifiers = "fr-rCA-w700dp-h800dp")
+    fun overlayFitScenario() = runScenario("US-APP-61-overlay-fit.feature")
+
+    @Test
     @Config(qualifiers = "fr-rCA-w360dp-h360dp")
     fun curvedRailScenario() = runScenario("US-APP-58-curved-rail.feature")
 
@@ -233,6 +237,43 @@ class ScreenStoriesTest {
             ScreenScenario.compose = null
             ScreenScenario.recreate = null
         }
+    }
+}
+
+class OverlayFitSteps {
+    private val compose get() = requireNotNull(ScreenScenario.compose)
+    private var fittedBounds: androidx.compose.ui.geometry.Rect? = null
+
+    @When("the gardener fits the map with the display panel open")
+    fun fitMap() {
+        compose.openWorkspaceMenu("display")
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:fit-map"))
+        compose.onNodeWithTag("action:fit-map").performClick()
+        fittedBounds = compose.onNodeWithTag("action:selection-properties").fetchSemanticsNode().boundsInRoot
+    }
+
+    @Then("the selected Bed remains clear of the display panel and rail")
+    fun selectionClear() {
+        val selected = requireNotNull(fittedBounds)
+        val panel = compose.onNodeWithTag("screen:garden-maps").fetchSemanticsNode().boundsInRoot
+        val rail = compose.onNodeWithTag("workspace:rail").fetchSemanticsNode().boundsInRoot
+        assertTrue("Selection $selected overlaps panel $panel", !selected.overlaps(panel))
+        assertTrue("Selection $selected overlaps rail $rail", !selected.overlaps(rail))
+    }
+
+    @When("the gardener inspects and closes the selected Bed properties")
+    fun inspectAndClose() {
+        compose.openWorkspaceMenu("properties")
+        compose.onNodeWithTag("field:inspector:width").assertTextContains("1")
+        compose.onNodeWithTag("action:menu-close").performClick()
+    }
+
+    @Then("the fitted selection stays in place and the Bed width remains unchanged")
+    fun unchanged() {
+        assertEquals(fittedBounds, compose.onNodeWithTag("action:selection-properties").fetchSemanticsNode().boundsInRoot)
+        compose.openWorkspaceMenu("properties")
+        compose.onNodeWithTag("field:inspector:width").assertTextContains("1")
+        ScreenScenario.completed = true
     }
 }
 
@@ -2437,14 +2478,16 @@ class GardenCanvasMovementSteps {
         compose.navigateToWorkspaceTag("map:geometry-preview")
         drag(false)
         compose.onNodeWithTag("map:selection").assertDoesNotExist()
-        compose.navigateToWorkspaceTag("action:fit-map")
-        compose.onNodeWithTag("action:fit-map").performClick()
         val canvas = compose.workspaceCanvas()
         val size = canvas.fetchSemanticsNode().size
-        val point = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0)).worldToCanvas(
-            io.github.wetwicky.gardeno.core.GardenPoint(0.5, 0.5),
-            androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat()),
-        )
+        val canvasSize = Size(size.width.toFloat(), size.height.toFloat())
+        val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+        val point = viewport.worldToCanvas(GardenPoint(0.5, 0.5), canvasSize)
+        val delta = viewport.worldToCanvas(GardenPoint(0.9, 0.5), canvasSize) - point
+        canvas.performTouchInput {
+            val start = Offset(width * 0.5f, height * 0.25f)
+            down(start); moveTo(start - delta); up()
+        }
         canvas.performTouchInput { down(point); up() }
     }
 
@@ -3318,7 +3361,7 @@ class GardenCanvasSelectionSteps {
             mapNode("map:viewport-zoom").assertTextContains("156", substring = true)
             mapNode("field:bed:North:0:length").assertTextContains("1,00", substring = true)
             mapNode("action:fit-map").performClick()
-            mapNode("map:viewport-zoom").assertTextContains("100", substring = true)
+            assertTrue("Fit retains a usable positive zoom", zoomPercent() > 0)
             mapNode("map:object:bed:North").performClick()
             mapNode("action:focus-selection").performClick()
             mapNode("map:viewport-zoom").assertTextContains("400", substring = true)

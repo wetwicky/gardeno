@@ -142,7 +142,7 @@ data class GardenMapCanvasViewport(
     fun panBy(delta: Offset) = copy(panX = panX + delta.x, panY = panY + delta.y)
 
     fun zoomBy(factor: Float, anchor: Offset, size: Size): GardenMapCanvasViewport {
-        val nextZoom = (zoom * factor).coerceIn(MIN_ZOOM, MAX_ZOOM)
+        val nextZoom = (zoom * factor).coerceIn(min(MIN_ZOOM, zoom), MAX_ZOOM)
         val center = Offset(size.width / 2f, size.height / 2f)
         val baseAtAnchor = Offset(
             (anchor.x - center.x - panX) / zoom + center.x,
@@ -213,7 +213,7 @@ data class GardenMapCanvasViewport(
     )
 
     companion object {
-        const val MIN_ZOOM = 0.5f
+        const val MIN_ZOOM = 0.01f
         const val MAX_ZOOM = 8f
         const val MAP_PADDING_PX = 18f
         const val MINIMUM_PLANTING_HIT_TARGET_DP = 48f
