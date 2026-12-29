@@ -101,13 +101,192 @@ private val strawberry = foliage + listOf(
     Petal(0.17f, -0.21f, 0.025f, 0.035f, Color(0xFFFFE2A3)),
 )
 
+private val eggplant = foliage + listOf(
+    Petal(0f, -0.31f, 0.43f, 0.55f, Color(0xFF59335F), 15f),
+    Petal(-0.02f, -0.34f, 0.34f, 0.47f, Color(0xFF804A88), 15f),
+    Petal(-0.10f, -0.42f, 0.07f, 0.16f, Color(0xFFB988B4), 20f),
+    Petal(0f, -0.57f, 0.28f, 0.11f, stem),
+)
+
+private val pumpkin = foliage + listOf(
+    Petal(0f, -0.29f, 0.72f, 0.49f, Color(0xFFB9682D)),
+    Petal(-0.19f, -0.29f, 0.31f, 0.43f, Color(0xFFE78431)),
+    Petal(0.19f, -0.29f, 0.31f, 0.43f, Color(0xFFE78431)),
+    Petal(0f, -0.29f, 0.31f, 0.46f, Color(0xFFF29B3A)),
+    Petal(0f, -0.55f, 0.10f, 0.17f, stem, 15f),
+)
+
+private fun root(color: Color, highlight: Color) = foliage + listOf(
+    Petal(0f, -0.28f, 0.47f, 0.48f, color),
+    Petal(-0.04f, -0.32f, 0.36f, 0.39f, highlight),
+    Petal(0f, -0.06f, 0.08f, 0.15f, color),
+)
+
+private val beet = root(Color(0xFF843C4E), Color(0xFFB05A68))
+private val turnip = root(Color(0xFFB18A9B), Color(0xFFF0E3D4)) + listOf(
+    Petal(0f, -0.43f, 0.38f, 0.16f, Color(0xFFAA7C9C)),
+)
+private val radish = root(Color(0xFFA53F50), Color(0xFFD95C69)) + listOf(
+    Petal(0f, -0.08f, 0.10f, 0.12f, Color(0xFFF2DDD4)),
+)
+
+private val garlic = listOf(
+    Petal(-0.12f, -0.66f, 0.13f, 0.58f, leaf, -18f),
+    Petal(0.10f, -0.67f, 0.13f, 0.60f, leafLight, 18f),
+    Petal(0f, -0.29f, 0.55f, 0.48f, Color(0xFFBDAD98)),
+    Petal(-0.15f, -0.29f, 0.23f, 0.42f, Color(0xFFF2E9D5)),
+    Petal(0.15f, -0.29f, 0.23f, 0.42f, Color(0xFFF2E9D5)),
+    Petal(0f, -0.29f, 0.22f, 0.46f, Color(0xFFFFF5DF)),
+)
+private val onion = listOf(
+    Petal(-0.10f, -0.66f, 0.10f, 0.58f, leaf, -16f),
+    Petal(0.10f, -0.67f, 0.10f, 0.59f, leafLight, 16f),
+    Petal(0f, -0.27f, 0.53f, 0.47f, Color(0xFFAD7C43)),
+    Petal(0f, -0.29f, 0.44f, 0.40f, Color(0xFFD7A45C)),
+    Petal(-0.10f, -0.31f, 0.08f, 0.25f, Color(0xFFEAC98D), 12f),
+)
+private val leek = listOf(
+    Petal(-0.20f, -0.66f, 0.16f, 0.55f, Color(0xFF518575), -35f),
+    Petal(0.20f, -0.66f, 0.16f, 0.55f, Color(0xFF609586), 35f),
+    Petal(0f, -0.69f, 0.18f, 0.58f, Color(0xFF78A895)),
+    Petal(0f, -0.27f, 0.25f, 0.50f, Color(0xFFD9E4C4)),
+    Petal(-0.04f, -0.27f, 0.08f, 0.42f, Color(0xFFF4F1D9)),
+)
+private val spinach = listOf(
+    Petal(0f, -0.28f, 0.09f, 0.52f, stem),
+    Petal(-0.22f, -0.41f, 0.31f, 0.48f, Color(0xFF4F8851), -42f),
+    Petal(0.22f, -0.41f, 0.31f, 0.48f, Color(0xFF568F53), 42f),
+    Petal(0f, -0.55f, 0.32f, 0.50f, Color(0xFF70A95F)),
+    Petal(0f, -0.52f, 0.04f, 0.35f, Color(0xFFA7CC85)),
+)
+
+private fun florets(head: Color, light: Color) = listOf(
+    Petal(0f, -0.26f, 0.22f, 0.46f, Color(0xFF78A16C)),
+    Petal(-0.22f, -0.53f, 0.30f, 0.29f, head),
+    Petal(0.22f, -0.53f, 0.30f, 0.29f, head),
+    Petal(-0.11f, -0.68f, 0.31f, 0.31f, light),
+    Petal(0.13f, -0.68f, 0.31f, 0.31f, light),
+    Petal(0f, -0.52f, 0.35f, 0.32f, light),
+    Petal(-0.25f, -0.27f, 0.32f, 0.16f, leaf, 30f),
+    Petal(0.25f, -0.27f, 0.32f, 0.16f, leaf, -30f),
+)
+private val broccoli = florets(Color(0xFF386F48), Color(0xFF568C54))
+private val cauliflower = florets(Color(0xFFD4D5B8), Color(0xFFF3EDD5))
+private val brusselsSprouts = foliage + listOf(
+    Petal(0f, -0.48f, 0.12f, 0.70f, stem),
+    Petal(-0.10f, -0.25f, 0.20f, 0.20f, leafLight),
+    Petal(0.10f, -0.35f, 0.20f, 0.20f, leaf),
+    Petal(-0.10f, -0.47f, 0.20f, 0.20f, leafLight),
+    Petal(0.10f, -0.59f, 0.20f, 0.20f, leaf),
+    Petal(0f, -0.76f, 0.31f, 0.23f, leafLight),
+)
+
+private fun longFruit(dark: Color, light: Color) = foliage + listOf(
+    Petal(0f, -0.30f, 0.32f, 0.60f, dark, 20f),
+    Petal(-0.02f, -0.32f, 0.24f, 0.52f, light, 20f),
+    Petal(-0.07f, -0.38f, 0.035f, 0.30f, Color(0xFFA4C580), 20f),
+)
+private val cucumber = longFruit(Color(0xFF396C47), Color(0xFF5C9B60))
+private val zucchini = longFruit(Color(0xFF315C3A), Color(0xFF477E48)) + listOf(
+    Petal(0.04f, -0.25f, 0.025f, 0.28f, Color(0xFF86A96A), 20f),
+)
+private val winterSquash = foliage + listOf(
+    Petal(0f, -0.26f, 0.48f, 0.43f, Color(0xFF638268)),
+    Petal(0f, -0.48f, 0.29f, 0.37f, Color(0xFF78987B)),
+    Petal(-0.08f, -0.30f, 0.07f, 0.24f, Color(0xFFA7BE93), 10f),
+    Petal(0f, -0.68f, 0.09f, 0.13f, stem),
+)
+private val corn = listOf(
+    Petal(0f, -0.38f, 0.10f, 0.72f, stem),
+    Petal(-0.20f, -0.34f, 0.20f, 0.53f, leaf, -38f),
+    Petal(0.20f, -0.34f, 0.20f, 0.53f, leaf, 38f),
+    Petal(0f, -0.53f, 0.30f, 0.55f, Color(0xFFC8983C)),
+    Petal(0f, -0.53f, 0.24f, 0.49f, Color(0xFFF0CE67)),
+    Petal(0f, -0.75f, 0.22f, 0.10f, Color(0xFFD7B165)),
+    Petal(0f, -0.63f, 0.21f, 0.025f, Color(0xFFC8983C)),
+    Petal(0f, -0.53f, 0.23f, 0.025f, Color(0xFFC8983C)),
+    Petal(0f, -0.43f, 0.21f, 0.025f, Color(0xFFC8983C)),
+)
+
+private fun pods(pod: Color, width: Float) = foliage + listOf(
+    Petal(-0.17f, -0.33f, width, 0.43f, pod, -35f),
+    Petal(0.15f, -0.43f, width, 0.47f, pod, 30f),
+    Petal(-0.17f, -0.33f, width * 0.22f, 0.28f, leafLight, -35f),
+    Petal(0.15f, -0.43f, width * 0.22f, 0.30f, leafLight, 30f),
+)
+private val greenBeans = pods(Color(0xFF548B4C), 0.10f)
+private val favaBeans = pods(Color(0xFF67985C), 0.20f)
+private val peas = pods(Color(0xFF78A75D), 0.18f) + listOf(
+    Petal(0.10f, -0.52f, 0.08f, 0.08f, Color(0xFFB8D38B)),
+    Petal(0.15f, -0.43f, 0.08f, 0.08f, Color(0xFFB8D38B)),
+    Petal(0.20f, -0.34f, 0.08f, 0.08f, Color(0xFFB8D38B)),
+)
+private val potato = foliage + listOf(
+    Petal(-0.17f, -0.20f, 0.32f, 0.23f, Color(0xFFAC855B), -15f),
+    Petal(0.16f, -0.18f, 0.33f, 0.25f, Color(0xFFC5A16D), 15f),
+    Petal(-0.19f, -0.22f, 0.035f, 0.025f, Color(0xFF806443)),
+    Petal(0.17f, -0.20f, 0.035f, 0.025f, Color(0xFF806443)),
+)
+private val rhubarb = listOf(
+    Petal(-0.10f, -0.33f, 0.09f, 0.59f, Color(0xFFAA5C58), -18f),
+    Petal(0.10f, -0.33f, 0.09f, 0.59f, Color(0xFFBE7066), 18f),
+    Petal(-0.22f, -0.65f, 0.43f, 0.36f, leaf, -25f),
+    Petal(0.22f, -0.65f, 0.43f, 0.36f, leafLight, 25f),
+    Petal(0f, -0.75f, 0.36f, 0.34f, Color(0xFF79AA63)),
+)
+private val groundCherry = foliage + listOf(
+    Petal(-0.15f, -0.29f, 0.29f, 0.34f, Color(0xFFBA8D53), -15f),
+    Petal(0.16f, -0.25f, 0.29f, 0.34f, Color(0xFFD3AA68), 15f),
+    Petal(-0.15f, -0.28f, 0.16f, 0.17f, Color(0xFFF1C75D)),
+    Petal(0.16f, -0.24f, 0.16f, 0.17f, Color(0xFFF1C75D)),
+)
+private val raspberry = foliage + listOf(
+    Petal(-0.15f, -0.27f, 0.27f, 0.30f, Color(0xFF9F4057)),
+    Petal(0.16f, -0.25f, 0.27f, 0.30f, Color(0xFFB74E63)),
+    Petal(-0.19f, -0.31f, 0.10f, 0.10f, Color(0xFFD97880)),
+    Petal(-0.10f, -0.24f, 0.10f, 0.10f, Color(0xFFD97880)),
+    Petal(0.12f, -0.29f, 0.10f, 0.10f, Color(0xFFE08388)),
+    Petal(0.20f, -0.22f, 0.10f, 0.10f, Color(0xFFE08388)),
+)
+private val cherryTomato = foliage + listOf(
+    Petal(-0.20f, -0.34f, 0.17f, 0.17f, Color(0xFFE76B50)),
+    Petal(-0.11f, -0.21f, 0.17f, 0.17f, Color(0xFFCA513D)),
+    Petal(0.17f, -0.31f, 0.17f, 0.17f, Color(0xFFE76B50)),
+    Petal(0.08f, -0.18f, 0.17f, 0.17f, Color(0xFFF0805F)),
+    Petal(0f, -0.53f, 0.17f, 0.17f, Color(0xFFDD5943)),
+)
+
 private fun illustratedPlant(crop: String): List<Petal> = when (crop) {
-    "tomatoes", "cherry-tomatoes" -> tomato
+    "tomatoes" -> tomato
+    "cherry-tomatoes" -> cherryTomato
     "carrots" -> carrot
     "lettuce" -> lettuce
     "cabbage" -> cabbage
     "peppers" -> pepper
     "strawberries" -> strawberry
+    "eggplants" -> eggplant
+    "pumpkins" -> pumpkin
+    "garlic" -> garlic
+    "beets" -> beet
+    "broccoli" -> broccoli
+    "ground-cherries" -> groundCherry
+    "cauliflower" -> cauliflower
+    "brussels-sprouts" -> brusselsSprouts
+    "cucumbers" -> cucumber
+    "winter-squash" -> winterSquash
+    "zucchini" -> zucchini
+    "spinach" -> spinach
+    "fava-beans" -> favaBeans
+    "raspberries" -> raspberry
+    "green-beans" -> greenBeans
+    "corn" -> corn
+    "turnips" -> turnip
+    "onions" -> onion
+    "leeks" -> leek
+    "peas" -> peas
+    "potatoes" -> potato
+    "radish" -> radish
+    "rhubarb" -> rhubarb
     else -> foliage
 }
 

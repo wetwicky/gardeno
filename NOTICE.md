@@ -11,6 +11,14 @@ approved “Jardin illustré” prototype A. They are part of the application so
 
 The Garden Map Planting illustrations are original procedural vector drawings created for Gardeno and distributed
 under [LICENSE](LICENSE). They are bundled in the application and require no third-party artwork or network access.
+The approved “Jardin illustré” prototype A is the visual direction; no game artwork is used.
+
+Specific illustrations cover all 30 catalog Crop IDs: `garlic`, `eggplants`, `beets`, `broccoli`, `carrots`,
+`ground-cherries`, `cauliflower`, `cabbage`, `brussels-sprouts`, `pumpkins`, `cucumbers`, `winter-squash`,
+`zucchini`, `spinach`, `fava-beans`, `strawberries`, `raspberries`, `green-beans`, `lettuce`, `corn`, `turnips`,
+`onions`, `leeks`, `peas`, `peppers`, `potatoes`, `radish`, `rhubarb`, `tomatoes`, and `cherry-tomatoes`.
+No current catalog Crop uses the generic foliage fallback. Unknown IDs and future catalog Crops without a
+specific illustration use that fallback, so saved maps remain usable without downloading assets.
 
 - **Frost statistics:** Environment and Climate Change Canada, Canadian Climate Normals 1991–2020, https://climate.weather.gc.ca/climate_normals/index_e.html (accessed 2026-12-13).
   Based on Environment and Climate Change Canada data.
