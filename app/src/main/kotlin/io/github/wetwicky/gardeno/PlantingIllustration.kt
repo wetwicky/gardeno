@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
 import io.github.wetwicky.gardeno.core.Planting
 import kotlin.math.cos
 import kotlin.math.max
@@ -311,6 +312,7 @@ internal fun DrawScope.drawPlantingIllustration(
     viewport: GardenMapCanvasViewport,
     size: Size,
     density: Float,
+    cropCue: String,
 ) {
     val center = viewport.worldToCanvas(planting.center, size)
     val width = planting.artworkWidth(viewport, size)
@@ -318,8 +320,8 @@ internal fun DrawScope.drawPlantingIllustration(
         drawCircle(Color.White, radius = 24f * density, center = center)
         drawCircle(stem, radius = 24f * density, center = center, style = Stroke(width = 1.5f * density))
     }
-    val drawnWidth = if (width < 48f * density) 36f * density else width
-    val anchor = if (width < 48f * density) center + Offset(0f, 16f * density) else center
+    val drawnWidth = if (width < 48f * density) 28f * density else width
+    val anchor = if (width < 48f * density) center + Offset(0f, 8f * density) else center
     illustratedPlant(planting.cropId.value).forEach { petal ->
         val middle = anchor + Offset(petal.x * drawnWidth, petal.y * drawnWidth)
         rotate(petal.angle, middle) {
@@ -329,6 +331,15 @@ internal fun DrawScope.drawPlantingIllustration(
                 Size(petal.width * drawnWidth, petal.height * drawnWidth),
             )
         }
+    }
+    if (width < 48f * density) {
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.rgb(35, 54, 35)
+            textAlign = android.graphics.Paint.Align.CENTER
+            textSize = 10f * density
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        }
+        drawContext.canvas.nativeCanvas.drawText(cropCue, center.x, center.y + 19f * density, paint)
     }
 }
 

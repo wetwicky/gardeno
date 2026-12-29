@@ -3357,6 +3357,16 @@ private fun GardenMapPreview(
     val zoomDescription = stringResource(R.string.garden_map_canvas_description, map.name, (viewport.zoom * 100).toInt())
     val drawnMap = preview ?: map
     val labels = drawnMap.plantings.associate { it.id to stringResource(cropNameRes(it.cropId)) }
+    val density = LocalDensity.current.density
+    var measuredCanvasSize by remember(map.id) { mutableStateOf(Size.Zero) }
+    val markerNames = if (measuredCanvasSize == Size.Zero) emptyList() else {
+        drawnMap.plantings.filter {
+            it.artworkWidth(viewport, measuredCanvasSize) < 48f * density
+        }.map { labels.getValue(it.id) }
+    }
+    val markerDescription = if (markerNames.isEmpty()) null else {
+        stringResource(R.string.garden_map_marker_description, markerNames.joinToString(", "))
+    }
     val highlights = (if (multiMode) multiSelection else setOfNotNull(selectedObject)) + additionalHighlights
     val selectedPlantingIds = highlights.flatMap { selection ->
         when (selection.kind) {
@@ -3410,12 +3420,14 @@ private fun GardenMapPreview(
     val latestOnMultiMovementCommit by rememberUpdatedState(onMultiMovementCommit)
     var marquee by remember(map.id) { mutableStateOf<Pair<Offset, Offset>?>(null) }
     val latestOnBoundaryCommit by rememberUpdatedState(onBoundaryCommit)
-    val density = LocalDensity.current.density
     Canvas(
         modifier
             .clipToBounds()
-            .semantics { contentDescription = (listOf(zoomDescription) + selectedDescriptions + warningDescriptions).joinToString(" ") }
-            .onSizeChanged { latestOnCanvasSizeChanged(Size(it.width.toFloat(), it.height.toFloat())) }
+            .semantics { contentDescription = (listOfNotNull(zoomDescription, markerDescription) + selectedDescriptions + warningDescriptions).joinToString(" ") }
+            .onSizeChanged {
+                measuredCanvasSize = Size(it.width.toFloat(), it.height.toFloat())
+                latestOnCanvasSizeChanged(measuredCanvasSize)
+            }
             .pointerInput(map, selectedObject?.key, multiMode, multiSelection, interactionEnabled, gridSpacingMeters, gestureCancellation) {
                 if (interactionEnabled) awaitEachGesture {
                     val firstDown = awaitFirstDown(requireUnconsumed = false)
@@ -3702,7 +3714,7 @@ private fun GardenMapPreview(
             }
         }
         map.plantings.inGroundDepthOrder().forEach { planting ->
-            drawPlantingIllustration(planting, viewport, canvasSize, density)
+            drawPlantingIllustration(planting, viewport, canvasSize, density, labels.getValue(planting.id).take(3).uppercase(locale))
         }
 
         boundaryPreview?.let { vertices ->
