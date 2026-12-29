@@ -239,7 +239,10 @@ class AdaptivePanelSteps {
     private val compose get() = requireNotNull(ScreenScenario.compose)
 
     @When("the gardener switches to the display panel")
-    fun switchPanel() = compose.openWorkspaceMenu("display")
+    fun switchPanel() {
+        compose.onNodeWithTag("workspace:rail:display")
+            .performSemanticsAction(SemanticsActions.OnClick) { it() }
+    }
 
     @When("the gardener enters an invalid Bed width")
     fun invalidWidth() {

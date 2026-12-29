@@ -246,7 +246,7 @@ class GardenMapsScreenTest {
         addBed("North")
         scrollToScreenTag("map:object:bed:North")
         compose.onNodeWithTag("map:object:bed:North").performClick()
-        compose.onNodeWithTag("workspace:rail:properties").performClick()
+        openWorkspaceMenu("properties")
 
         val content = compose.onNodeWithTag("screen:garden-maps").fetchSemanticsNode().boundsInRoot
         val sheet = compose.onNodeWithTag("inspector:sheet").fetchSemanticsNode().boundsInRoot
@@ -611,7 +611,8 @@ class GardenMapsScreenTest {
             compose.activityRule.scenario.recreate()
 
             compose.onNodeWithTag("field:inspector:width").assertTextContains("2")
-            compose.onNodeWithTag("workspace:rail:display").performClick()
+            compose.onNodeWithTag("workspace:rail:display")
+                .performSemanticsAction(SemanticsActions.OnClick) { it() }
             compose.onNodeWithTag("dialog:inspector-draft").assertIsDisplayed()
         }
 
@@ -624,7 +625,8 @@ class GardenMapsScreenTest {
             compose.onNodeWithTag("field:inspector:vertex-4-x").assertExists()
             compose.activityRule.scenario.recreate()
             compose.onNodeWithTag("field:inspector:vertex-4-x").assertExists()
-            compose.onNodeWithTag("workspace:rail:display").performClick()
+            compose.onNodeWithTag("workspace:rail:display")
+                .performSemanticsAction(SemanticsActions.OnClick) { it() }
             compose.onNodeWithTag("dialog:inspector-draft").assertIsDisplayed()
         }
 
@@ -682,12 +684,14 @@ class GardenMapsScreenTest {
             compose.onNodeWithTag("field:inspector:width").performTextClearance()
             compose.onNodeWithTag("field:inspector:width").performTextInput("2")
 
-            compose.onNodeWithTag("workspace:rail:display").performClick()
+            compose.onNodeWithTag("workspace:rail:display")
+                .performSemanticsAction(SemanticsActions.OnClick) { it() }
             compose.onNodeWithTag("dialog:inspector-draft").assertIsDisplayed()
             compose.onNodeWithTag("dialog:draft:stay").performClick()
             compose.onNodeWithTag("field:inspector:width").assertTextContains("2")
 
-            compose.onNodeWithTag("workspace:rail:display").performClick()
+            compose.onNodeWithTag("workspace:rail:display")
+                .performSemanticsAction(SemanticsActions.OnClick) { it() }
             compose.onNodeWithTag("dialog:draft:discard").performClick()
             compose.onNodeWithTag("workspace:rail:properties").performClick()
             compose.onNodeWithTag("field:inspector:width").assertTextContains("1")
