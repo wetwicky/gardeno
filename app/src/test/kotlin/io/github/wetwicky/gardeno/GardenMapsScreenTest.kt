@@ -1606,6 +1606,75 @@ class GardenMapsScreenTest {
     @Test
     @Config(qualifiers = "fr-rCA-w360dp-h800dp")
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun pumpkinPlantingShowsItsOrangeFruit() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Pumpkin artwork")
+        scrollToScreenTag("action:area-rectangle")
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        addBed("North")
+        scrollToScreenTag("action:choose-crop")
+        compose.onNodeWithTag("action:choose-crop").performClick()
+        compose.onNodeWithTag("menu:crops").performScrollToNode(hasTestTag("crop:pumpkins"))
+        compose.onNodeWithTag("crop:pumpkins").performClick()
+        listOf("x" to "0,5", "y" to "0,5", "width" to "1,5", "height" to "1,5").forEach { (field, value) ->
+            scrollToScreenTag("field:planting-$field")
+            compose.onNodeWithTag("field:planting-$field").performTextInput(value)
+        }
+        scrollToScreenTag("action:add-planting")
+        compose.onNodeWithTag("action:add-planting").performClick()
+        compose.onNodeWithTag("action:menu-close").performSemanticsAction(SemanticsActions.OnClick) { it() }
+        compose.mainClock.advanceTimeBy(500)
+        val pixels = compose.onNodeWithTag("workspace:canvas").captureToImage().toPixelMap()
+        var orange = 0
+        for (x in 0 until pixels.width) for (y in 0 until pixels.height) {
+            val c = pixels[x, y]
+            if (c.red > 0.85f && c.green in 0.38f..0.56f && c.blue < 0.25f) orange++
+        }
+        assertTrue("Pumpkin should have a visible orange fruit: $orange pixels", orange > 30)
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rCA-w360dp-h800dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun eggplantPlantingShowsItsPurpleFruit() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Eggplant artwork")
+        scrollToScreenTag("action:area-rectangle")
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        addBed("North")
+        scrollToScreenTag("action:choose-crop")
+        compose.onNodeWithTag("action:choose-crop").performClick()
+        compose.onNodeWithTag("menu:crops").performScrollToNode(hasTestTag("crop:eggplants"))
+        compose.onNodeWithTag("crop:eggplants").performClick()
+        listOf("x" to "0,5", "y" to "0,5", "width" to "1,5", "height" to "1,5").forEach { (field, value) ->
+            scrollToScreenTag("field:planting-$field")
+            compose.onNodeWithTag("field:planting-$field").performTextInput(value)
+        }
+        scrollToScreenTag("action:add-planting")
+        compose.onNodeWithTag("action:add-planting").performClick()
+        scrollToScreenTag("map:object:area")
+        compose.onNodeWithTag("map:object:area").performClick()
+        compose.onNodeWithTag("action:menu-close").performSemanticsAction(SemanticsActions.OnClick) { it() }
+        compose.mainClock.advanceTimeBy(500)
+        val canvas = compose.onNodeWithTag("workspace:canvas")
+        val pixels = canvas.captureToImage().toPixelMap()
+        var purple = 0
+        for (x in 0 until pixels.width) for (y in 0 until pixels.height) {
+            val c = pixels[x, y]
+            if (c.red in 0.30f..0.55f && c.green < 0.30f && c.blue in 0.35f..0.65f) purple++
+        }
+        assertTrue("Eggplant should have a visible purple fruit: $purple pixels", purple > 30)
+        val size = canvas.fetchSemanticsNode().size
+        val scale = (size.width - 36f) / 4f
+        val center = Offset(18f + 0.5f * scale, size.height - 18f - 0.5f * scale * 0.72f)
+        canvas.performTouchInput { click(center - Offset(0f, 0.55f * 1.5f * scale)) }
+        scrollToScreenTag("map:object:planting:0")
+        compose.onNodeWithTag("map:object:planting:0").assertIsSelected()
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rCA-w360dp-h800dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun carrotPlantingShowsItsOwnIllustration() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
         createMap("Carrot artwork")
