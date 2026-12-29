@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -1409,6 +1410,47 @@ class GardenMapsScreenTest {
         compose.onNodeWithTag("action:group-0:apply").performClick()
         scrollToScreenTag("field:planting-edit:0-x")
         compose.onNodeWithTag("field:planting-edit:0-x").assertTextContains("0,3")
+        scrollToScreenTag("map:object:group:0")
+        compose.onNodeWithTag("map:object:group:0").performClick()
+        val description = compose.onNodeWithTag("map:geometry-preview")
+            .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
+        assertEquals(2, "Empreinte physique sélectionnée".toRegex().findAll(description).count())
+        compose.onNodeWithTag("inspector:sheet").assertDoesNotExist()
+        scrollToScreenTag("action:multi-mode")
+        compose.onNodeWithTag("action:multi-mode").performClick()
+        scrollToScreenTag("map:object:group:0")
+        compose.onNodeWithTag("map:object:group:0").performClick()
+        scrollToScreenTag("map:object:planting:0")
+        compose.onNodeWithTag("map:object:planting:0").performClick()
+        val multiDescription = compose.onNodeWithTag("map:geometry-preview")
+            .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
+        assertEquals(2, "Empreinte physique sélectionnée".toRegex().findAll(multiDescription).count())
+    }
+
+    @Test
+    fun selectedPlantingAnnouncesItsFootprintWithoutInventingGuidance() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Selected footprint")
+        scrollToScreenTag("action:area-rectangle")
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        addBed("Main")
+        scrollToScreenTag("action:choose-crop")
+        compose.onNodeWithTag("action:choose-crop").performClick()
+        compose.onNodeWithTag("menu:crops").performScrollToNode(hasTestTag("crop:tomatoes"))
+        compose.onNodeWithTag("crop:tomatoes").performClick()
+        listOf("x" to "0,4", "y" to "0,4", "width" to "0,2", "height" to "0,2").forEach { (field, value) ->
+            scrollToScreenTag("field:planting-$field")
+            compose.onNodeWithTag("field:planting-$field").performTextInput(value)
+        }
+        scrollToScreenTag("action:add-planting")
+        compose.onNodeWithTag("action:add-planting").performClick()
+        scrollToScreenTag("map:object:planting:0")
+        compose.onNodeWithTag("map:object:planting:0").performClick()
+
+        compose.onNodeWithTag("map:geometry-preview")
+            .assertContentDescriptionContains("Empreinte physique sélectionnée", substring = true)
+            .assertContentDescriptionContains("aucun conseil de distance", substring = true)
+        compose.onNodeWithTag("inspector:sheet").assertDoesNotExist()
     }
 
     @Test
@@ -1441,6 +1483,11 @@ class GardenMapsScreenTest {
         compose.onNodeWithTag("guidance:0:status").assertTextContains("personnalis", substring = true)
         scrollToScreenTag("map:guidance-legend")
         compose.onNodeWithTag("map:guidance-legend").assertIsDisplayed()
+        scrollToScreenTag("map:object:planting:0")
+        compose.onNodeWithTag("map:object:planting:0").performClick()
+        compose.onNodeWithTag("map:geometry-preview")
+            .assertContentDescriptionContains("Sur le rang : 1 m", substring = true)
+            .assertContentDescriptionContains("Entre les rangs : 1,5 m", substring = true)
     }
 
     @Test
@@ -1465,6 +1512,8 @@ class GardenMapsScreenTest {
         compose.onNodeWithTag("action:add-planting").performClick()
         scrollToScreenTag("message:planting-outside")
         compose.onNodeWithTag("message:planting-outside").assertIsDisplayed()
+        compose.onNodeWithTag("map:geometry-preview")
+            .assertContentDescriptionContains("l’empreinte physique dépasse la planche", substring = true)
         compose.onAllNodesWithText("Personnalisé / sans source", substring = true).assertCountEquals(2)
         scrollToScreenTag("field:planting-edit:0-width")
         compose.onNodeWithTag("field:planting-edit:0-width").performTextClearance()
@@ -1482,6 +1531,8 @@ class GardenMapsScreenTest {
         scrollToScreenTag("action:add-planting")
         compose.onNodeWithTag("action:add-planting").performClick()
         compose.onAllNodesWithTag("message:planting-overlap").assertCountEquals(2)
+        compose.onNodeWithTag("map:geometry-preview")
+            .assertContentDescriptionContains("les empreintes physiques se chevauchent", substring = true)
     }
 
     @Test
