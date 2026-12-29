@@ -230,14 +230,18 @@ internal fun GardenMapCanvasViewport.hitTest(
     val point = canvasToWorld(canvasPoint, size)
     val targetRadius = GardenMapCanvasViewport.MINIMUM_PLANTING_HIT_TARGET_DP * density / 2
     val tolerance = targetRadius / pixelsPerMeter(size)
-    val hitPlantings = map.plantings.asReversed().filter { planting ->
+    val depthOrder = map.plantings.inGroundDepthOrder().asReversed()
+    val artHits = depthOrder.filter { it.artworkContains(canvasPoint, this, size, density) }
+    val artHitIds = artHits.mapTo(mutableSetOf()) { it.id }
+    val hitPlantings = artHits + depthOrder.filter { planting ->
         val angle = Math.toRadians(planting.orientationDegrees)
         val x = point.xMeters - planting.center.xMeters
         val y = point.yMeters - planting.center.yMeters
         val physicalHit = abs(x * cos(angle) + y * sin(angle)) <= max(planting.widthMeters / 2, tolerance.toDouble()) &&
             abs(-x * sin(angle) + y * cos(angle)) <= max(planting.heightMeters / 2, tolerance.toDouble())
         val screenDelta = canvasPoint - worldToCanvas(planting.center, size)
-        physicalHit || (abs(screenDelta.x) <= targetRadius && abs(screenDelta.y) <= targetRadius)
+        planting.id !in artHitIds &&
+            (physicalHit || (abs(screenDelta.x) <= targetRadius && abs(screenDelta.y) <= targetRadius))
     }
     val hits = buildList {
         hitPlantings.forEach { planting ->
@@ -299,6 +303,20 @@ internal fun GardenMap.canvasBounds(): GardenMapWorldBounds? {
         beds.flatMap { it.polygon.vertices } +
         plantings.flatMap { it.canopyCorners() } + guidanceCorners
     return GardenMapWorldBounds.of(points)
+}
+
+internal fun GardenMap.illustratedFitBounds(): GardenMapWorldBounds? {
+    val ground = canvasBounds() ?: return null
+    val art = plantings.flatMap { planting ->
+        val width = max(planting.widthMeters, planting.heightMeters)
+        listOf(
+            GardenPoint(planting.center.xMeters - width / 2, planting.center.yMeters - width * 0.15 / GardenMapCanvasViewport.GROUND_DEPTH_SCALE),
+            GardenPoint(planting.center.xMeters + width / 2, planting.center.yMeters + width / GardenMapCanvasViewport.GROUND_DEPTH_SCALE),
+        )
+    }
+    return GardenMapWorldBounds.of(
+        art + GardenPoint(ground.minX, ground.minY) + GardenPoint(ground.maxX, ground.maxY),
+    )
 }
 
 private val GardenMapObjectKind.specificity: Int

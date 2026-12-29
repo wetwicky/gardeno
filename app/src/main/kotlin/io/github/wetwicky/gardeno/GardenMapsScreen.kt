@@ -63,6 +63,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.geometry.Offset
@@ -150,6 +151,7 @@ private fun largestUnobstructedWorkspace(
     occupied: List<Rect>,
     bounds: GardenMapWorldBounds,
     density: Float,
+    minimumMargin: Float = 0f,
 ): Rect? {
     if (workspace.width <= 0f || workspace.height <= 0f) return null
     val obstacles = occupied.filter { it.width > 0f && it.height > 0f && it.overlaps(workspace) }
@@ -164,13 +166,14 @@ private fun largestUnobstructedWorkspace(
             ys.indices.flatMap { top ->
                 (top + 1 until ys.size).mapNotNull { bottom ->
                     Rect(xs[left], ys[top], xs[right], ys[bottom]).takeIf { candidate ->
-                        obstacles.none { it.overlaps(candidate) }
+                        candidate.width >= minimumMargin * 2 && candidate.height >= minimumMargin * 2 &&
+                            obstacles.none { it.overlaps(candidate) }
                     }
                 }
             }
         }
     }.maxByOrNull {
-        val margin = fitWorkspaceMargin(it, density)
+        val margin = maxOf(fitWorkspaceMargin(it, density), minimumMargin)
         minOf(
             (it.width - 2 * margin).coerceAtLeast(1f) / bounds.width.toFloat(),
             (it.height - 2 * margin).coerceAtLeast(1f) /
@@ -1611,7 +1614,7 @@ fun GardenMapsScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = {
-                            map.canvasBounds()?.let { bounds ->
+                            map.illustratedFitBounds()?.let { bounds ->
                                 val occupied = listOf(railBounds, returnBounds, recoveryBounds) +
                                     listOfNotNull(panelBounds.takeIf { activeWorkspaceMenu != null })
                                 val safeWorkspaceLeft = (workspaceBounds.left + safeLeft).coerceIn(workspaceBounds.left, workspaceBounds.right)
@@ -1622,10 +1625,11 @@ fun GardenMapsScreen(
                                     (workspaceBounds.right - safeRight).coerceIn(safeWorkspaceLeft, workspaceBounds.right),
                                     (workspaceBounds.bottom - safeBottom).coerceIn(safeWorkspaceTop, workspaceBounds.bottom),
                                 )
-                                val available = largestUnobstructedWorkspace(safeWorkspace, occupied, bounds, density)
+                                val minimumMargin = if (map.plantings.isNotEmpty()) 24f * density else 0f
+                                val available = largestUnobstructedWorkspace(safeWorkspace, occupied, bounds, density, minimumMargin)
                                 if (workspaceCanvasSize != Size.Zero && available != null) {
                                     val fitted = viewport.fit(bounds)
-                                    val margin = fitWorkspaceMargin(available, density)
+                                    val margin = maxOf(fitWorkspaceMargin(available, density), minimumMargin)
                                     val scale = fitted.pixelsPerMeter(workspaceCanvasSize)
                                     val zoom = minOf(
                                         (available.width - 2 * margin).coerceAtLeast(1f) / (bounds.width.toFloat() * scale),
@@ -3351,8 +3355,8 @@ private fun GardenMapPreview(
     placementVertices: List<GardenPoint> = emptyList(),
 ) {
     val zoomDescription = stringResource(R.string.garden_map_canvas_description, map.name, (viewport.zoom * 100).toInt())
-    val labels = map.plantings.associate { it.id to stringResource(cropNameRes(it.cropId)) }
     val drawnMap = preview ?: map
+    val labels = drawnMap.plantings.associate { it.id to stringResource(cropNameRes(it.cropId)) }
     val highlights = (if (multiMode) multiSelection else setOfNotNull(selectedObject)) + additionalHighlights
     val selectedPlantingIds = highlights.flatMap { selection ->
         when (selection.kind) {
@@ -3409,6 +3413,7 @@ private fun GardenMapPreview(
     val density = LocalDensity.current.density
     Canvas(
         modifier
+            .clipToBounds()
             .semantics { contentDescription = (listOf(zoomDescription) + selectedDescriptions + warningDescriptions).joinToString(" ") }
             .onSizeChanged { latestOnCanvasSizeChanged(Size(it.width.toFloat(), it.height.toFloat())) }
             .pointerInput(map, selectedObject?.key, multiMode, multiSelection, interactionEnabled, gridSpacingMeters, gestureCancellation) {
@@ -3436,9 +3441,12 @@ private fun GardenMapPreview(
                             handle to (gestureViewport.worldToCanvas(point, canvasSizeInPx) - firstDown.position).getDistance()
                         }?.filter { it.second <= 24f * density }?.minByOrNull { it.second }?.first
                     }
+                    val topArtwork = startMap.plantings.inGroundDepthOrder().asReversed()
+                        .firstOrNull { it.artworkContains(firstDown.position, gestureViewport, canvasSizeInPx, density) }
                     var selection = latestSelection?.takeIf {
                         canopyHandle != null || boundaryHandle != null || groupHandle ||
-                            it in gestureViewport.hitTest(startMap, firstDown.position, canvasSizeInPx, density)
+                            (it in gestureViewport.hitTest(startMap, firstDown.position, canvasSizeInPx, density) &&
+                                (it.kind != GardenMapObjectKind.PLANTING || topArtwork == null || topArtwork.id == it.id))
                     }
                     val moveMulti = multiMode && gestureViewport.hitTest(startMap, firstDown.position, canvasSizeInPx, density)
                         .any { it in multiSelection }
@@ -3571,7 +3579,9 @@ private fun GardenMapPreview(
                                         if (gridSpacingMeters != null) {
                                             val anchor = boundaryHandle?.let { handle ->
                                                 requireNotNull(startMap.boundary(selection)).handles().first { it.first == handle }.second
-                                            } ?: start
+                                            } ?: startMap.plantings.firstOrNull {
+                                                selection.kind == GardenMapObjectKind.PLANTING && it.id == selection.id
+                                            }?.center ?: start
                                             val snapped = snapTranslation(anchor, dx, dy, gridSpacingMeters)
                                             dx = snapped.first
                                             dy = snapped.second
@@ -3691,6 +3701,10 @@ private fun GardenMapPreview(
                 }
             }
         }
+        map.plantings.inGroundDepthOrder().forEach { planting ->
+            drawPlantingIllustration(planting, viewport, canvasSize, density)
+        }
+
         boundaryPreview?.let { vertices ->
             if (vertices.isNotEmpty()) {
                 val path = Path().apply {
@@ -3706,18 +3720,6 @@ private fun GardenMapPreview(
             }
         }
 
-        map.plantings.forEach { planting ->
-            val center = viewport.worldToCanvas(planting.center, canvasSize)
-            drawCircle(Color.White, radius = 16f, center = center)
-            drawContext.canvas.nativeCanvas.drawText(
-                cropSymbol(planting.cropId), center.x - 12f, center.y + 9f,
-                android.graphics.Paint().apply { textSize = 26f; isAntiAlias = true },
-            )
-            drawContext.canvas.nativeCanvas.drawText(
-                labels.getValue(planting.id), center.x + 17f, center.y,
-                android.graphics.Paint().apply { color = android.graphics.Color.BLACK; textSize = 24f; isAntiAlias = true },
-            )
-        }
         selectedPlantings.forEach { planting ->
             val canopy = Path().apply {
                 planting.canopyCorners().map { viewport.worldToCanvas(it, canvasSize) }.forEachIndexed { index, point ->
@@ -3960,24 +3962,6 @@ private fun gardenMapObjectTestTag(map: GardenMap, item: GardenMapObjectReferenc
     }
     GardenMapObjectKind.PLANTING_GROUP -> "map:object:group:${map.plantingGroups.indexOfFirst { it.id == item.id }}"
     GardenMapObjectKind.PLANTING -> "map:object:planting:${map.plantings.indexOfFirst { it.id == item.id }}"
-}
-
-private fun cropSymbol(id: CropId): String = when (id.value) {
-    "tomatoes", "cherry-tomatoes" -> "🍅"
-    "carrots" -> "🥕"
-    "eggplants" -> "🍆"
-    "broccoli" -> "🥦"
-    "lettuce", "cabbage", "spinach", "brussels-sprouts" -> "🥬"
-    "pumpkins", "winter-squash" -> "🎃"
-    "cucumbers", "zucchini" -> "🥒"
-    "strawberries" -> "🍓"
-    "corn" -> "🌽"
-    "garlic" -> "🧄"
-    "onions", "leeks" -> "🧅"
-    "potatoes" -> "🥔"
-    "peppers" -> "🫑"
-    "green-beans", "fava-beans", "peas" -> "🫛"
-    else -> "🌱"
 }
 
 private fun GardenPolygon.toPath(viewport: GardenMapCanvasViewport, size: Size) =
