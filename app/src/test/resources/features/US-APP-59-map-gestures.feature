@@ -9,5 +9,5 @@ Feature: Map gestures keep ownership and restore workspace commands
 
   Scenario: A map gesture crossing a rail command does not activate it
     Given the gardener creates a Garden Map for placement
-    When the gardener drags the map across the Plans command
-    Then Plans remains closed and can be opened deliberately
+    When the gardener drags the map across the Add command
+    Then Add remains closed and can be opened deliberately
