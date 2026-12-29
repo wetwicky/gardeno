@@ -202,6 +202,9 @@ class ScreenStoriesTest {
     @Test
     fun immersiveShellScenario() = runScenario("US-APP-57-immersive-shell.feature")
 
+    @Test
+    fun mapGesturesScenario() = runScenario("US-APP-59-map-gestures.feature")
+
     private fun runScenario(feature: String) {
         ScreenScenario.compose = compose
         ScreenScenario.completed = false
@@ -217,6 +220,39 @@ class ScreenStoriesTest {
             ScreenScenario.compose = null
             ScreenScenario.recreate = null
         }
+    }
+}
+
+class MapGestureSteps {
+    private val compose get() = requireNotNull(ScreenScenario.compose)
+
+    @When("the gardener pans the shared rectangle placement canvas")
+    fun panPlacement() {
+        compose.navigateToWorkspaceTag("action:placement-area-rectangle")
+        compose.onNodeWithTag("action:placement-area-rectangle").performClick()
+        compose.onNodeWithTag("action:menu-close").performClick()
+        compose.onNodeWithTag("placement:canvas").performTouchInput {
+            down(Offset(width * 0.3f, height * 0.2f))
+            moveTo(Offset(width * 0.45f, height * 0.2f))
+        }
+    }
+
+    @Then("the workspace rail is unavailable during the gesture")
+    fun railUnavailable() {
+        compose.onNodeWithTag("workspace:rail:add").assertIsNotEnabled()
+    }
+
+    @When("the gardener cancels the map gesture")
+    fun cancelGesture() {
+        compose.onNodeWithTag("placement:canvas").performTouchInput { cancel() }
+    }
+
+    @Then("the rail is immediately available and the placement draft remains")
+    fun railAndDraftReturn() {
+        compose.onNodeWithTag("workspace:rail:add").assertIsEnabled().performClick()
+        compose.navigateToWorkspaceTag("action:placement-cancel")
+        compose.onNodeWithTag("action:placement-cancel").assertIsDisplayed()
+        ScreenScenario.completed = true
     }
 }
 

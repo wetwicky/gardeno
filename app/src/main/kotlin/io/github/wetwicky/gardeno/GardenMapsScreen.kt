@@ -1,5 +1,7 @@
 package io.github.wetwicky.gardeno
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -52,6 +54,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.nativeCanvas
@@ -109,6 +112,10 @@ import kotlin.math.sin
 
 private enum class PlacementKind {
     AREA_RECTANGLE, AREA_POLYGON, BED_RECTANGLE, BED_POLYGON, PLANTING, GROUP, DUPLICATE, TRANSFER
+}
+
+private class WorkspacePointerOwner {
+    var map = false
 }
 
 private class WorkspacePlacementCanvas {
@@ -202,6 +209,11 @@ fun GardenMapsScreen(
     var placementKind by remember(selectedMapId) { mutableStateOf<PlacementKind?>(null) }
     var workspaceCanvasSize by remember { mutableStateOf(Size.Zero) }
     var workspaceRailWidth by remember { mutableStateOf(0) }
+    var workspaceRailBounds by remember { mutableStateOf<Rect?>(null) }
+    var workspaceReturnBounds by remember { mutableStateOf<Rect?>(null) }
+    var workspaceRecoveryBounds by remember { mutableStateOf<Rect?>(null) }
+    var workspacePanelBounds by remember { mutableStateOf<Rect?>(null) }
+    val pointerOwner = remember { WorkspacePointerOwner() }
     var placementCanvas by remember { mutableStateOf<WorkspacePlacementCanvas?>(null) }
     var selectionPropertiesBounds by remember { mutableStateOf<Rect?>(null) }
     var gridEnabled by rememberSaveable(selectedMapId) { mutableStateOf(false) }
@@ -210,6 +222,13 @@ fun GardenMapsScreen(
         mutableStateOf(selectedMap?.displayUnits?.toDisplay(0.25)?.toString() ?: "0.25")
     }
     var interactionActive by remember(selectedMapId) { mutableStateOf(true) }
+    var mapManipulating by remember(selectedMapId) { mutableStateOf(false) }
+    var gestureCancellation by remember(selectedMapId) { mutableStateOf(0) }
+    val railAlpha by animateFloatAsState(
+        targetValue = if (mapManipulating) 0.4f else 1f,
+        animationSpec = tween(if (mapManipulating) 0 else 200),
+        label = "workspace rail opacity",
+    )
     var additionalWorkspacePointerDetected by remember(selectedMapId) { mutableStateOf(false) }
     val lifecycleOwner = LocalLifecycleOwner.current
     val workspaceMenuScrollState = rememberScrollState()
@@ -220,6 +239,11 @@ fun GardenMapsScreen(
         }
     }
     val latestSelectionPropertiesBounds by rememberUpdatedState(selectionPropertiesBounds)
+    val latestRailBounds by rememberUpdatedState(workspaceRailBounds)
+    val latestOverlayBounds by rememberUpdatedState(
+        listOfNotNull(workspaceRailBounds, workspaceReturnBounds, workspaceRecoveryBounds,
+            workspacePanelBounds.takeIf { activeWorkspaceMenu != null }),
+    )
     val workspaceLocale = currentLocale()
     val propertiesLabel = stringResource(R.string.garden_map_open_properties)
     DisposableEffect(lifecycleOwner, selectedMapId) {
@@ -229,6 +253,7 @@ fun GardenMapsScreen(
                 movementPreview = null
                 boundaryPreview = null
                 invalidCanopyPreview = false
+                mapManipulating = false
             } else if (event == Lifecycle.Event.ON_START) {
                 interactionActive = true
             }
@@ -325,27 +350,53 @@ fun GardenMapsScreen(
     fun updatePlacementCanvas(canvas: WorkspacePlacementCanvas, active: Boolean) {
         if (active) placementCanvas = canvas else if (placementCanvas === canvas) placementCanvas = null
     }
-    Box(modifier = Modifier.fillMaxSize().testTag("workspace:screen")) {
+    BackHandler(enabled = mapManipulating && activeWorkspaceMenu == null && placementKind == null) {
+        gestureCancellation++
+        mapManipulating = false
+    }
+    Box(modifier = Modifier.fillMaxSize()
+        .pointerInput(selectedMapId) {
+            awaitEachGesture {
+                val first = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                val railOwned = latestRailBounds?.contains(first.position) == true
+                val rejected = mutableSetOf<androidx.compose.ui.input.pointer.PointerId>()
+                try {
+                    do {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (pointerOwner.map && event.changes.count { it.pressed } > 1 &&
+                            event.changes.any { it.pressed && latestSelectionPropertiesBounds?.contains(it.position) == true }
+                        ) {
+                            additionalWorkspacePointerDetected = true
+                        }
+                        event.changes.forEach { change ->
+                            if (change.pressed && !change.previousPressed) {
+                                val overRail = latestRailBounds?.contains(change.position) == true
+                                val overOverlay = latestOverlayBounds.any { it.contains(change.position) }
+                                if ((railOwned && !overRail) || (pointerOwner.map && overOverlay)) {
+                                    rejected.add(change.id)
+                                }
+                            }
+                            if (additionalWorkspacePointerDetected || change.id in rejected) change.consume()
+                        }
+                    } while (event.changes.any { it.pressed })
+                } finally {
+                    additionalWorkspacePointerDetected = false
+                }
+            }
+        }
+        .testTag("workspace:screen")) {
         Box(
             Modifier.fillMaxSize()
                 .pointerInput(selectedMapId) {
                     awaitEachGesture {
-                        additionalWorkspacePointerDetected = false
                         try {
                             awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            pointerOwner.map = true
                             do {
                                 val event = awaitPointerEvent(PointerEventPass.Initial)
-                                if (event.changes.count { it.pressed } > 1 &&
-                                    event.changes.any {
-                                        it.pressed && latestSelectionPropertiesBounds?.contains(it.position) == true
-                                    }
-                                ) {
-                                    additionalWorkspacePointerDetected = true
-                                }
-                                if (additionalWorkspacePointerDetected) event.changes.forEach { it.consume() }
                             } while (event.changes.any { it.pressed })
                         } finally {
-                            additionalWorkspacePointerDetected = false
+                            pointerOwner.map = false
                         }
                     }
                 }
@@ -362,6 +413,9 @@ fun GardenMapsScreen(
                     onCanvasSizeChanged = { workspaceCanvasSize = it },
                     onTap = { position, size -> activePlacement.onTap(position, size) },
                     onViewportChanged = { activePlacement.onViewportChanged(it) },
+                    interactionEnabled = interactionActive,
+                    onManipulationChanged = { mapManipulating = it },
+                    gestureCancellation = gestureCancellation,
                     modifier = Modifier.fillMaxSize().testTag("placement:canvas"),
                 )
             } else selectedMap?.let { map ->
@@ -379,7 +433,10 @@ fun GardenMapsScreen(
                     preview = movementPreview,
                     gridSpacingMeters = gridSpacingMeters.takeIf { gridEnabled },
                     interactionEnabled = interactionActive,
+                    onManipulationChanged = { mapManipulating = it },
+                    gestureCancellation = gestureCancellation,
                     movementEnabled = interactionActive && inspectorDraft?.isDirty != true,
+                    additionalPointerDetected = { additionalWorkspacePointerDetected },
                     onMultiSelection = { multiKeys = multiKeys + it.map { item -> item.key } },
                     onMultiMovementCommit = { startMap, selection, dx, dy ->
                         if (interactionActive) geometryError = !onApplyMapEdit(map.id) { current ->
@@ -427,7 +484,7 @@ fun GardenMapsScreen(
                 val target = selectedForCanvas
                 if (target != null && !inspectorVisible && workspaceCanvasSize != Size.Zero) {
                     val selectedBounds = map.boundsForSelection(target) ?: bounds
-                    if (selectedBounds != null) {
+                    if (selectedBounds != null && !mapManipulating) {
                         val anchor = viewport.worldToCanvas(GardenPoint(selectedBounds.maxX, selectedBounds.maxY), workspaceCanvasSize)
                         FloatingActionButton(
                             onClick = {
@@ -499,13 +556,20 @@ fun GardenMapsScreen(
                     })
                 }
             },
-            modifier = Modifier.align(Alignment.TopStart).padding(8.dp).testTag("workspace:return"),
+            modifier = Modifier.align(Alignment.TopStart).padding(8.dp)
+                .onGloballyPositioned { coordinates ->
+                    workspaceReturnBounds = Rect(coordinates.positionInParent(), Size(coordinates.size.width.toFloat(), coordinates.size.height.toFloat()))
+                }
+                .testTag("workspace:return"),
         ) { Text(stringResource(R.string.garden_workspace_return)) }
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .zIndex(1f)
                 .padding(bottom = 12.dp)
+                .onGloballyPositioned { coordinates ->
+                    workspaceRecoveryBounds = Rect(coordinates.positionInParent(), Size(coordinates.size.width.toFloat(), coordinates.size.height.toFloat()))
+                }
                 .testTag("workspace:recovery"),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -541,7 +605,11 @@ fun GardenMapsScreen(
         Column(
             modifier = Modifier.align(Alignment.CenterEnd)
                 .onSizeChanged { workspaceRailWidth = it.width }
+                .onGloballyPositioned { coordinates ->
+                    workspaceRailBounds = Rect(coordinates.positionInParent(), Size(coordinates.size.width.toFloat(), coordinates.size.height.toFloat()))
+                }
                 .padding(end = 8.dp)
+                .alpha(railAlpha)
                 .testTag("workspace:rail"),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
@@ -554,6 +622,7 @@ fun GardenMapsScreen(
             ).forEach { (menu, label) ->
                 TextButton(
                     onClick = { openWorkspaceMenu(menu) },
+                    enabled = !mapManipulating,
                     modifier = Modifier.heightIn(min = 48.dp).testTag("workspace:rail:$menu")
                         .semantics { selected = activeWorkspaceMenu == menu },
                 ) { Text(stringResource(label)) }
@@ -571,7 +640,9 @@ fun GardenMapsScreen(
                     Modifier.align(Alignment.CenterStart).fillMaxHeight().widthIn(max = 400.dp)
                 } else {
                         Modifier.align(Alignment.BottomCenter).padding(end = 72.dp).fillMaxWidth().heightIn(max = 480.dp)
-                }).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.97f))
+                }).onGloballyPositioned { coordinates ->
+                    workspacePanelBounds = Rect(coordinates.positionInParent(), Size(coordinates.size.width.toFloat(), coordinates.size.height.toFloat()))
+                }.background(MaterialTheme.colorScheme.surface.copy(alpha = 0.97f))
                     .padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = if (wideWorkspace) 12.dp else 88.dp)
                     .verticalScroll(workspaceMenuScrollState).testTag("screen:garden-maps"),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -2898,6 +2969,8 @@ private fun GardenMapPreview(
     interactionEnabled: Boolean = true,
     movementEnabled: Boolean = false,
     additionalPointerDetected: () -> Boolean = { false },
+    onManipulationChanged: (Boolean) -> Unit = {},
+    gestureCancellation: Int = 0,
     onMovementPreview: (GardenMap?) -> Unit = {},
     boundaryPreview: List<GardenPoint>? = null,
     onBoundaryPreview: (List<GardenPoint>?) -> Unit = {},
@@ -2922,6 +2995,7 @@ private fun GardenMapPreview(
     val latestSelection by rememberUpdatedState(selectedObject)
     val latestMovementEnabled by rememberUpdatedState(movementEnabled)
     val latestAdditionalPointerDetected by rememberUpdatedState(additionalPointerDetected)
+    val latestOnManipulationChanged by rememberUpdatedState(onManipulationChanged)
     val latestOnMovementPreview by rememberUpdatedState(onMovementPreview)
     val latestOnBoundaryPreview by rememberUpdatedState(onBoundaryPreview)
     val latestOnMovementCommit by rememberUpdatedState(onMovementCommit)
@@ -2936,9 +3010,10 @@ private fun GardenMapPreview(
         modifier
             .semantics { contentDescription = zoomDescription }
             .onSizeChanged { latestOnCanvasSizeChanged(Size(it.width.toFloat(), it.height.toFloat())) }
-            .pointerInput(map, selectedObject?.key, multiMode, multiSelection, interactionEnabled, movementEnabled, gridSpacingMeters) {
+            .pointerInput(map, selectedObject?.key, multiMode, multiSelection, interactionEnabled, movementEnabled, gridSpacingMeters, gestureCancellation) {
                 if (interactionEnabled) awaitEachGesture {
                     val firstDown = awaitFirstDown(requireUnconsumed = false)
+                    if (firstDown.isConsumed) return@awaitEachGesture
                     var changed = false
                     var accumulatedPan = Offset.Zero
                     var gestureViewport = latestViewport
@@ -3132,7 +3207,10 @@ private fun GardenMapPreview(
                                         accumulatedPan = Offset.Zero
                                     }
                                 }
-                                if (changed) event.changes.forEach { it.consume() }
+                                if (changed) {
+                                    latestOnManipulationChanged(true)
+                                    event.changes.forEach { it.consume() }
+                                }
                             }
                         } while (event.changes.any { it.pressed })
                         if (!interrupted && moveStarted && multiMode && moveMulti && allowMovement) {
@@ -3162,6 +3240,7 @@ private fun GardenMapPreview(
                             latestOnTap(firstDown.position, canvasSizeInPx)
                         }
                     } finally {
+                        latestOnManipulationChanged(false)
                         latestOnMovementPreview(null)
                         latestOnCanopyInvalid(false)
                         latestOnBoundaryPreview(null)
