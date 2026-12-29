@@ -36,6 +36,11 @@
     <string name="garden_workspace_menu_objects">Objets</string>
     <string name="garden_workspace_menu_plans">Plans</string>
     <string name="garden_workspace_menu_display">Affichage</string>
+    <string name="garden_workspace_rail_add_description">Ajouter : créer des surfaces, des planches et des plantations</string>
+    <string name="garden_workspace_rail_properties_description">Propriétés : consulter ou modifier l’objet sélectionné</string>
+    <string name="garden_workspace_rail_objects_description">Objets : choisir un objet du plan de jardin</string>
+    <string name="garden_workspace_rail_plans_description">Plans : choisir ou créer un plan de jardin</string>
+    <string name="garden_workspace_rail_display_description">Affichage : régler la grille et le cadrage du plan</string>
     <string name="garden_workspace_empty_invitation">Ajoutez une surface de culture pour commencer à aménager ce plan de jardin.</string>
     <string name="garden_workspace_select_object">Choisissez un objet dans Objets pour afficher ses propriétés.</string>
     <string name="garden_workspace_close_menu">Fermer le menu</string>

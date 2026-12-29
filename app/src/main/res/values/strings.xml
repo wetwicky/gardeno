@@ -38,6 +38,11 @@
     <string name="garden_workspace_menu_objects">Objects</string>
     <string name="garden_workspace_menu_plans">Plans</string>
     <string name="garden_workspace_menu_display">Display</string>
+    <string name="garden_workspace_rail_add_description">Add: create areas, Beds, and Plantings</string>
+    <string name="garden_workspace_rail_properties_description">Properties: view or edit the selected object</string>
+    <string name="garden_workspace_rail_objects_description">Objects: choose an object on this Garden Map</string>
+    <string name="garden_workspace_rail_plans_description">Plans: choose or create a Garden Map</string>
+    <string name="garden_workspace_rail_display_description">Display: adjust the grid and map view</string>
     <string name="garden_workspace_empty_invitation">Add a Growing Area to begin planning this Garden Map.</string>
     <string name="garden_workspace_select_object">Choose an object from Objects to view its properties.</string>
     <string name="garden_workspace_close_menu">Close menu</string>
