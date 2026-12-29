@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
@@ -330,7 +331,9 @@ class CurvedRailSteps {
         compose.openWorkspaceMenu("plans")
         val name = "Rail story ${System.nanoTime()}"
         compose.onNodeWithTag("field:map-name").performTextInput(name)
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:create-map"))
         compose.onNodeWithTag("action:create-map").performClick()
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:item:$name"))
         compose.onNodeWithTag("map:item:$name").performClick()
         compose.openWorkspaceMenu("objects")
         CurvedRailStory.selection = compose.onAllNodesWithTag("map:selection").fetchSemanticsNodes()
@@ -2950,8 +2953,10 @@ class GardenCanvasSelectionSteps {
 
             @Then("the saved coordinate remains unchanged and Apply is disabled")
             fun incompleteDraftDoesNotSave() {
-                compose.openWorkspaceMenu("add")
+                compose.onNodeWithTag("workspace:rail:add")
+                    .performSemanticsAction(SemanticsActions.OnClick) { it() }
                 compose.onNodeWithTag("dialog:inspector-draft").assertIsDisplayed()
+                compose.onNodeWithTag("workspace:rail:add").assertIsNotSelected()
                 compose.onNodeWithTag("dialog:draft:stay").performClick()
                 compose.propertyNode("action:inspector:apply").assertIsNotEnabled()
             }
