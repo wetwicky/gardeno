@@ -3802,18 +3802,14 @@ private fun GardenMapPreview(
                 }
                 GardenMapObjectKind.PLANTING_GROUP -> {
                     val group = map.plantingGroups.firstOrNull { it.id == selection.id }
-                    val members = map.plantings.filter { group != null && it.id in group.memberIds }
-                    val centers = members.map { viewport.worldToCanvas(it.center, canvasSize) }
-                    if (centers.isNotEmpty()) {
-                        val width = members.maxOf { it.widthMeters.toFloat() * viewport.pixelsPerMeter(canvasSize) }
-                        val height = members.maxOf {
-                            it.heightMeters.toFloat() * viewport.pixelsPerMeter(canvasSize) * GardenMapCanvasViewport.GROUND_DEPTH_SCALE
-                        }
-                        val left = centers.minOf { it.x } - width / 2 - 5f
-                        val right = centers.maxOf { it.x } + width / 2 + 5f
-                        val top = centers.minOf { it.y } - height / 2 - 5f
-                        val bottom = centers.maxOf { it.y } + height / 2 + 5f
-                        drawRect(Color(0xFF1565C0), Offset(left, top), androidx.compose.ui.geometry.Size(right - left, bottom - top), style = Stroke(width = 5f))
+                    map.boundsForSelection(selection)?.let { bounds ->
+                        val topLeft = viewport.worldToCanvas(GardenPoint(bounds.minX, bounds.maxY), canvasSize)
+                        val bottomRight = viewport.worldToCanvas(GardenPoint(bounds.maxX, bounds.minY), canvasSize)
+                        drawRect(
+                            Color(0xFF1565C0), topLeft - Offset(5f, 5f),
+                            Size(bottomRight.x - topLeft.x + 10f, bottomRight.y - topLeft.y + 10f),
+                            style = Stroke(width = 5f),
+                        )
                     }
                     if (group != null && movementEnabled && !multiMode) {
                         val origin = viewport.worldToCanvas(group.origin, canvasSize)

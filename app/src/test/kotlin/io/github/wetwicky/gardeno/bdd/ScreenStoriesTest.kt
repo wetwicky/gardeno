@@ -1552,8 +1552,8 @@ class PlantingOrientationSteps {
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
         val center = viewport.worldToCanvas(GardenPoint(0.5, 0.5), canvasSize)
         val density = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources.displayMetrics.density
-        val direction = Offset(0.70710677f, -0.70710677f)
-        val start = center + direction * (48f * density)
+        val direction = Offset(0.70710677f, -0.70710677f * GardenMapCanvasViewport.GROUND_DEPTH_SCALE)
+        val start = center + direction / direction.getDistance() * (48f * density)
         canvas.performTouchInput { down(start); moveTo(start + direction * (viewport.pixelsPerMeter(canvasSize) * 0.3f)); up() }
     }
 
