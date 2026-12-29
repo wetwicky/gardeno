@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.10.0](https://github.com/wetwicky/gardeno/compare/v0.9.0...v0.10.0) (2026-12-29)
+
+
+### Features
+
+* **app:** add device-wide map appearance setting ([a962c2c](https://github.com/wetwicky/gardeno/commit/a962c2c00d0110de9dfd94b8a37e3b7c64a48c01))
+* **app:** begin projected garden map editing ([1792ea9](https://github.com/wetwicky/gardeno/commit/1792ea9b52712f44f2f33b5f4a69016e07b5095d))
+* **app:** identify distant planting markers ([7c17ba9](https://github.com/wetwicky/gardeno/commit/7c17ba9d20422dabd2ee25a1d9649d2acc41a454))
+* **app:** illustrate garden map plantings ([a6fd63d](https://github.com/wetwicky/gardeno/commit/a6fd63d0458e8d5e3f5853e64c3ecda1097a3879))
+* **app:** illustrate garden map plantings ([be021b3](https://github.com/wetwicky/gardeno/commit/be021b327077a6a5e8e2ea568cd4af49816a5871))
+* **app:** illustrate the full crop catalog ([fbb3d7a](https://github.com/wetwicky/gardeno/commit/fbb3d7afafc557d6f59cde295248310f8f5cbb65))
+* **app:** illustrate the full crop catalog ([83e9e5d](https://github.com/wetwicky/gardeno/commit/83e9e5d50dbd15d56c0ef5917eee8f9e141833a9))
+* **app:** integrate device-wide map appearance setting ([90ec5e6](https://github.com/wetwicky/gardeno/commit/90ec5e6e918c0d223d7db9b83dee8ff1b5e52cb9))
+* **app:** integrate garden textures ([2cb4390](https://github.com/wetwicky/gardeno/commit/2cb4390fc0c47032304efc72942c7b2344737aac))
+* **app:** merge distant planting markers ([b43def3](https://github.com/wetwicky/gardeno/commit/b43def3c9070d7e66838fbf4db88691728902e79))
+* **app:** reveal selected planting overlays ([78e5322](https://github.com/wetwicky/gardeno/commit/78e532257239c9fa85e9f397aba37d074037db05))
+* **app:** reveal selected planting overlays ([304d69e](https://github.com/wetwicky/gardeno/commit/304d69e08a85c8d8de355d6ce0c4459e4da73576))
+* **app:** texture garden ground and beds ([4369d49](https://github.com/wetwicky/gardeno/commit/4369d49197c94bf2ccad391560649170f20e4e44))
+* **app:** tilt garden map projection ([fb3f7a0](https://github.com/wetwicky/gardeno/commit/fb3f7a0d9d142ce66104333d9f40607db3a71f6f))
+
+
+### Bug Fixes
+
+* **app:** align group outlines with projected bounds ([104e28b](https://github.com/wetwicky/gardeno/commit/104e28b3a8133096233043d8e7378cb2dba2b2b5))
+* **app:** key plant illustrations by CropId ([b8ee457](https://github.com/wetwicky/gardeno/commit/b8ee457e8f1c929dcacc04ea3269f8724f099b2e))
+* **app:** merge CropId illustration review fix ([c1ef97c](https://github.com/wetwicky/gardeno/commit/c1ef97c0da4622579fab99d9e6235531948a472e))
+* **app:** preserve projected map touch targets ([4fa70c4](https://github.com/wetwicky/gardeno/commit/4fa70c47e4caa65f45bfc917b5b96e9ee5526af1))
+
 ## [0.9.0](https://github.com/wetwicky/gardeno/compare/v0.8.0...v0.9.0) (2026-12-29)
 
 
