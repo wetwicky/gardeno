@@ -231,6 +231,34 @@ class GardenMapsScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "fr-rCA-w360dp-h360dp")
+    fun fitKeepsTheGardenUsableOnAShortPhone() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Short fit")
+        scrollToScreenTag("action:area-rectangle")
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        scrollToScreenTag("map:object:area")
+        compose.onNodeWithTag("map:object:area").performClick()
+        scrollToScreenTag("action:fit-map")
+        compose.onNodeWithTag("action:fit-map").performClick()
+        val text = compose.onNodeWithTag("map:viewport-zoom").fetchSemanticsNode()
+            .config[SemanticsProperties.Text].single().text
+        val percent = requireNotNull(Regex("""\d+""").find(text)).value.toInt()
+        val size = compose.onNodeWithTag("workspace:canvas").fetchSemanticsNode().size
+        val scale = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+            .pixelsPerMeter(Size(size.width.toFloat(), size.height.toFloat()))
+        val density = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+            .resources.displayMetrics.density
+        assertTrue("The fitted Growing Area must remain at least one usable touch target wide ($percent%)",
+            4f * scale * percent / 100f >= 48f * density)
+        val properties = compose.onNodeWithTag("action:selection-properties").fetchSemanticsNode().boundsInRoot
+        listOf("screen:garden-maps", "workspace:rail", "workspace:return", "workspace:recovery").forEach { tag ->
+            val obstacle = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+            assertTrue("Fit places properties $properties over $tag $obstacle", !properties.overlaps(obstacle))
+        }
+    }
+
+    @Test
     fun selectingBedWaitsForExplicitPropertiesAndKeepsSelectionWhenClosed() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
         createMap("Passive selection")

@@ -142,7 +142,7 @@ private fun largestUnobstructedWorkspace(
     workspace: Rect,
     occupied: List<Rect>,
     bounds: GardenMapWorldBounds,
-    margin: Float,
+    density: Float,
 ): Rect? {
     if (workspace.width <= 0f || workspace.height <= 0f) return null
     val obstacles = occupied.filter { it.width > 0f && it.height > 0f && it.overlaps(workspace) }
@@ -163,12 +163,16 @@ private fun largestUnobstructedWorkspace(
             }
         }
     }.maxByOrNull {
+        val margin = fitWorkspaceMargin(it, density)
         minOf(
             (it.width - 2 * margin).coerceAtLeast(1f) / bounds.width.toFloat(),
             (it.height - 2 * margin).coerceAtLeast(1f) / bounds.height.toFloat(),
         )
     }
 }
+
+private fun fitWorkspaceMargin(available: Rect, density: Float): Float =
+    minOf(56f * density, ((minOf(available.width, available.height) - 48f * density) / 2f).coerceAtLeast(0f))
 
 private class WorkspacePointerOwner {
     var map = false
@@ -1571,10 +1575,10 @@ fun GardenMapsScreen(
                             map.canvasBounds()?.let { bounds ->
                                 val occupied = listOf(railBounds, returnBounds, recoveryBounds) +
                                     listOfNotNull(panelBounds.takeIf { activeWorkspaceMenu != null })
-                                val margin = 56f * density
-                                val available = largestUnobstructedWorkspace(workspaceBounds, occupied, bounds, margin)
+                                val available = largestUnobstructedWorkspace(workspaceBounds, occupied, bounds, density)
                                 if (workspaceCanvasSize != Size.Zero && available != null) {
                                     val fitted = viewport.fit(bounds)
+                                    val margin = fitWorkspaceMargin(available, density)
                                     val scale = fitted.pixelsPerMeter(workspaceCanvasSize)
                                     val zoom = minOf(
                                         (available.width - 2 * margin).coerceAtLeast(1f) / (bounds.width.toFloat() * scale),
