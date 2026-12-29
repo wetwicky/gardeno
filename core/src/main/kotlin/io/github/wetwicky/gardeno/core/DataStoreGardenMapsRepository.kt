@@ -122,7 +122,7 @@ private data class GardenMapsFile(
         })
         require(state.maps.all { map ->
             map.plantings.all { planting ->
-                map.beds.any { it.id == planting.bedId } && CropCatalog.crops.any { it.id == planting.cropId }
+                map.beds.any { it.id == planting.bedId }
             }
         })
         return state

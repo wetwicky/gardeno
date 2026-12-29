@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
+    <string name="settings_open">Settings</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_map_appearance">Garden Map style</string>
+    <string name="settings_appearance_cozy">Cozy</string>
+    <string name="settings_appearance_cozy_description">Garden Map style: Cozy</string>
+    <string name="crop_name_unknown">Unknown plant</string>
     <string name="measurement_grid_spacing">Grid spacing (%1$s)</string>
     <string name="measurement_grid_enable">Enable measurement grid</string>
     <string name="measurement_grid_disable">Disable measurement grid</string>
@@ -105,6 +111,12 @@
     <string name="garden_map_invalid_geometry">This outline is invalid or a Bed would lie outside the Growing Area.</string>
     <string name="garden_map_preview_description">Scaled outline for %1$s</string>
     <string name="garden_map_canvas_description">Interactive map %1$s, zoom %2$d percent. Guidance markings are not selectable.</string>
+    <string name="garden_map_marker_description">Planting markers: %1$s. Select individual plantings from Objects.</string>
+    <string name="selected_planting_footprint">Selected physical footprint: %1$s.</string>
+    <string name="selected_planting_no_guidance">No spacing guidance supplied.</string>
+    <string name="selected_planting_guidance">Supplied directional spacing guidance shown.</string>
+    <string name="selected_guidance_in_row">In-row: %1$s %2$s.</string>
+    <string name="selected_guidance_between_rows">Between rows: %1$s %2$s.</string>
     <string name="garden_map_objects">Map objects</string>
     <string name="garden_map_object_planting_group">Planting Group %1$d: %2$s · Bed: %3$s</string>
     <string name="garden_map_object_bed">Bed %1$d: %2$s</string>

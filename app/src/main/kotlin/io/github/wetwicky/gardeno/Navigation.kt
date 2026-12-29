@@ -21,6 +21,9 @@ data object GardenMaps : NavKey
 @Serializable
 data object About : NavKey
 
+@Serializable
+data object Settings : NavKey
+
 /** ADR 0010: choosing a tab replaces the stack; back from another tab returns to the start destination. */
 object TopLevel {
     val tabs: List<NavKey> = listOf(Catalog, FrostDates, GardenMaps, Calendar)
