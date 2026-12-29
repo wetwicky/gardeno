@@ -311,11 +311,18 @@ class CurvedRailSteps {
 
     @When("the gardener scrolls the menu rail to its last command")
     fun scrollRailToLastCommand() {
-        val rail = compose.onNodeWithTag("workspace:rail")
-        repeat(4) { rail.performTouchInput { swipeUp() } }
+        val initialLastCommandBounds =
+            compose.onNodeWithTag("workspace:rail:display").fetchSemanticsNode().boundsInRoot
+        listOf("add", "properties", "objects", "plans", "display").forEach { menu ->
+            compose.onNodeWithTag("workspace:rail:$menu").performTouchInput { swipeUp() }
+        }
         val lastCommandBounds = compose.onNodeWithTag("workspace:rail:display").fetchSemanticsNode().boundsInRoot
-        repeat(2) { rail.performTouchInput { swipeUp() } }
-        assertEquals(lastCommandBounds, compose.onNodeWithTag("workspace:rail:display").fetchSemanticsNode().boundsInRoot)
+        assertTrue("Scrolling the rail must bring its last command into view", lastCommandBounds != initialLastCommandBounds)
+        val lastCommand = compose.onNodeWithTag("workspace:rail:display")
+        lastCommand.performTouchInput { swipeUp() }
+        val railEndBounds = lastCommand.fetchSemanticsNode().boundsInRoot
+        lastCommand.performTouchInput { swipeUp() }
+        assertEquals(railEndBounds, lastCommand.fetchSemanticsNode().boundsInRoot)
     }
 
     @Then("all five menu commands remain accessible in their stable order")
