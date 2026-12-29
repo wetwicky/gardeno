@@ -343,6 +343,376 @@ class GardenMapsScreenTest {
     }
 
     @Test
+    fun mapPanTemporarilyDisablesRailAndRestoresItImmediatelyOnRelease() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Gesture ownership")
+        compose.onNodeWithTag("action:menu-close").performClick()
+        val canvas = compose.onNodeWithTag("workspace:canvas")
+        val size = canvas.fetchSemanticsNode().size
+        canvas.performTouchInput {
+            down(Offset(size.width * 0.3f, size.height * 0.3f))
+            moveTo(Offset(size.width * 0.4f, size.height * 0.3f))
+        }
+        compose.onNodeWithTag("workspace:rail:plans").assertIsNotEnabled()
+        canvas.performTouchInput { up() }
+        compose.onNodeWithTag("workspace:rail:plans").assertIsEnabled()
+            .performSemanticsAction(SemanticsActions.OnClick) { it() }
+        compose.onNodeWithTag("field:map-name").assertIsDisplayed()
+    }
+
+    @Test
+    fun railAcceptsInputDuringRecoveryAfterRelease() = assertRailAcceptsInputDuringRecovery(cancel = false)
+
+    @Test
+    fun railAcceptsInputDuringRecoveryAfterCancellation() = assertRailAcceptsInputDuringRecovery(cancel = true)
+
+    private fun assertRailAcceptsInputDuringRecovery(cancel: Boolean) {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Recovery clock")
+        compose.onNodeWithTag("action:menu-close").performClick()
+        val canvas = compose.onNodeWithTag("workspace:canvas")
+        canvas.performTouchInput {
+            down(Offset(width * 0.3f, height * 0.2f))
+            moveTo(Offset(width * 0.45f, height * 0.2f))
+        }
+        compose.onNodeWithTag("workspace:rail:add").assertIsNotEnabled()
+        compose.mainClock.autoAdvance = false
+        try {
+            canvas.performTouchInput { if (cancel) cancel() else up() }
+            // Deliver Android input without advancing the paused Compose animation clock.
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+                .idleFor(50, java.util.concurrent.TimeUnit.MILLISECONDS)
+            compose.runOnIdle {}
+            compose.mainClock.advanceTimeBy(48)
+            compose.onNodeWithTag("workspace:rail:add").assertIsEnabled()
+                .performTouchInput { click() }
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+                .idleFor(50, java.util.concurrent.TimeUnit.MILLISECONDS)
+            compose.mainClock.advanceTimeBy(48)
+            compose.onNodeWithTag("workspace:menu:add").assertIsDisplayed()
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
+    fun railRemainsOperableWithPlatformAnimationsDisabled() {
+        val resolver = compose.activity.contentResolver
+        val setting = android.provider.Settings.Global.ANIMATOR_DURATION_SCALE
+        val original = android.provider.Settings.Global.getFloat(resolver, setting, 1f)
+        try {
+            android.provider.Settings.Global.putFloat(resolver, setting, 0f)
+            assertEquals(0f, android.provider.Settings.Global.getFloat(resolver, setting, 1f), 0f)
+            compose.activityRule.scenario.recreate()
+            compose.onNodeWithTag("tab:garden-maps").performClick()
+            createMap("Reduced motion")
+            compose.onNodeWithTag("action:menu-close").performClick()
+            val canvas = compose.onNodeWithTag("workspace:canvas")
+            canvas.performTouchInput {
+                down(Offset(width * 0.3f, height * 0.2f))
+                moveTo(Offset(width * 0.45f, height * 0.2f))
+            }
+            compose.onNodeWithTag("workspace:rail:add").assertIsNotEnabled()
+            canvas.performTouchInput { cancel() }
+            compose.onNodeWithTag("workspace:rail:add").assertIsEnabled().performTouchInput { click() }
+            compose.onNodeWithTag("workspace:menu:add").assertIsDisplayed()
+        } finally {
+            android.provider.Settings.Global.putFloat(resolver, setting, original)
+        }
+    }
+
+    @Test
+    fun railSemanticsCannotInterruptMapManipulation() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Semantics during gesture")
+        compose.onNodeWithTag("action:menu-close").performClick()
+        val canvas = compose.onNodeWithTag("workspace:canvas")
+        canvas.performTouchInput {
+            down(Offset(width * 0.3f, height * 0.2f))
+            moveTo(Offset(width * 0.45f, height * 0.2f))
+        }
+        compose.onNodeWithTag("workspace:rail:plans").assertIsNotEnabled()
+            .performSemanticsAction(SemanticsActions.OnClick) { it() }
+        compose.onNodeWithTag("field:map-name").assertDoesNotExist()
+        canvas.performTouchInput { cancel() }
+        compose.onNodeWithTag("workspace:rail:plans").assertIsEnabled()
+            .performSemanticsAction(SemanticsActions.OnClick) { it() }
+        compose.onNodeWithTag("field:map-name").assertIsDisplayed()
+    }
+
+    @Test
+    fun railGestureRejectsAdditionalMapPointer() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Rail ownership")
+        compose.onNodeWithTag("action:menu-close").performClick()
+        val canvas = compose.onNodeWithTag("workspace:canvas")
+        val bounds = canvas.fetchSemanticsNode().boundsInRoot
+        val rail = compose.onNodeWithTag("workspace:rail:add").fetchSemanticsNode().boundsInRoot.center - bounds.topLeft
+        val start = Offset(bounds.width * 0.3f, bounds.height * 0.25f)
+        canvas.performTouchInput {
+            down(0, rail)
+            down(1, start)
+            moveTo(1, start + Offset(70f, 0f))
+        }
+        compose.onNodeWithTag("workspace:rail:add").assertIsEnabled()
+        canvas.performTouchInput { cancel() }
+    }
+
+    @Test
+    fun railDragAcrossMapKeepsSelectionAndViewport() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Rail drag")
+        scrollToScreenTag("action:area-rectangle")
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        addBed("North")
+        openWorkspaceMenu("objects")
+        scrollToScreenTag("map:object:bed:North")
+        compose.onNodeWithTag("map:object:bed:North")
+            .performSemanticsAction(SemanticsActions.OnClick) { it() }
+        compose.onNodeWithTag("action:menu-close").performSemanticsAction(SemanticsActions.OnClick) { it() }
+        val before = compose.onNodeWithTag("action:selection-properties").fetchSemanticsNode().boundsInRoot
+        val canvas = compose.onNodeWithTag("workspace:canvas")
+        val bounds = canvas.fetchSemanticsNode().boundsInRoot
+        val start = compose.onNodeWithTag("workspace:rail:add").fetchSemanticsNode().boundsInRoot.center - bounds.topLeft
+        canvas.performTouchInput { down(start); moveTo(start - Offset(100f, 100f)) }
+        compose.onNodeWithTag("workspace:rail:add").assertIsEnabled()
+        canvas.performTouchInput { up() }
+        assertEquals(before, compose.onNodeWithTag("action:selection-properties").fetchSemanticsNode().boundsInRoot)
+        compose.onNodeWithTag("inspector:panel").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rCA-w360dp-h480dp")
+    fun scrollingVisibleRailChangesReachabilityWithoutMovingMap() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Rail scrolling")
+        scrollToScreenTag("action:area-rectangle")
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        addBed("North")
+        openWorkspaceMenu("objects")
+        scrollToScreenTag("map:object:bed:North")
+        compose.onNodeWithTag("map:object:bed:North")
+            .performSemanticsAction(SemanticsActions.OnClick) { it() }
+        compose.onNodeWithTag("action:menu-close").performSemanticsAction(SemanticsActions.OnClick) { it() }
+
+        val selectedBefore = compose.onNodeWithTag("action:selection-properties").fetchSemanticsNode().boundsInRoot
+        val rail = compose.onNodeWithTag("workspace:rail")
+        val before = rail.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        val add = compose.onNodeWithTag("workspace:rail:add")
+        add.assertIsDisplayed().performTouchInput {
+            val start = Offset(width / 2f, height / 2f)
+            down(start)
+            moveTo(start - Offset(0f, 90f))
+        }
+        compose.onNodeWithTag("workspace:rail:add").assertIsEnabled()
+        add.performTouchInput { up() }
+        val after = rail.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        assertTrue("A drag on the visible rail scrolls its commands", after > before)
+        assertEquals(selectedBefore, compose.onNodeWithTag("action:selection-properties").fetchSemanticsNode().boundsInRoot)
+        compose.onNodeWithTag("inspector:panel").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rCA-w360dp-h480dp")
+    fun mapPinchCanStartSecondPointerInFadedRailRegion() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Faded rail pinch")
+        openWorkspaceMenu("display")
+        val before = compose.onNodeWithTag("map:viewport-zoom")
+            .fetchSemanticsNode().config[SemanticsProperties.Text]
+        compose.onNodeWithTag("action:menu-close").performClick()
+        val canvas = compose.onNodeWithTag("workspace:canvas")
+        val bounds = canvas.fetchSemanticsNode().boundsInRoot
+        val faded = compose.onNodeWithTag("workspace:rail:objects").fetchSemanticsNode().boundsInRoot.center - bounds.topLeft
+        canvas.performTouchInput {
+            val first = Offset(width * 0.4f, faded.y)
+            down(0, first)
+            down(1, faded)
+            moveTo(0, first - Offset(width * 0.2f, 0f))
+            up(1)
+            up(0)
+        }
+        openWorkspaceMenu("display")
+        val after = compose.onNodeWithTag("map:viewport-zoom")
+            .fetchSemanticsNode().config[SemanticsProperties.Text]
+        assertTrue("The faded rail region passes a second pointer to the map pinch", before != after)
+    }
+
+    @Test
+    fun mapStartRejectsAnAdditionalRailTapUntilAllPointersAreReleased() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Map ownership")
+        compose.onNodeWithTag("action:menu-close").performClick()
+        val canvas = compose.onNodeWithTag("workspace:canvas")
+        val bounds = canvas.fetchSemanticsNode().boundsInRoot
+        val rail = compose.onNodeWithTag("workspace:rail:add").fetchSemanticsNode().boundsInRoot.center - bounds.topLeft
+        canvas.performTouchInput {
+            down(0, Offset(bounds.width * 0.3f, bounds.height * 0.2f))
+            down(1, rail)
+            up(1)
+            up(0)
+        }
+        compose.onNodeWithTag("workspace:menu:add").assertDoesNotExist()
+        compose.onNodeWithTag("workspace:rail:add").assertIsEnabled().performTouchInput { click() }
+        compose.onNodeWithTag("workspace:menu:add").assertIsDisplayed()
+    }
+
+    @Test
+    fun mapStartRejectsAnAdditionalReturnTap() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Return ownership")
+        compose.onNodeWithTag("action:menu-close").performClick()
+        val canvas = compose.onNodeWithTag("workspace:canvas")
+        val bounds = canvas.fetchSemanticsNode().boundsInRoot
+        val returnPoint = compose.onNodeWithTag("workspace:return").fetchSemanticsNode().boundsInRoot.center - bounds.topLeft
+        canvas.performTouchInput {
+            down(0, Offset(bounds.width * 0.3f, bounds.height * 0.2f))
+            down(1, returnPoint)
+            up(1)
+            up(0)
+        }
+        compose.onNodeWithTag("workspace:canvas").assertIsDisplayed()
+    }
+
+    @Test
+    fun pinchAndStopRestoreRailAvailability() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Pinch interruption")
+        compose.onNodeWithTag("action:menu-close").performClick()
+        val canvas = compose.onNodeWithTag("workspace:canvas")
+        canvas.performTouchInput {
+            down(0, Offset(width * 0.3f, height * 0.25f))
+            down(1, Offset(width * 0.5f, height * 0.25f))
+            moveTo(1, Offset(width * 0.7f, height * 0.25f))
+        }
+        compose.onNodeWithTag("workspace:rail:plans").assertIsNotEnabled()
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.onNodeWithTag("workspace:rail:plans").assertIsEnabled()
+            .performSemanticsAction(SemanticsActions.OnClick) { it() }
+        compose.onNodeWithTag("field:map-name").assertIsDisplayed()
+        canvas.performTouchInput { cancel() }
+    }
+
+    @Test
+    fun backCancelsActiveMapGestureWithoutLeavingWorkspace() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Back while panning")
+        compose.onNodeWithTag("action:menu-close").performClick()
+        val canvas = compose.onNodeWithTag("workspace:canvas")
+        canvas.performTouchInput {
+            down(Offset(width * 0.3f, height * 0.3f))
+            moveTo(Offset(width * 0.4f, height * 0.3f))
+        }
+        compose.onNodeWithTag("workspace:rail:plans").assertIsNotEnabled()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithTag("workspace:canvas").assertIsDisplayed()
+        compose.onNodeWithTag("workspace:rail:plans").assertIsEnabled()
+        canvas.performTouchInput { up() }
+    }
+
+    @Test
+    fun placementPanCancellationRestoresCommandsAndRetainsDraft() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Placement gesture")
+        scrollToScreenTag("action:placement-area-rectangle")
+        compose.onNodeWithTag("action:placement-area-rectangle").performClick()
+        compose.onNodeWithTag("action:menu-close").performClick()
+        val canvas = compose.onNodeWithTag("placement:canvas")
+        canvas.performTouchInput {
+            down(Offset(width * 0.3f, height * 0.2f))
+            moveTo(Offset(width * 0.45f, height * 0.2f))
+        }
+        compose.onNodeWithTag("workspace:rail:add").assertIsNotEnabled()
+        canvas.performTouchInput { cancel() }
+        compose.onNodeWithTag("workspace:rail:add").assertIsEnabled().performClick()
+        scrollToScreenTag("action:placement-cancel")
+        compose.onNodeWithTag("action:placement-cancel").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("workspace:empty-invitation").assertIsDisplayed()
+    }
+
+    @Test
+    fun mapDragAcrossRailDoesNotOpenMenuAndCommandsRecover() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Crossing")
+        compose.onNodeWithTag("action:menu-close").performClick()
+        val canvas = compose.onNodeWithTag("workspace:canvas")
+        val bounds = canvas.fetchSemanticsNode().boundsInRoot
+        val target = compose.onNodeWithTag("workspace:rail:add").fetchSemanticsNode().boundsInRoot.center - bounds.topLeft
+        canvas.performTouchInput {
+            down(Offset(bounds.width * 0.25f, target.y))
+            moveTo(target)
+        }
+        compose.onNodeWithTag("workspace:rail:add").assertIsNotEnabled()
+        canvas.performTouchInput { up() }
+        compose.onNodeWithTag("workspace:menu:add").assertDoesNotExist()
+        compose.onNodeWithTag("workspace:rail:add").assertIsEnabled().performTouchInput { click() }
+        compose.onNodeWithTag("workspace:menu:add").assertIsDisplayed()
+    }
+
+    @Test
+    fun selectedObjectManipulationHidesPropertiesAndCancelRestoresImmediateActivation() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Selected drag")
+        scrollToScreenTag("action:area-rectangle")
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        addBed("North")
+        openWorkspaceMenu("objects")
+        scrollToScreenTag("map:object:bed:North")
+        compose.onNodeWithTag("map:object:bed:North")
+            .performSemanticsAction(SemanticsActions.OnClick) { it() }
+        compose.onNodeWithTag("action:menu-close").performSemanticsAction(SemanticsActions.OnClick) { it() }
+        compose.onNodeWithTag("action:selection-properties").assertIsDisplayed()
+        val canvas = compose.onNodeWithTag("workspace:canvas")
+        val pixels = canvas.fetchSemanticsNode().size
+        val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+        val start = viewport.worldToCanvas(GardenPoint(0.5, 0.5), Size(pixels.width.toFloat(), pixels.height.toFloat()))
+        canvas.performTouchInput { down(start); moveTo(start + Offset(40f, 0f)) }
+        compose.onNodeWithTag("workspace:rail:properties").assertIsNotEnabled()
+        compose.onNodeWithTag("action:selection-properties").assertDoesNotExist()
+        canvas.performTouchInput { cancel() }
+        compose.onNodeWithTag("action:selection-properties").assertIsDisplayed()
+            .performSemanticsAction(SemanticsActions.OnClick) { it() }
+        compose.onNodeWithTag("inspector:panel").assertIsDisplayed()
+    }
+
+    @Test
+    fun secondPointerOnPropertiesInterruptsAnActiveDragWithoutSaving() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Interrupted drag")
+        scrollToScreenTag("action:area-rectangle")
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        addBed("North")
+        openWorkspaceMenu("objects")
+        scrollToScreenTag("map:object:bed:North")
+        compose.onNodeWithTag("map:object:bed:North")
+            .performSemanticsAction(SemanticsActions.OnClick) { it() }
+        compose.onNodeWithTag("action:menu-close").performSemanticsAction(SemanticsActions.OnClick) { it() }
+        compose.onNodeWithTag("action:selection-properties").performClick()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:x"))
+        val before = compose.onNodeWithTag("field:inspector:x").fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("action:inspector:close"))
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        val canvas = compose.onNodeWithTag("workspace:canvas")
+        val bounds = canvas.fetchSemanticsNode().boundsInRoot
+        val properties = compose.onNodeWithTag("action:selection-properties").fetchSemanticsNode().boundsInRoot.center - bounds.topLeft
+        val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+        val start = viewport.worldToCanvas(GardenPoint(0.5, 0.5), Size(bounds.width, bounds.height))
+        canvas.performTouchInput {
+            down(0, start)
+            moveTo(0, start + Offset(40f, 0f))
+            down(1, properties)
+            up(1)
+            up(0)
+        }
+        compose.onNodeWithTag("inspector:panel").assertDoesNotExist()
+        compose.onNodeWithTag("action:selection-properties")
+            .performSemanticsAction(SemanticsActions.OnClick) { it() }
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:x"))
+        assertEquals(before, compose.onNodeWithTag("field:inspector:x").fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+    }
+
+    @Test
     fun measurementGridIsOptionalAndRejectsInvalidSpacing() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
         createMap("Measurement grid")
