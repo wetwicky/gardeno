@@ -192,7 +192,12 @@ class GardenMapsScreenTest {
     }
 
     @Test
-    fun railAcceptsInputDuringRecoveryAfterRelease() {
+    fun railAcceptsInputDuringRecoveryAfterRelease() = assertRailAcceptsInputDuringRecovery(cancel = false)
+
+    @Test
+    fun railAcceptsInputDuringRecoveryAfterCancellation() = assertRailAcceptsInputDuringRecovery(cancel = true)
+
+    private fun assertRailAcceptsInputDuringRecovery(cancel: Boolean) {
         compose.onNodeWithTag("tab:garden-maps").performClick()
         createMap("Recovery clock")
         compose.onNodeWithTag("action:menu-close").performClick()
@@ -204,10 +209,11 @@ class GardenMapsScreenTest {
         compose.onNodeWithTag("workspace:rail:add").assertIsNotEnabled()
         compose.mainClock.autoAdvance = false
         try {
-            canvas.performTouchInput { up() }
+            canvas.performTouchInput { if (cancel) cancel() else up() }
             // Deliver Android input without advancing the paused Compose animation clock.
             org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
                 .idleFor(50, java.util.concurrent.TimeUnit.MILLISECONDS)
+            compose.runOnIdle {}
             compose.mainClock.advanceTimeBy(48)
             compose.onNodeWithTag("workspace:rail:add").assertIsEnabled()
                 .performTouchInput { click() }
@@ -217,6 +223,32 @@ class GardenMapsScreenTest {
             compose.onNodeWithTag("workspace:menu:add").assertIsDisplayed()
         } finally {
             compose.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
+    fun railRemainsOperableWithPlatformAnimationsDisabled() {
+        val resolver = compose.activity.contentResolver
+        val setting = android.provider.Settings.Global.ANIMATOR_DURATION_SCALE
+        val original = android.provider.Settings.Global.getFloat(resolver, setting, 1f)
+        try {
+            android.provider.Settings.Global.putFloat(resolver, setting, 0f)
+            assertEquals(0f, android.provider.Settings.Global.getFloat(resolver, setting, 1f), 0f)
+            compose.activityRule.scenario.recreate()
+            compose.onNodeWithTag("tab:garden-maps").performClick()
+            createMap("Reduced motion")
+            compose.onNodeWithTag("action:menu-close").performClick()
+            val canvas = compose.onNodeWithTag("workspace:canvas")
+            canvas.performTouchInput {
+                down(Offset(width * 0.3f, height * 0.2f))
+                moveTo(Offset(width * 0.45f, height * 0.2f))
+            }
+            compose.onNodeWithTag("workspace:rail:add").assertIsNotEnabled()
+            canvas.performTouchInput { cancel() }
+            compose.onNodeWithTag("workspace:rail:add").assertIsEnabled().performTouchInput { click() }
+            compose.onNodeWithTag("workspace:menu:add").assertIsDisplayed()
+        } finally {
+            android.provider.Settings.Global.putFloat(resolver, setting, original)
         }
     }
 
