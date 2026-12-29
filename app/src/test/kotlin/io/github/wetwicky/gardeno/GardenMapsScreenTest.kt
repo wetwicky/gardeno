@@ -255,6 +255,44 @@ class GardenMapsScreenTest {
     }
 
     @Test
+    fun placementBlocksObjectSelectionUntilItIsCanceled() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Placement selection")
+        scrollToScreenTag("action:area-rectangle")
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        addBed("North")
+        fun bedWidth() = compose.onNodeWithTag("field:inspector:width")
+            .fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+        scrollToScreenTag("map:object:bed:North")
+        compose.onNodeWithTag("map:object:bed:North").performClick()
+        openWorkspaceMenu("properties")
+        val committedWidth = bedWidth()
+        compose.onNodeWithTag("action:menu-close").performClick()
+        scrollToScreenTag("action:placement-bed-rectangle")
+        compose.onNodeWithTag("action:placement-bed-rectangle").performClick()
+
+        scrollToScreenTag("map:object:bed:North")
+        compose.onNodeWithTag("map:object:bed:North").assertIsNotEnabled()
+        openWorkspaceMenu("properties")
+        compose.onNodeWithTag("screen:garden-maps")
+            .performScrollToNode(hasTestTag("workspace:placement-selection-blocked"))
+        compose.onNodeWithTag("workspace:placement-selection-blocked").assertIsDisplayed()
+        compose.onNodeWithTag("inspector:panel").assertDoesNotExist()
+
+        scrollToScreenTag("action:placement-cancel")
+        compose.onNodeWithTag("action:placement-cancel").performClick()
+        scrollToScreenTag("map:object:bed:North")
+        compose.onNodeWithTag("map:object:bed:North").assertIsEnabled().performClick()
+        openWorkspaceMenu("properties")
+        compose.onNodeWithTag("action:inspector:apply").assertIsDisplayed()
+        assertEquals(committedWidth, bedWidth())
+
+        compose.onNodeWithTag("workspace:undo").performSemanticsAction(SemanticsActions.OnClick) { it() }
+        openWorkspaceMenu("objects")
+        compose.onNodeWithTag("map:object:bed:North").assertDoesNotExist()
+    }
+
+    @Test
     @Config(qualifiers = "fr-rCA-w360dp-h800dp")
     fun phonePropertiesUseOneBottomOverlay() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
