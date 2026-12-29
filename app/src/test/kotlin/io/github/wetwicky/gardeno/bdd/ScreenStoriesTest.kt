@@ -21,6 +21,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.SemanticsActions
@@ -61,7 +62,9 @@ internal fun ComposeTestRule.enterGardenMaps() {
 }
 
 internal fun ComposeTestRule.openWorkspaceMenu(menu: String) {
-    onNodeWithTag("workspace:rail:$menu").performClick()
+    onNodeWithTag("workspace:rail:$menu")
+        .performSemanticsAction(SemanticsActions.OnClick) { it() }
+        .assertIsSelected()
 }
 
 internal fun ComposeTestRule.navigateToWorkspaceTag(tag: String) {
@@ -202,6 +205,10 @@ class ScreenStoriesTest {
     @Test
     fun immersiveShellScenario() = runScenario("US-APP-57-immersive-shell.feature")
 
+    @Test
+    @Config(qualifiers = "fr-rCA-w360dp-h360dp")
+    fun curvedRailScenario() = runScenario("US-APP-58-curved-rail.feature")
+
     private fun runScenario(feature: String) {
         ScreenScenario.compose = compose
         ScreenScenario.completed = false
@@ -211,7 +218,7 @@ class ScreenStoriesTest {
                 arrayOf("--glue", "io.github.wetwicky.gardeno.bdd", "--plugin", "summary", "classpath:features/$feature"),
                 requireNotNull(javaClass.classLoader),
             )
-            assertEquals(0, result.toInt())
+            assertEquals("Cucumber feature $feature failed", 0, result.toInt())
             assertTrue("The scenario did not complete", ScreenScenario.completed)
         } finally {
             ScreenScenario.compose = null
@@ -259,6 +266,96 @@ class ImmersiveWorkspaceSteps {
         compose.onNodeWithTag("workspace:rail:$menu").assertIsSelected()
         compose.onNodeWithTag("workspace:menu:$menu").assertIsDisplayed()
         ScreenScenario.completed = true
+    }
+}
+
+internal object CurvedRailStory {
+    var canvasBounds: androidx.compose.ui.geometry.Rect? = null
+    var viewportZoom: String? = null
+    var selection: List<String> = emptyList()
+    var propertiesBounds: androidx.compose.ui.geometry.Rect? = null
+}
+
+class CurvedRailSteps {
+    private val compose get() = requireNotNull(ScreenScenario.compose)
+    private val menus = listOf("add", "properties", "objects", "plans", "display")
+    private val descriptions = listOf(
+        "Ajouter : créer des surfaces, des planches et des plantations",
+        "Propriétés : consulter ou modifier l’objet sélectionné",
+        "Objets : choisir un objet du plan de jardin",
+        "Plans : choisir ou créer un plan de jardin",
+        "Affichage : régler la grille et le cadrage du plan",
+    )
+
+    @Given("the gardener has an empty Garden Map open in the immersive workspace")
+    fun openEmptyGardenMap() {
+        compose.enterGardenMaps()
+        compose.openWorkspaceMenu("plans")
+        val name = "Rail story ${System.nanoTime()}"
+        compose.onNodeWithTag("field:map-name").performTextInput(name)
+        compose.onNodeWithTag("action:create-map").performClick()
+        compose.onNodeWithTag("map:item:$name").performClick()
+        compose.openWorkspaceMenu("objects")
+        CurvedRailStory.selection = compose.onAllNodesWithTag("map:selection").fetchSemanticsNodes()
+            .map { node ->
+                node.config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString { it.text }
+            }
+        CurvedRailStory.propertiesBounds = compose.onAllNodesWithTag("action:selection-properties")
+            .fetchSemanticsNodes().firstOrNull()?.boundsInRoot
+        compose.openWorkspaceMenu("display")
+        compose.onNodeWithTag("action:zoom-in").performClick()
+        CurvedRailStory.canvasBounds = compose.onNodeWithTag("map:geometry-preview").fetchSemanticsNode().boundsInRoot
+        CurvedRailStory.viewportZoom = compose.onNodeWithTag("map:viewport-zoom").fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString { it.text }
+    }
+
+    @When("the gardener scrolls the menu rail to its last command")
+    fun scrollRailToLastCommand() {
+        val rail = compose.onNodeWithTag("workspace:rail")
+        repeat(4) { rail.performTouchInput { swipeUp() } }
+        val lastCommandBounds = compose.onNodeWithTag("workspace:rail:display").fetchSemanticsNode().boundsInRoot
+        repeat(2) { rail.performTouchInput { swipeUp() } }
+        assertEquals(lastCommandBounds, compose.onNodeWithTag("workspace:rail:display").fetchSemanticsNode().boundsInRoot)
+    }
+
+    @Then("all five menu commands remain accessible in their stable order")
+    fun commandsRemainReachable() {
+        val accessibleOrder = compose.onNodeWithTag("workspace:rail").fetchSemanticsNode().children.mapNotNull { node ->
+            if (node.config.contains(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription)) {
+                node.config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].singleOrNull()
+            } else null
+        }
+        assertEquals(descriptions, accessibleOrder)
+        menus.forEachIndexed { index, menu ->
+            val entry = compose.onNodeWithTag("workspace:rail:$menu")
+            entry.assertContentDescriptionEquals(descriptions[index])
+            entry.performSemanticsAction(SemanticsActions.OnClick) { it() }
+            compose.onNodeWithTag("workspace:menu:$menu").assertIsDisplayed()
+        }
+        compose.onNodeWithTag("workspace:return").assertIsDisplayed()
+        compose.onNodeWithTag("workspace:undo").assertIsDisplayed()
+        compose.onNodeWithTag("workspace:redo").assertIsDisplayed()
+        ScreenScenario.completed = true
+    }
+
+    @Then("browsing the rail leaves the map view and selection unchanged")
+    fun mapStateIsUnchanged() {
+        val canvas = compose.onNodeWithTag("map:geometry-preview")
+        assertEquals(CurvedRailStory.canvasBounds, canvas.fetchSemanticsNode().boundsInRoot)
+        assertEquals(
+            CurvedRailStory.viewportZoom,
+            compose.onNodeWithTag("map:viewport-zoom").fetchSemanticsNode()
+                .config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString { it.text },
+        )
+        compose.openWorkspaceMenu("objects")
+        val currentSelection = compose.onAllNodesWithTag("map:selection").fetchSemanticsNodes()
+            .map { node ->
+                node.config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString { it.text }
+            }
+        assertEquals(CurvedRailStory.selection, currentSelection)
+        val currentPropertiesBounds = compose.onAllNodesWithTag("action:selection-properties")
+            .fetchSemanticsNodes().firstOrNull()?.boundsInRoot
+        assertEquals(CurvedRailStory.propertiesBounds, currentPropertiesBounds)
     }
 }
 
