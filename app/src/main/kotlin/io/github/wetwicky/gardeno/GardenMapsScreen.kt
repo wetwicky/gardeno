@@ -25,6 +25,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeGestures
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -72,6 +77,7 @@ import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -84,6 +90,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -136,6 +143,42 @@ import kotlin.math.sin
 private enum class PlacementKind {
     AREA_RECTANGLE, AREA_POLYGON, BED_RECTANGLE, BED_POLYGON, PLANTING, GROUP, DUPLICATE, TRANSFER
 }
+
+private fun largestUnobstructedWorkspace(
+    workspace: Rect,
+    occupied: List<Rect>,
+    bounds: GardenMapWorldBounds,
+    density: Float,
+): Rect? {
+    if (workspace.width <= 0f || workspace.height <= 0f) return null
+    val obstacles = occupied.filter { it.width > 0f && it.height > 0f && it.overlaps(workspace) }
+    val xs = (listOf(workspace.left, workspace.right) +
+        obstacles.flatMap { listOf(it.left.coerceIn(workspace.left, workspace.right), it.right.coerceIn(workspace.left, workspace.right)) })
+        .distinct().sorted()
+    val ys = (listOf(workspace.top, workspace.bottom) +
+        obstacles.flatMap { listOf(it.top.coerceIn(workspace.top, workspace.bottom), it.bottom.coerceIn(workspace.top, workspace.bottom)) })
+        .distinct().sorted()
+    return xs.indices.flatMap { left ->
+        (left + 1 until xs.size).flatMap { right ->
+            ys.indices.flatMap { top ->
+                (top + 1 until ys.size).mapNotNull { bottom ->
+                    Rect(xs[left], ys[top], xs[right], ys[bottom]).takeIf { candidate ->
+                        obstacles.none { it.overlaps(candidate) }
+                    }
+                }
+            }
+        }
+    }.maxByOrNull {
+        val margin = fitWorkspaceMargin(it, density)
+        minOf(
+            (it.width - 2 * margin).coerceAtLeast(1f) / bounds.width.toFloat(),
+            (it.height - 2 * margin).coerceAtLeast(1f) / bounds.height.toFloat(),
+        )
+    }
+}
+
+private fun fitWorkspaceMargin(available: Rect, density: Float): Float =
+    minOf(56f * density, ((minOf(available.width, available.height) - 48f * density) / 2f).coerceAtLeast(0f))
 
 private class WorkspacePointerOwner {
     var map = false
@@ -306,6 +349,13 @@ fun GardenMapsScreen(
 ) {
     var mapName by rememberSaveable { mutableStateOf("") }
     val density = LocalDensity.current.density
+    val insetDensity = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val safeGestures = WindowInsets.safeGestures
+    val safeLeft = safeGestures.getLeft(insetDensity, layoutDirection).toFloat()
+    val safeRight = safeGestures.getRight(insetDensity, layoutDirection).toFloat()
+    val safeTop = safeGestures.getTop(insetDensity).toFloat()
+    val safeBottom = safeGestures.getBottom(insetDensity).toFloat()
     val selectedMap = maps.firstOrNull { it.id == selectedMapId }
     val viewports = viewportSession
     var selectedObjectKey by rememberSaveable(selectedMapId) { mutableStateOf("") }
@@ -325,6 +375,11 @@ fun GardenMapsScreen(
     var activeWorkspaceMenu by rememberSaveable { mutableStateOf<String?>(null) }
     var placementKind by remember(selectedMapId) { mutableStateOf<PlacementKind?>(null) }
     var workspaceCanvasSize by remember { mutableStateOf(Size.Zero) }
+    var workspaceBounds by remember { mutableStateOf(Rect.Zero) }
+    var railBounds by remember { mutableStateOf(Rect.Zero) }
+    var returnBounds by remember { mutableStateOf(Rect.Zero) }
+    var recoveryBounds by remember { mutableStateOf(Rect.Zero) }
+    var panelBounds by remember { mutableStateOf(Rect.Zero) }
     var workspaceRailWidth by remember { mutableStateOf(0) }
     var workspaceRailBounds by remember { mutableStateOf<Rect?>(null) }
     var workspaceReturnBounds by remember { mutableStateOf<Rect?>(null) }
@@ -494,7 +549,10 @@ fun GardenMapsScreen(
         mapManipulating = false
     }
     Box(modifier = Modifier.fillMaxSize()
-        .onGloballyPositioned { workspaceRootPosition = it.positionInRoot() }
+        .onGloballyPositioned {
+            workspaceRootPosition = it.positionInRoot()
+            workspaceBounds = it.boundsInRoot()
+        }
         .pointerInput(selectedMapId) {
             awaitEachGesture {
                 val first = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -629,6 +687,10 @@ fun GardenMapsScreen(
                     val selectedBounds = map.boundsForSelection(target) ?: bounds
                     if (selectedBounds != null && !mapManipulating) {
                         val anchor = viewport.worldToCanvas(GardenPoint(selectedBounds.maxX, selectedBounds.maxY), workspaceCanvasSize)
+                        val maxX = (workspaceCanvasSize.width - 48 * density).coerceAtLeast(0f)
+                        val maxY = (workspaceCanvasSize.height - 48 * density).coerceAtLeast(0f)
+                        val minSafeX = safeLeft.coerceIn(0f, maxX)
+                        val minSafeY = safeTop.coerceIn(0f, maxY)
                         FloatingActionButton(
                             onClick = {
                                 if (inspectorDraft == null) inspectorDraft = createInspectorDraft(map, target, workspaceLocale)
@@ -637,8 +699,14 @@ fun GardenMapsScreen(
                             },
                             modifier = Modifier.align(Alignment.TopStart).offset {
                                 IntOffset(
-                                    (anchor.x + 12 * density).coerceIn(0f, (workspaceCanvasSize.width - 48 * density).coerceAtLeast(0f)).toInt(),
-                                    (anchor.y - 96 * density).coerceIn(0f, (workspaceCanvasSize.height - 48 * density).coerceAtLeast(0f)).toInt(),
+                                    (anchor.x + 12 * density).coerceIn(
+                                        minSafeX,
+                                        (maxX - safeRight).coerceIn(minSafeX, maxX),
+                                    ).toInt(),
+                                    (anchor.y - 96 * density).coerceIn(
+                                        minSafeY,
+                                        (maxY - safeBottom).coerceIn(minSafeY, maxY),
+                                    ).toInt(),
                                 )
                             }.size(48.dp)
                                 .onGloballyPositioned { coordinates ->
@@ -699,9 +767,12 @@ fun GardenMapsScreen(
                     })
                 }
             },
-            modifier = Modifier.align(Alignment.TopStart).zIndex(2f).padding(8.dp)
+            modifier = Modifier.align(Alignment.TopStart).zIndex(2f)
+                .windowInsetsPadding(WindowInsets.safeGestures.only(WindowInsetsSides.Start + WindowInsetsSides.Top))
+                .padding(8.dp)
                 .onGloballyPositioned { coordinates ->
-                    workspaceReturnBounds = Rect(coordinates.positionInParent(), Size(coordinates.size.width.toFloat(), coordinates.size.height.toFloat()))
+                    workspaceReturnBounds = Rect(coordinates.positionInRoot() - workspaceRootPosition, Size(coordinates.size.width.toFloat(), coordinates.size.height.toFloat()))
+                    returnBounds = coordinates.boundsInRoot()
                 }
                 .testTag("workspace:return"),
         ) { Text(stringResource(R.string.garden_workspace_return)) }
@@ -709,9 +780,11 @@ fun GardenMapsScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .zIndex(1f)
+                .windowInsetsPadding(WindowInsets.safeGestures.only(WindowInsetsSides.Bottom))
                 .padding(bottom = 12.dp)
                 .onGloballyPositioned { coordinates ->
-                    workspaceRecoveryBounds = Rect(coordinates.positionInParent(), Size(coordinates.size.width.toFloat(), coordinates.size.height.toFloat()))
+                    workspaceRecoveryBounds = Rect(coordinates.positionInRoot() - workspaceRootPosition, Size(coordinates.size.width.toFloat(), coordinates.size.height.toFloat()))
+                    recoveryBounds = coordinates.boundsInRoot()
                 }
                 .testTag("workspace:recovery"),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -747,12 +820,14 @@ fun GardenMapsScreen(
         }
         Box(
             modifier = Modifier.align(Alignment.CenterEnd)
+                .windowInsetsPadding(WindowInsets.safeGestures.only(WindowInsetsSides.End + WindowInsetsSides.Top + WindowInsetsSides.Bottom))
                 .onSizeChanged { workspaceRailWidth = it.width }
                 .onGloballyPositioned { coordinates ->
-                    workspaceRailBounds = Rect(coordinates.positionInParent(), Size(coordinates.size.width.toFloat(), coordinates.size.height.toFloat()))
+                    workspaceRailBounds = Rect(coordinates.positionInRoot() - workspaceRootPosition, Size(coordinates.size.width.toFloat(), coordinates.size.height.toFloat()))
+                    railBounds = coordinates.boundsInRoot()
                 }
                 .alpha(railAlpha)
-                .width(80.dp)
+                .width(98.dp)
                 .height(minOf(720, (LocalConfiguration.current.screenHeightDp - 192).coerceAtLeast(140)).dp)
                 .onSizeChanged { workspaceRailViewportHeight = it.height }
                 .semantics {
@@ -771,7 +846,7 @@ fun GardenMapsScreen(
                 .testTag("workspace:rail"),
         ) {
             Column(
-                modifier = Modifier.offset { IntOffset(0, -workspaceRailScrollOffset.toInt()) }
+                modifier = Modifier.width(80.dp).offset { IntOffset(0, -workspaceRailScrollOffset.toInt()) }
                     .wrapContentHeight(align = Alignment.Top, unbounded = true),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -878,15 +953,20 @@ fun GardenMapsScreen(
                         layout(0, 0) {}
                     }
                 } else if (wideWorkspace) {
-                    Modifier.align(Alignment.CenterStart).fillMaxHeight().widthIn(max = 400.dp)
+                    Modifier.align(Alignment.CenterStart)
+                        .windowInsetsPadding(WindowInsets.safeGestures.only(WindowInsetsSides.Start + WindowInsetsSides.Top + WindowInsetsSides.Bottom))
+                        .fillMaxHeight().widthIn(max = 400.dp)
                 } else {
-                        Modifier.align(Alignment.BottomCenter).padding(end = 72.dp).fillMaxWidth().heightIn(max = phonePanelHeight)
+                        Modifier.align(Alignment.BottomCenter)
+                            .windowInsetsPadding(WindowInsets.safeGestures.only(WindowInsetsSides.Start + WindowInsetsSides.Top + WindowInsetsSides.Bottom))
+                            .padding(end = 72.dp).fillMaxWidth().heightIn(max = phonePanelHeight)
                 }).onGloballyPositioned { coordinates ->
-                    workspacePanelBounds = Rect(coordinates.positionInParent(), Size(coordinates.size.width.toFloat(), coordinates.size.height.toFloat()))
+                    workspacePanelBounds = Rect(coordinates.positionInRoot() - workspaceRootPosition, Size(coordinates.size.width.toFloat(), coordinates.size.height.toFloat()))
                 }.then(if (!wideWorkspace && inspectorVisible) Modifier.testTag("inspector:sheet") else Modifier),
             ) {
             Column(
                 modifier = Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = 0.97f))
+                    .onGloballyPositioned { panelBounds = it.boundsInRoot() }
                     .padding(start = 12.dp, top = if (wideWorkspace) 64.dp else 12.dp, end = 12.dp, bottom = if (wideWorkspace) 12.dp else 88.dp)
                     .verticalScroll(workspaceMenuScrollState)
                     .testTag("screen:garden-maps"),
@@ -1523,7 +1603,37 @@ fun GardenMapsScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = {
-                            map.canvasBounds()?.let { viewports[map.id] = viewport.fit(it) }
+                            map.canvasBounds()?.let { bounds ->
+                                val occupied = listOf(railBounds, returnBounds, recoveryBounds) +
+                                    listOfNotNull(panelBounds.takeIf { activeWorkspaceMenu != null })
+                                val safeWorkspaceLeft = (workspaceBounds.left + safeLeft).coerceIn(workspaceBounds.left, workspaceBounds.right)
+                                val safeWorkspaceTop = (workspaceBounds.top + safeTop).coerceIn(workspaceBounds.top, workspaceBounds.bottom)
+                                val safeWorkspace = Rect(
+                                    safeWorkspaceLeft,
+                                    safeWorkspaceTop,
+                                    (workspaceBounds.right - safeRight).coerceIn(safeWorkspaceLeft, workspaceBounds.right),
+                                    (workspaceBounds.bottom - safeBottom).coerceIn(safeWorkspaceTop, workspaceBounds.bottom),
+                                )
+                                val available = largestUnobstructedWorkspace(safeWorkspace, occupied, bounds, density)
+                                if (workspaceCanvasSize != Size.Zero && available != null) {
+                                    val fitted = viewport.fit(bounds)
+                                    val margin = fitWorkspaceMargin(available, density)
+                                    val scale = fitted.pixelsPerMeter(workspaceCanvasSize)
+                                    val zoom = minOf(
+                                        (available.width - 2 * margin).coerceAtLeast(1f) / (bounds.width.toFloat() * scale),
+                                        (available.height - 2 * margin).coerceAtLeast(1f) / (bounds.height.toFloat() * scale),
+                                        GardenMapCanvasViewport.MAX_ZOOM,
+                                    )
+                                    val canvasCenter = Offset(workspaceCanvasSize.width / 2f, workspaceCanvasSize.height / 2f)
+                                    val targetCenter = available.center - workspaceBounds.topLeft
+                                    val baseCenter = fitted.worldToCanvas(bounds.center, workspaceCanvasSize)
+                                    viewports[map.id] = fitted.copy(
+                                        zoom = zoom,
+                                        panX = targetCenter.x - canvasCenter.x - (baseCenter.x - canvasCenter.x) * zoom,
+                                        panY = targetCenter.y - canvasCenter.y - (baseCenter.y - canvasCenter.y) * zoom,
+                                    )
+                                }
+                            }
                         },
                         modifier = Modifier.testTag("action:fit-map"),
                     ) { Text(stringResource(R.string.garden_map_fit)) }

@@ -189,6 +189,129 @@ class GardenMapsScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "fr-rCA-w360dp-h640dp")
+    fun fitKeepsGrowingAreaPropertiesClearOfPhoneOverlays() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Phone fit")
+        scrollToScreenTag("action:area-rectangle")
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        scrollToScreenTag("map:object:area")
+        compose.onNodeWithTag("map:object:area").performClick()
+        scrollToScreenTag("action:fit-map")
+        compose.onNodeWithTag("action:fit-map").performClick()
+
+        val properties = compose.onNodeWithTag("action:selection-properties").fetchSemanticsNode().boundsInRoot
+        listOf("screen:garden-maps", "workspace:rail", "workspace:return", "workspace:recovery").forEach { tag ->
+            val obstacle = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+            assertTrue("Fit places properties $properties over $tag $obstacle", !properties.overlaps(obstacle))
+        }
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:menu-close"))
+        compose.onNodeWithTag("action:menu-close").performClick()
+        assertEquals(properties, compose.onNodeWithTag("action:selection-properties").fetchSemanticsNode().boundsInRoot)
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rCA-w360dp-h640dp")
+    fun zoomOutAfterOverlayAwareFitDoesNotZoomIn() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Phone zoom")
+        scrollToScreenTag("action:area-rectangle")
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        scrollToScreenTag("action:fit-map")
+        compose.onNodeWithTag("action:fit-map").performClick()
+        fun zoom(): Int {
+            val text = compose.onNodeWithTag("map:viewport-zoom").fetchSemanticsNode()
+                .config[SemanticsProperties.Text].single().text
+            return requireNotNull(Regex("""\d+""").find(text)).value.toInt()
+        }
+        val fittedZoom = zoom()
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:zoom-out"))
+        compose.onNodeWithTag("action:zoom-out").performClick()
+        assertTrue("Zoom out must not increase $fittedZoom% to ${zoom()}%", zoom() <= fittedZoom)
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rCA-w360dp-h360dp")
+    fun fitKeepsTheGardenUsableOnAShortPhone() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Short fit")
+        scrollToScreenTag("action:area-rectangle")
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        scrollToScreenTag("map:object:area")
+        compose.onNodeWithTag("map:object:area").performClick()
+        scrollToScreenTag("action:fit-map")
+        compose.onNodeWithTag("action:fit-map").performClick()
+        val text = compose.onNodeWithTag("map:viewport-zoom").fetchSemanticsNode()
+            .config[SemanticsProperties.Text].single().text
+        val percent = requireNotNull(Regex("""\d+""").find(text)).value.toInt()
+        val size = compose.onNodeWithTag("workspace:canvas").fetchSemanticsNode().size
+        val scale = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+            .pixelsPerMeter(Size(size.width.toFloat(), size.height.toFloat()))
+        val density = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+            .resources.displayMetrics.density
+        assertTrue("The fitted Growing Area must remain at least one usable touch target wide ($percent%)",
+            4f * scale * percent / 100f >= 48f * density)
+        val properties = compose.onNodeWithTag("action:selection-properties").fetchSemanticsNode().boundsInRoot
+        listOf("screen:garden-maps", "workspace:rail", "workspace:return", "workspace:recovery").forEach { tag ->
+            val obstacle = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+            assertTrue("Fit places properties $properties over $tag $obstacle", !properties.overlaps(obstacle))
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rCA-w360dp-h640dp")
+    fun railAvoidsSystemGestureInsets() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        val initialCanvas = compose.onNodeWithTag("workspace:canvas").fetchSemanticsNode().boundsInRoot
+        compose.runOnUiThread {
+            val insets = androidx.core.view.WindowInsetsCompat.Builder()
+                .setInsets(
+                    androidx.core.view.WindowInsetsCompat.Type.systemGestures(),
+                    androidx.core.graphics.Insets.of(40, 24, 40, 32),
+                ).build()
+            androidx.core.view.ViewCompat.dispatchApplyWindowInsets(compose.activity.window.decorView, insets)
+        }
+        compose.waitForIdle()
+        val workspace = compose.onNodeWithTag("workspace:screen").fetchSemanticsNode().boundsInRoot
+        assertEquals(initialCanvas, compose.onNodeWithTag("workspace:canvas").fetchSemanticsNode().boundsInRoot)
+        val rail = compose.onNodeWithTag("workspace:rail").fetchSemanticsNode().boundsInRoot
+        assertTrue("Rail $rail must avoid the system gesture strip at ${workspace.right}",
+            rail.right <= workspace.right - 40f)
+        val invitation = compose.onNodeWithTag("workspace:empty-invitation").fetchSemanticsNode().boundsInRoot
+        assertTrue("Invitation $invitation must remain clear of rail $rail", invitation.right <= rail.left)
+        listOf("add", "properties", "objects", "plans", "display").forEach { menu ->
+            val bounds = compose.onNodeWithTag("workspace:rail:$menu").fetchSemanticsNode().boundsInRoot
+            assertTrue("Rail command $menu at $bounds must avoid the system gesture strip", bounds.right <= workspace.right - 40f)
+        }
+        val back = compose.onNodeWithTag("workspace:return").fetchSemanticsNode().boundsInRoot
+        assertTrue("Return $back must avoid the system gesture strip", back.left >= workspace.left + 40f)
+        assertTrue("Return $back must avoid the top system interaction area", back.top >= workspace.top + 24f)
+        val recovery = compose.onNodeWithTag("workspace:recovery").fetchSemanticsNode().boundsInRoot
+        assertTrue("Recovery $recovery must avoid the bottom system interaction area", recovery.bottom <= workspace.bottom - 32f)
+        assertTrue("Rail $rail must avoid vertical system interaction areas",
+            rail.top >= workspace.top + 24f && rail.bottom <= workspace.bottom - 32f)
+        createMap("Inset fit")
+        scrollToScreenTag("action:area-rectangle")
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        scrollToScreenTag("map:object:area")
+        compose.onNodeWithTag("map:object:area").performClick()
+        openWorkspaceMenu("display")
+        val panel = compose.onNodeWithTag("screen:garden-maps").fetchSemanticsNode().boundsInRoot
+        assertTrue("Panel $panel must avoid the system gesture strip", panel.left >= workspace.left + 40f)
+        assertTrue("Panel $panel must avoid the bottom system interaction area", panel.bottom <= workspace.bottom - 32f)
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:fit-map"))
+        compose.onNodeWithTag("action:fit-map").performClick()
+        val fittedProperties = compose.onNodeWithTag("action:selection-properties").fetchSemanticsNode().boundsInRoot
+        assertTrue("Fit must keep properties $fittedProperties inside safe interaction areas",
+            fittedProperties.left >= workspace.left + 40f && fittedProperties.right <= workspace.right - 40f &&
+                fittedProperties.top >= workspace.top + 24f && fittedProperties.bottom <= workspace.bottom - 32f)
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:pan-right"))
+        repeat(30) { compose.onNodeWithTag("action:pan-right").performClick() }
+        val properties = compose.onNodeWithTag("action:selection-properties").fetchSemanticsNode().boundsInRoot
+        assertTrue("Properties $properties must avoid the system gesture strip", properties.right <= workspace.right - 40f)
+    }
+
+    @Test
     fun selectingBedWaitsForExplicitPropertiesAndKeepsSelectionWhenClosed() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
         createMap("Passive selection")
@@ -1002,6 +1125,45 @@ class GardenMapsScreenTest {
         val compose = createAndroidComposeRule<MainActivity>()
 
         @Test
+        fun fitKeepsSelectedBedAccessibleBesideTheOpenDisplayPanel() {
+            selectBed()
+            compose.onNodeWithTag("workspace:rail:display")
+                .performSemanticsAction(SemanticsActions.OnClick) { it() }
+            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:fit-map"))
+            compose.onNodeWithTag("action:fit-map").performClick()
+
+            val panel = compose.onNodeWithTag("screen:garden-maps").fetchSemanticsNode().boundsInRoot
+            val rail = compose.onNodeWithTag("workspace:rail").fetchSemanticsNode().boundsInRoot
+            val properties = compose.onNodeWithTag("action:selection-properties").fetchSemanticsNode().boundsInRoot
+            assertTrue("Fit must keep selected Bed properties clear of the display panel: $properties vs $panel",
+                properties.left >= panel.right)
+            assertTrue("Fit must keep selected Bed properties clear of the rail: $properties vs $rail",
+                properties.right <= rail.left || properties.bottom <= rail.top || properties.top >= rail.bottom)
+            compose.onNodeWithTag("workspace:rail:properties")
+                .performSemanticsAction(SemanticsActions.OnClick) { it() }
+            compose.onNodeWithTag("field:inspector:width").assertTextContains("1")
+        }
+
+        @Test
+        @Config(qualifiers = "fr-rCA-w700dp-h300dp")
+        fun fitKeepsGrowingAreaPropertiesClearOfControlsOnAShortDisplay() {
+            selectBed()
+            compose.onNodeWithTag("workspace:rail:objects")
+                .performSemanticsAction(SemanticsActions.OnClick) { it() }
+            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:object:area"))
+            compose.onNodeWithTag("map:object:area").performClick()
+            compose.onNodeWithTag("workspace:rail:display")
+                .performSemanticsAction(SemanticsActions.OnClick) { it() }
+            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:fit-map"))
+            compose.onNodeWithTag("action:fit-map").performClick()
+            val properties = compose.onNodeWithTag("action:selection-properties").fetchSemanticsNode().boundsInRoot
+            listOf("screen:garden-maps", "workspace:rail", "workspace:return", "workspace:recovery").forEach { tag ->
+                val obstacle = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+                assertTrue("Fit places properties $properties over $tag $obstacle", !properties.overlaps(obstacle))
+            }
+        }
+
+        @Test
         fun backAndReturnProtectDirtyProperties() {
             selectBed()
             compose.onNodeWithTag("workspace:rail:properties").performClick()
@@ -1193,7 +1355,9 @@ class GardenMapsScreenTest {
             compose.onNodeWithTag("workspace:rail:plans")
                 .performSemanticsAction(SemanticsActions.OnClick) { it() }
             compose.onNodeWithTag("field:map-name").performTextInput(mapName)
+            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:create-map"))
             compose.onNodeWithTag("action:create-map").performClick()
+            compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("map:item:$mapName"))
             compose.onNodeWithTag("map:item:$mapName").performClick()
             scrollToScreenTag("action:area-rectangle")
             compose.onNodeWithTag("action:area-rectangle").performClick()
