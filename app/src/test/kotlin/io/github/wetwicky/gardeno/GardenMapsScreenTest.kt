@@ -192,6 +192,35 @@ class GardenMapsScreenTest {
     }
 
     @Test
+    fun railAcceptsInputDuringRecoveryAfterRelease() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Recovery clock")
+        compose.onNodeWithTag("action:menu-close").performClick()
+        val canvas = compose.onNodeWithTag("workspace:canvas")
+        canvas.performTouchInput {
+            down(Offset(width * 0.3f, height * 0.2f))
+            moveTo(Offset(width * 0.45f, height * 0.2f))
+        }
+        compose.onNodeWithTag("workspace:rail:plans").assertIsNotEnabled()
+        compose.mainClock.autoAdvance = false
+        try {
+            canvas.performTouchInput { up() }
+            // Deliver Android input without advancing the paused Compose animation clock.
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+                .idleFor(50, java.util.concurrent.TimeUnit.MILLISECONDS)
+            compose.mainClock.advanceTimeBy(48)
+            compose.onNodeWithTag("workspace:rail:plans").assertIsEnabled()
+                .performTouchInput { click() }
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+                .idleFor(50, java.util.concurrent.TimeUnit.MILLISECONDS)
+            compose.mainClock.advanceTimeBy(48)
+            compose.onNodeWithTag("field:map-name").assertIsDisplayed()
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
     fun railSemanticsCannotInterruptMapManipulation() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
         createMap("Semantics during gesture")
