@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
+    <string name="settings_open">Settings</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_map_appearance">Garden Map style</string>
+    <string name="settings_appearance_cozy">Cozy</string>
+    <string name="settings_appearance_cozy_description">Garden Map style: Cozy</string>
     <string name="crop_name_unknown">Unknown plant</string>
     <string name="measurement_grid_spacing">Grid spacing (%1$s)</string>
     <string name="measurement_grid_enable">Enable measurement grid</string>

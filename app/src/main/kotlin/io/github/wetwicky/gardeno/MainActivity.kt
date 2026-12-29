@@ -25,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -68,6 +69,8 @@ class MainActivity : ComponentActivity() {
                 // ADR 0010: a cold start lands on StartDestination; a restored session keeps its saved stack.
                 val backStack = rememberNavBackStack(TopLevel.keyOf(StartDestination.of(viewModel.gardenState)))
                 val state by viewModel.state.collectAsState()
+                val preferences = remember { AppPreferences(applicationContext) }
+                var mapAppearance by remember { mutableStateOf(preferences.mapAppearance()) }
                 val immersiveMaps = backStack.last() == GardenMaps
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
@@ -83,10 +86,16 @@ class MainActivity : ComponentActivity() {
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(text = stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
-                                TextButton(
-                                    onClick = { if (backStack.last() != About) backStack.add(About) },
-                                    modifier = Modifier.testTag("action:about"),
-                                ) { Text(stringResource(R.string.about_open)) }
+                                Row {
+                                    TextButton(
+                                        onClick = { if (backStack.last() != Settings) backStack.add(Settings) },
+                                        modifier = Modifier.testTag("action:settings"),
+                                    ) { Text(stringResource(R.string.settings_open)) }
+                                    TextButton(
+                                        onClick = { if (backStack.last() != About) backStack.add(About) },
+                                        modifier = Modifier.testTag("action:about"),
+                                    ) { Text(stringResource(R.string.about_open)) }
+                                }
                             }
                             if (state.gardenWasReset) {
                                 Text(text = stringResource(R.string.garden_reset), modifier = Modifier.testTag("message:garden-reset"))
@@ -104,12 +113,20 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                                 entry<About> { AboutScreen(sources = (application as GardenApp).container.sourceDates) }
+                                entry<Settings> {
+                                    AppearanceSettings(mapAppearance) {
+                                        preferences.setMapAppearance(it)
+                                        mapAppearance = it
+                                    }
+                                }
                                 entry<FrostDates> { FrostDatesRoute(state, viewModel) }
                                 entry<Calendar> {
                                     LaunchedEffect(Unit) { viewModel.refreshSeason() }
                                     CalendarRoute(state, viewModel)
                                 }
                                 entry<GardenMaps> {
+                                    when (mapAppearance) {
+                                    MapAppearance.COZY ->
                                     GardenMapsScreen(
                                         maps = state.gardenMaps,
                                         selectedMapId = state.selectedGardenMapId,
@@ -140,6 +157,7 @@ class MainActivity : ComponentActivity() {
                                         onGroupGuidanceChanged = viewModel::onPlantingGroupGuidanceChanged,
                                         onReturn = { TopLevel.select(backStack, backStack.first()) },
                                     )
+                                    }
                                 }
                             },
                         )
