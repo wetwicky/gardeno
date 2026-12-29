@@ -26,6 +26,8 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.captureToImage
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.lifecycle.Lifecycle
 import org.junit.Rule
@@ -35,6 +37,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import io.github.wetwicky.gardeno.core.GardenPoint
 
 @RunWith(AndroidJUnit4::class)
@@ -42,6 +45,90 @@ import io.github.wetwicky.gardeno.core.GardenPoint
 class GardenMapsScreenTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun growingAreaShowsGrassTextureOnTheMap() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Textured garden")
+        scrollToScreenTag("action:area-rectangle")
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        compose.onNodeWithTag("action:menu-close").performClick()
+        compose.mainClock.advanceTimeBy(1000)
+        compose.waitForIdle()
+
+        val canvas = compose.onNodeWithTag("workspace:canvas")
+        val pixels = canvas.captureToImage().toPixelMap()
+        var grassMarks = 0
+        for (x in (pixels.width * 86 / 100) until (pixels.width * 91 / 100)) {
+            for (y in (pixels.height * 73 / 100) until (pixels.height * 90 / 100)) {
+                val color = pixels[x, y]
+                if (color.red in 0.58f..0.68f && color.green in 0.72f..0.80f && color.blue in 0.49f..0.60f) {
+                    grassMarks++
+                }
+            }
+        }
+        assertTrue("Growing Area should show grass marks, not a flat fill: $grassMarks", grassMarks > 10)
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rCA-w1000dp-h700dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun bedsShowCultivatedSoilOnTheMap() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Soil garden")
+        scrollToScreenTag("action:area-rectangle")
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        addBed("North")
+        addBed("South")
+        compose.onNodeWithTag("action:menu-close").performClick()
+        compose.mainClock.advanceTimeBy(1000)
+        compose.waitForIdle()
+
+        val pixels = compose.onNodeWithTag("workspace:canvas").captureToImage().toPixelMap()
+        var soilPixels = 0
+        var soilMarks = 0
+        for (x in 0 until pixels.width) for (y in 0 until pixels.height) {
+            val color = pixels[x, y]
+            if (color.red in 0.68f..0.80f && color.green in 0.47f..0.62f && color.blue in 0.31f..0.47f) {
+                soilPixels++
+            }
+            if (color.red in 0.60f..0.67f && color.green in 0.42f..0.50f && color.blue in 0.30f..0.39f) {
+                soilMarks++
+            }
+        }
+        assertTrue("Beds should show cultivated soil: $soilPixels", soilPixels > 200)
+        assertTrue("Beds should show soil marks: $soilMarks", soilMarks > 30)
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rCA-w1000dp-h700dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun grassStaysInsideIrregularGrowingArea() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Triangle garden")
+        scrollToScreenTag("action:area-triangle")
+        compose.onNodeWithTag("action:area-triangle").performClick()
+        compose.onNodeWithTag("action:menu-close").performClick()
+        compose.mainClock.advanceTimeBy(1000)
+        compose.waitForIdle()
+
+        val pixels = compose.onNodeWithTag("workspace:canvas").captureToImage().toPixelMap()
+        val size = Size(pixels.width.toFloat(), pixels.height.toFloat())
+        val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+        val topLeft = viewport.worldToCanvas(GardenPoint(3.0, 2.4), size)
+        val bottomRight = viewport.worldToCanvas(GardenPoint(3.8, 1.4), size)
+        var grassOutside = 0
+        for (x in topLeft.x.toInt() until bottomRight.x.toInt()) {
+            for (y in topLeft.y.toInt() until bottomRight.y.toInt()) {
+                val color = pixels[x, y]
+                if (color.red in 0.58f..0.75f && color.green in 0.72f..0.86f && color.blue in 0.49f..0.66f) {
+                    grassOutside++
+                }
+            }
+        }
+        assertEquals("Grass must not spill beyond the triangle", 0, grassOutside)
+    }
 
     @Test
     fun immersiveWorkspaceKeepsCanvasAndRecoveryControlsOutsideDeliberateMenus() {

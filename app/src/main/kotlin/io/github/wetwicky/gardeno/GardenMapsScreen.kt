@@ -73,8 +73,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -3655,13 +3656,12 @@ private fun GardenMapPreview(
         val canvasSize = Size(size.width, size.height)
         map.growingArea?.let { area ->
             val areaPath = area.toPath(viewport, canvasSize)
-            drawPath(areaPath, Color(0xFFB7D7A8), style = Fill)
+            drawGroundTexture(area, areaPath, viewport, canvasSize)
             drawPath(areaPath, Color(0xFF345D32), style = Stroke(width = 3f))
         }
-        map.beds.forEachIndexed { index, bed ->
+        map.beds.forEach { bed ->
             val path = bed.polygon.toPath(viewport, canvasSize)
-            val colors = listOf(Color(0xFF9DCCF0), Color(0xFFEAC37C), Color(0xFFD6A5D8), Color(0xFFF19B86))
-            drawPath(path, colors[index % colors.size], style = Fill)
+            drawGroundTexture(bed.polygon, path, viewport, canvasSize, soil = true)
             drawPath(path, Color(0xFF34495E), style = Stroke(width = 2f))
         }
         gridSpacingMeters?.let { spacing ->
@@ -3833,6 +3833,57 @@ private fun GardenMapPreview(
             drawRect(Color(0x331565C0), topLeft, Size(abs(a.x - b.x), abs(a.y - b.y)))
             drawRect(Color(0xFF1565C0), topLeft, Size(abs(a.x - b.x), abs(a.y - b.y)), style = Stroke(width = 2f))
         }
+    }
+}
+
+private fun DrawScope.drawGroundTexture(
+    polygon: GardenPolygon,
+    path: Path,
+    viewport: GardenMapCanvasViewport,
+    canvasSize: Size,
+    soil: Boolean = false,
+) {
+    drawPath(path, if (soil) Color(0xFFBF8D69) else Color(0xFFB9D69F))
+    val visible = listOf(
+        Offset.Zero, Offset(canvasSize.width, 0f),
+        Offset(0f, canvasSize.height), Offset(canvasSize.width, canvasSize.height),
+    ).map { viewport.canvasToWorld(it, canvasSize) }
+    val minX = maxOf(polygon.vertices.minOf { it.xMeters }, visible.minOf { it.xMeters })
+    val maxX = minOf(polygon.vertices.maxOf { it.xMeters }, visible.maxOf { it.xMeters })
+    val minY = maxOf(polygon.vertices.minOf { it.yMeters }, visible.minOf { it.yMeters })
+    val maxY = minOf(polygon.vertices.maxOf { it.yMeters }, visible.maxOf { it.yMeters })
+    if (minX > maxX || minY > maxY) return
+    var tile = if (soil) 0.3 else 0.4
+    val scale = viewport.pixelsPerMeter(canvasSize)
+    if (!scale.isFinite() || scale <= 0f) return
+    while (tile * scale < 18.0) tile *= 2.0
+    val indices = listOf(minX / tile, maxX / tile, minY / tile, maxY / tile)
+    if (indices.any { !it.isFinite() || abs(it) > 1e12 } ||
+        indices[1] - indices[0] > 5000 || indices[3] - indices[2] > 5000
+    ) return
+    val firstX = kotlin.math.floor(minX / tile).toLong() - 1
+    val lastX = kotlin.math.floor(maxX / tile).toLong() + 1
+    val firstY = kotlin.math.floor(minY / tile).toLong() - 1
+    val lastY = kotlin.math.floor(maxY / tile).toLong() + 1
+    val stroke = (scale * tile * 0.035).toFloat().coerceIn(1f, 3f)
+    val marks = Path()
+    val offsets = if (soil) listOf(0.15 to 0.30, 0.58 to 0.72)
+        else listOf(0.20 to 0.38, 0.70 to 0.72, 0.75 to 0.16)
+    for (x in firstX..lastX) for (y in firstY..lastY) {
+        fun point(dx: Double, dy: Double) = viewport.worldToCanvas(
+            GardenPoint((x + dx) * tile, (y + dy) * tile), canvasSize,
+        )
+        offsets.forEach { (dx, dy) ->
+            val left = if (soil) point(dx, dy) else point(dx - 0.05, dy)
+            val middle = if (soil) point(dx + 0.16, dy + 0.055) else point(dx, dy + 0.12)
+            val right = if (soil) point(dx + 0.32, dy) else point(dx + 0.05, dy)
+            marks.moveTo(left.x, left.y)
+            marks.lineTo(middle.x, middle.y)
+            marks.lineTo(right.x, right.y)
+        }
+    }
+    clipPath(path) {
+        drawPath(marks, if (soil) Color(0xFFA7795B) else Color(0xFF9FC78B), style = Stroke(width = stroke))
     }
 }
 
