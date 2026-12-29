@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
+import io.github.wetwicky.gardeno.core.CropId
 import io.github.wetwicky.gardeno.core.Planting
 import kotlin.math.cos
 import kotlin.math.max
@@ -257,37 +258,37 @@ private val cherryTomato = foliage + listOf(
     Petal(0f, -0.53f, 0.17f, 0.17f, Color(0xFFDD5943)),
 )
 
-private fun illustratedPlant(crop: String): List<Petal> = when (crop) {
-    "tomatoes" -> tomato
-    "cherry-tomatoes" -> cherryTomato
-    "carrots" -> carrot
-    "lettuce" -> lettuce
-    "cabbage" -> cabbage
-    "peppers" -> pepper
-    "strawberries" -> strawberry
-    "eggplants" -> eggplant
-    "pumpkins" -> pumpkin
-    "garlic" -> garlic
-    "beets" -> beet
-    "broccoli" -> broccoli
-    "ground-cherries" -> groundCherry
-    "cauliflower" -> cauliflower
-    "brussels-sprouts" -> brusselsSprouts
-    "cucumbers" -> cucumber
-    "winter-squash" -> winterSquash
-    "zucchini" -> zucchini
-    "spinach" -> spinach
-    "fava-beans" -> favaBeans
-    "raspberries" -> raspberry
-    "green-beans" -> greenBeans
-    "corn" -> corn
-    "turnips" -> turnip
-    "onions" -> onion
-    "leeks" -> leek
-    "peas" -> peas
-    "potatoes" -> potato
-    "radish" -> radish
-    "rhubarb" -> rhubarb
+private fun illustratedPlant(cropId: CropId): List<Petal> = when (cropId) {
+    CropId("tomatoes") -> tomato
+    CropId("cherry-tomatoes") -> cherryTomato
+    CropId("carrots") -> carrot
+    CropId("lettuce") -> lettuce
+    CropId("cabbage") -> cabbage
+    CropId("peppers") -> pepper
+    CropId("strawberries") -> strawberry
+    CropId("eggplants") -> eggplant
+    CropId("pumpkins") -> pumpkin
+    CropId("garlic") -> garlic
+    CropId("beets") -> beet
+    CropId("broccoli") -> broccoli
+    CropId("ground-cherries") -> groundCherry
+    CropId("cauliflower") -> cauliflower
+    CropId("brussels-sprouts") -> brusselsSprouts
+    CropId("cucumbers") -> cucumber
+    CropId("winter-squash") -> winterSquash
+    CropId("zucchini") -> zucchini
+    CropId("spinach") -> spinach
+    CropId("fava-beans") -> favaBeans
+    CropId("raspberries") -> raspberry
+    CropId("green-beans") -> greenBeans
+    CropId("corn") -> corn
+    CropId("turnips") -> turnip
+    CropId("onions") -> onion
+    CropId("leeks") -> leek
+    CropId("peas") -> peas
+    CropId("potatoes") -> potato
+    CropId("radish") -> radish
+    CropId("rhubarb") -> rhubarb
     else -> foliage
 }
 
@@ -304,7 +305,7 @@ internal fun Planting.artworkContains(
     val width = artworkWidth(viewport, size)
     if (width < 48f * density) return (point - center).getDistance() <= 24f * density
     val normalized = (point - center) / width
-    return illustratedPlant(cropId.value).any { it.contains(normalized) }
+    return illustratedPlant(cropId).any { it.contains(normalized) }
 }
 
 internal fun DrawScope.drawPlantingIllustration(
@@ -322,7 +323,7 @@ internal fun DrawScope.drawPlantingIllustration(
     }
     val drawnWidth = if (width < 48f * density) 28f * density else width
     val anchor = if (width < 48f * density) center + Offset(0f, 8f * density) else center
-    illustratedPlant(planting.cropId.value).forEach { petal ->
+    illustratedPlant(planting.cropId).forEach { petal ->
         val middle = anchor + Offset(petal.x * drawnWidth, petal.y * drawnWidth)
         rotate(petal.angle, middle) {
             drawOval(
