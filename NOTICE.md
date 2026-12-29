@@ -5,6 +5,10 @@ The bundled files are `app/src/main/assets/frost-stations.json`, `app/src/main/a
 `app/src/main/assets/places-qc.json`.
 Their provenance (sources, dates, SHA-256 of each download) is in the `provenance` block of each file.
 
+The Garden Map grass and soil textures are original procedural drawings created for Gardeno, inspired by the
+approved “Jardin illustré” prototype A. They are part of the application source and distributed under
+[LICENSE](LICENSE); no third-party texture files or network access are required.
+
 - **Frost statistics:** Environment and Climate Change Canada, Canadian Climate Normals 1991–2020, https://climate.weather.gc.ca/climate_normals/index_e.html (accessed 2026-12-13).
   Based on Environment and Climate Change Canada data.
   Contains information licensed under the Open Government Licence – Canada (https://open.canada.ca/en/open-government-licence-canada).
