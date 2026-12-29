@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.cucumber.java.en.Then
 import io.cucumber.java.en.When
@@ -48,6 +49,25 @@ class PassiveSelectionStoriesTest {
             ScreenScenario.recreate = null
         }
     }
+
+    @Test
+    fun selectedOverlaysScenario() {
+        ScreenScenario.compose = compose
+        ScreenScenario.completed = false
+        ScreenScenario.recreate = { compose.activityRule.scenario.recreate() }
+        try {
+            val result = io.cucumber.core.cli.Main.run(
+                arrayOf("--glue", "io.github.wetwicky.gardeno.bdd", "--plugin", "summary",
+                    "classpath:features/US-APP-65-selected-overlays.feature"),
+                requireNotNull(javaClass.classLoader),
+            )
+            assertEquals(0, result.toInt())
+            assertTrue(ScreenScenario.completed)
+        } finally {
+            ScreenScenario.compose = null
+            ScreenScenario.recreate = null
+        }
+    }
 }
 
 class PassiveSelectionSteps {
@@ -55,6 +75,16 @@ class PassiveSelectionSteps {
     private var selectedTag = ""
     private fun node(tag: String) = compose.onNodeWithTag(tag).also {
         compose.navigateToWorkspaceTag(tag)
+    }
+
+    @Then("the canvas describes {int} selected Plantings with guidance")
+    fun selectedOverlays(count: Int) {
+        val description = compose.onNodeWithTag("map:geometry-preview")
+            .fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
+        assertEquals(count, "Empreinte physique sélectionnée".toRegex().findAll(description).count())
+        assertEquals(count, "Conseils de distance directionnels fournis affichés".toRegex().findAll(description).count())
+        compose.onNodeWithTag("inspector:sheet").assertDoesNotExist()
+        ScreenScenario.completed = true
     }
 
     @When("the gardener passively selects {string}")

@@ -103,6 +103,11 @@
     <string name="garden_map_invalid_geometry">Ce contour est invalide ou une planche serait hors de la surface de culture.</string>
     <string name="garden_map_preview_description">Contour à l’échelle de %1$s</string>
     <string name="garden_map_canvas_description">Plan interactif %1$s, zoom à %2$d pour cent. Les marques de conseils ne sont pas sélectionnables.</string>
+    <string name="selected_planting_footprint">Empreinte physique sélectionnée : %1$s.</string>
+    <string name="selected_planting_no_guidance">aucun conseil de distance fourni.</string>
+    <string name="selected_planting_guidance">Conseils de distance directionnels fournis affichés.</string>
+    <string name="selected_guidance_in_row">Sur le rang : %1$s %2$s.</string>
+    <string name="selected_guidance_between_rows">Entre les rangs : %1$s %2$s.</string>
     <string name="garden_map_objects">Objets du plan</string>
     <string name="garden_map_object_planting_group">Groupe de plantations %1$d : %2$s · Planche : %3$s</string>
     <string name="garden_map_object_bed">Planche %1$d : %2$s</string>
