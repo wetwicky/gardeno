@@ -621,7 +621,7 @@ fun GardenMapsScreen(
                 "display" to R.string.garden_workspace_menu_display,
             ).forEach { (menu, label) ->
                 TextButton(
-                    onClick = { openWorkspaceMenu(menu) },
+                    onClick = { if (!mapManipulating) openWorkspaceMenu(menu) },
                     enabled = !mapManipulating,
                     modifier = Modifier.heightIn(min = 48.dp).testTag("workspace:rail:$menu")
                         .semantics { selected = activeWorkspaceMenu == menu },
