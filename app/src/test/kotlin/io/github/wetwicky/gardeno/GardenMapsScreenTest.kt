@@ -1110,6 +1110,37 @@ class GardenMapsScreenTest {
 
     @Test
     @Config(qualifiers = "fr-rCA-w360dp-h800dp")
+    fun smallPlantingRetainsItsVerticalTouchTargetOnTiltedGround() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Tilted touch target")
+        scrollToScreenTag("action:area-rectangle")
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        addBed("North")
+        scrollToScreenTag("action:choose-crop")
+        compose.onNodeWithTag("action:choose-crop").performClick()
+        compose.onNodeWithTag("menu:crops").performScrollToNode(hasTestTag("crop:tomatoes"))
+        compose.onNodeWithTag("crop:tomatoes").performClick()
+        scrollToScreenTag("field:planting-x")
+        compose.onNodeWithTag("field:planting-x").performTextInput("0,5")
+        compose.onNodeWithTag("field:planting-y").performTextInput("0,5")
+        compose.onNodeWithTag("field:planting-width").performTextInput("0,1")
+        compose.onNodeWithTag("field:planting-height").performTextInput("0,1")
+        scrollToScreenTag("action:add-planting")
+        compose.onNodeWithTag("action:add-planting").performClick()
+        scrollToScreenTag("map:object:area")
+        compose.onNodeWithTag("map:object:area").performClick()
+        compose.onNodeWithTag("action:menu-close").performClick()
+        val canvas = compose.onNodeWithTag("workspace:canvas")
+        val size = canvas.fetchSemanticsNode().size
+        val scale = (size.width - 36f) / 4f
+        val center = Offset(18f + 0.5f * scale, size.height - 18f - 0.5f * scale * 0.72f)
+        canvas.performTouchInput { click(center - Offset(0f, 20f * compose.density.density)) }
+        scrollToScreenTag("map:object:planting:0")
+        compose.onNodeWithTag("map:object:planting:0").assertIsSelected()
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rCA-w360dp-h800dp")
     fun rotatedPlantingWidthHandleFollowsTiltedFootprint() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
         createMap("Tilted rotated handle")

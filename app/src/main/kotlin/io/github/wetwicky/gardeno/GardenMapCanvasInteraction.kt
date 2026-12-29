@@ -228,13 +228,16 @@ internal fun GardenMapCanvasViewport.hitTest(
     density: Float = 1f,
 ): List<GardenMapObjectReference> {
     val point = canvasToWorld(canvasPoint, size)
-    val tolerance = GardenMapCanvasViewport.MINIMUM_PLANTING_HIT_TARGET_DP * density / 2 / pixelsPerMeter(size)
+    val targetRadius = GardenMapCanvasViewport.MINIMUM_PLANTING_HIT_TARGET_DP * density / 2
+    val tolerance = targetRadius / pixelsPerMeter(size)
     val hitPlantings = map.plantings.asReversed().filter { planting ->
         val angle = Math.toRadians(planting.orientationDegrees)
         val x = point.xMeters - planting.center.xMeters
         val y = point.yMeters - planting.center.yMeters
-        abs(x * cos(angle) + y * sin(angle)) <= max(planting.widthMeters / 2, tolerance.toDouble()) &&
+        val physicalHit = abs(x * cos(angle) + y * sin(angle)) <= max(planting.widthMeters / 2, tolerance.toDouble()) &&
             abs(-x * sin(angle) + y * cos(angle)) <= max(planting.heightMeters / 2, tolerance.toDouble())
+        val screenDelta = canvasPoint - worldToCanvas(planting.center, size)
+        physicalHit || (abs(screenDelta.x) <= targetRadius && abs(screenDelta.y) <= targetRadius)
     }
     val hits = buildList {
         hitPlantings.forEach { planting ->
