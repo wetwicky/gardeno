@@ -68,6 +68,11 @@ class PassiveSelectionSteps {
         node("action:multi-mode").performClick()
         node("map:object:bed:North").performClick()
         node("map:object:planting:0").performClick()
+        node("multi:count").assertTextContains("2", substring = true)
+        compose.openWorkspaceMenu("objects")
+        compose.onNodeWithTag("screen:garden-maps").performScrollToNode(hasTestTag("action:menu-close"))
+        compose.onNodeWithTag("action:menu-close").performClick()
+        compose.onNodeWithTag("action:menu-close").assertDoesNotExist()
     }
 
     @Then("one property button is available without an inspector")
@@ -75,18 +80,16 @@ class PassiveSelectionSteps {
         compose.onNodeWithTag("inspector:sheet").assertDoesNotExist()
         compose.onNodeWithTag("inspector:panel").assertDoesNotExist()
         compose.onNodeWithTag("workspace:rail:properties").assertIsDisplayed()
-        if (selectedTag.isNotEmpty()) {
-            node("action:selection-properties").assertIsDisplayed()
-            compose.onAllNodesWithTag("action:selection-properties").assertCountEquals(1)
-        } else {
-            compose.onNodeWithTag("action:selection-properties").assertDoesNotExist()
-        }
+        node("action:selection-properties").assertIsDisplayed()
+        compose.onAllNodesWithTag("action:selection-properties").assertCountEquals(1)
         compose.onNodeWithTag("selection:common-properties").assertDoesNotExist()
     }
 
     @When("the gardener opens the common selection properties")
     fun openCommonProperties() {
-        compose.openWorkspaceMenu("properties")
+        node("action:selection-properties").performClick()
+        compose.onNodeWithTag("selection:common-properties").assertExists()
+        compose.onNodeWithTag("multi:count").assertTextContains("2", substring = true)
     }
 
     @When("the gardener opens the selected object properties")
@@ -151,6 +154,8 @@ class PassiveSelectionSteps {
         node("selection:common-properties").assertIsDisplayed()
         node("action:duplicate").assertIsEnabled()
         node("action:multi-delete").assertIsEnabled()
+        node("action:multi-clear").assertIsEnabled()
+        node("action:multi-move").assertIsEnabled()
         node("multi:count").assertTextContains("2", substring = true)
         node("map:object:group:0").assertExists()
         compose.onNodeWithTag("map:object:group:1").assertDoesNotExist()
@@ -168,6 +173,8 @@ class PassiveSelectionSteps {
         node("map:object:bed:North").assertIsSelected()
         node("map:object:planting:0").assertIsSelected()
         compose.onNodeWithTag("workspace:rail:properties").assertIsDisplayed()
+        node("action:selection-properties").assertIsDisplayed()
+        compose.onAllNodesWithTag("action:selection-properties").assertCountEquals(1)
         ScreenScenario.completed = true
     }
 }

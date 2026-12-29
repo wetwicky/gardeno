@@ -417,8 +417,10 @@ fun GardenMapsScreen(
             workspaceRailViewportHeight
         ).coerceAtLeast(0f)
     LaunchedEffect(activeWorkspaceMenu) { workspaceMenuScrollState.scrollTo(0) }
-    LaunchedEffect(selectedMapId, selectedObjectKey, inspectorVisible) {
-        if (selectedMapId == null || selectedObjectKey.isEmpty() || inspectorVisible) {
+    LaunchedEffect(selectedMapId, selectedObjectKey, multiMode, multiKeys, inspectorVisible, mapManipulating) {
+        if (selectedMapId == null || (if (multiMode) multiKeys.isEmpty() else selectedObjectKey.isEmpty()) ||
+            inspectorVisible || mapManipulating
+        ) {
             selectionPropertiesBounds = null
         }
     }
@@ -682,9 +684,17 @@ fun GardenMapsScreen(
                     onViewportChanged = { viewports[map.id] = it },
                     modifier = Modifier.fillMaxSize().testTag("map:geometry-preview"),
                 )
-                val target = selectedForCanvas
-                if (target != null && !inspectorVisible && workspaceCanvasSize != Size.Zero) {
-                    val selectedBounds = map.boundsForSelection(target) ?: bounds
+                val selection = if (multiMode) {
+                    map.selectableObjects().filter { it.key in multiKeys }
+                } else listOfNotNull(selectedForCanvas)
+                if (selection.isNotEmpty() && !inspectorVisible && workspaceCanvasSize != Size.Zero) {
+                    val selectionBounds = selection.mapNotNull(map::boundsForSelection)
+                    val selectedBounds = if (selectionBounds.isEmpty()) bounds else GardenMapWorldBounds(
+                        selectionBounds.minOf { it.minX },
+                        selectionBounds.minOf { it.minY },
+                        selectionBounds.maxOf { it.maxX },
+                        selectionBounds.maxOf { it.maxY },
+                    )
                     if (selectedBounds != null && !mapManipulating) {
                         val anchor = viewport.worldToCanvas(GardenPoint(selectedBounds.maxX, selectedBounds.maxY), workspaceCanvasSize)
                         val maxX = (workspaceCanvasSize.width - 48 * density).coerceAtLeast(0f)
@@ -692,11 +702,7 @@ fun GardenMapsScreen(
                         val minSafeX = safeLeft.coerceIn(0f, maxX)
                         val minSafeY = safeTop.coerceIn(0f, maxY)
                         FloatingActionButton(
-                            onClick = {
-                                if (inspectorDraft == null) inspectorDraft = createInspectorDraft(map, target, workspaceLocale)
-                                inspectorVisible = true
-                                activeWorkspaceMenu = "properties"
-                            },
+                            onClick = { openWorkspaceMenu("properties") },
                             modifier = Modifier.align(Alignment.TopStart).offset {
                                 IntOffset(
                                     (anchor.x + 12 * density).coerceIn(
