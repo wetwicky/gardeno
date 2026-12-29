@@ -71,7 +71,7 @@ fun cropNameRes(id: CropId): Int = when (id.value) {
     "rhubarb" -> R.string.crop_name_rhubarb
     "tomatoes" -> R.string.crop_name_tomatoes
     "cherry-tomatoes" -> R.string.crop_name_cherry_tomatoes
-    else -> error("No name resource for crop id: ${id.value}")
+    else -> R.string.crop_name_unknown
 }
 
 @StringRes

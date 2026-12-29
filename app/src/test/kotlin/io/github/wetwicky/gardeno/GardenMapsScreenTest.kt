@@ -1161,6 +1161,360 @@ class GardenMapsScreenTest {
 
     @Test
     @Config(qualifiers = "fr-rCA-w360dp-h800dp")
+    fun tappingTheVisibleTomatoAboveItsPhysicalFootprintSelectsIt() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Illustrated selection")
+        scrollToScreenTag("action:area-rectangle")
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        addBed("North")
+        scrollToScreenTag("action:choose-crop")
+        compose.onNodeWithTag("action:choose-crop").performClick()
+        compose.onNodeWithTag("menu:crops").performScrollToNode(hasTestTag("crop:tomatoes"))
+        compose.onNodeWithTag("crop:tomatoes").performClick()
+        scrollToScreenTag("field:planting-x")
+        compose.onNodeWithTag("field:planting-x").performTextInput("0,5")
+        compose.onNodeWithTag("field:planting-y").performTextInput("0,5")
+        compose.onNodeWithTag("field:planting-width").performTextInput("0,8")
+        compose.onNodeWithTag("field:planting-height").performTextInput("0,8")
+        scrollToScreenTag("action:add-planting")
+        compose.onNodeWithTag("action:add-planting").performClick()
+        scrollToScreenTag("map:object:area")
+        compose.onNodeWithTag("map:object:area").performClick()
+        compose.onNodeWithTag("action:menu-close").performClick()
+        val canvas = compose.onNodeWithTag("workspace:canvas")
+        val size = canvas.fetchSemanticsNode().size
+        val scale = (size.width - 36f) / 4f
+        val center = Offset(18f + 0.5f * scale, size.height - 18f - 0.5f * scale * 0.72f)
+        canvas.performTouchInput { click(center - Offset(0f, 0.65f * scale)) }
+        scrollToScreenTag("map:object:planting:0")
+        compose.onNodeWithTag("map:object:planting:0").assertIsSelected()
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rCA-w360dp-h800dp")
+    fun tappingOverlappingArtworkSelectsTheNearerPlantingEvenWhenItWasCreatedFirst() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Depth order")
+        scrollToScreenTag("action:area-rectangle")
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        addBed("North")
+        scrollToScreenTag("action:choose-crop")
+        compose.onNodeWithTag("action:choose-crop").performClick()
+        compose.onNodeWithTag("menu:crops").performScrollToNode(hasTestTag("crop:tomatoes"))
+        compose.onNodeWithTag("crop:tomatoes").performClick()
+        listOf("x" to "0,5", "y" to "0,5", "width" to "0,8", "height" to "0,8").forEach { (field, value) ->
+            scrollToScreenTag("field:planting-$field")
+            compose.onNodeWithTag("field:planting-$field").performTextInput(value)
+        }
+        scrollToScreenTag("action:add-planting")
+        compose.onNodeWithTag("action:add-planting").performClick()
+        scrollToScreenTag("field:planting-edit:0-x")
+        compose.onNodeWithTag("field:planting-edit:0-x").assertTextContains("0,5")
+        scrollToScreenTag("field:planting-y")
+        compose.onNodeWithTag("field:planting-y").performTextClearance()
+        compose.onNodeWithTag("field:planting-y").performTextInput("0,7")
+        scrollToScreenTag("action:add-planting")
+        compose.onNodeWithTag("action:add-planting").performClick()
+        scrollToScreenTag("field:planting-edit:1-y")
+        compose.onNodeWithTag("field:planting-edit:1-y").assertTextContains("0,7")
+        scrollToScreenTag("map:object:area")
+        compose.onNodeWithTag("map:object:area").performClick()
+        compose.onNodeWithTag("action:menu-close").performClick()
+        val canvas = compose.onNodeWithTag("workspace:canvas")
+        val size = canvas.fetchSemanticsNode().size
+        val scale = (size.width - 36f) / 4f
+        val near = Offset(18f + 0.5f * scale, size.height - 18f - 0.5f * scale * 0.72f)
+        canvas.performTouchInput { click(near - Offset(0f, 0.4f * scale)) }
+        scrollToScreenTag("map:object:planting:0")
+        compose.onNodeWithTag("map:object:planting:0").assertIsSelected()
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rCA-w360dp-h800dp")
+    fun distantMarkersRemainIndividuallySelectable() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Separate markers")
+        scrollToScreenTag("action:area-rectangle")
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        addBed("North")
+        scrollToScreenTag("action:choose-crop")
+        compose.onNodeWithTag("action:choose-crop").performClick()
+        compose.onNodeWithTag("menu:crops").performScrollToNode(hasTestTag("crop:lettuce"))
+        compose.onNodeWithTag("crop:lettuce").performClick()
+        listOf("x" to "0,35", "y" to "0,5", "width" to "0,1", "height" to "0,1").forEach { (field, value) ->
+            scrollToScreenTag("field:planting-$field")
+            compose.onNodeWithTag("field:planting-$field").performTextInput(value)
+        }
+        scrollToScreenTag("action:add-planting")
+        compose.onNodeWithTag("action:add-planting").performClick()
+        scrollToScreenTag("field:planting-edit:0-x")
+        compose.onNodeWithTag("field:planting-edit:0-x").assertTextContains("0,35")
+        scrollToScreenTag("field:planting-x")
+        compose.onNodeWithTag("field:planting-x").performTextClearance()
+        compose.onNodeWithTag("field:planting-x").performTextInput("0,95")
+        scrollToScreenTag("field:planting-y")
+        compose.onNodeWithTag("field:planting-y").performTextClearance()
+        compose.onNodeWithTag("field:planting-y").performTextInput("0,9")
+        scrollToScreenTag("action:add-planting")
+        compose.onNodeWithTag("action:add-planting").performClick()
+        scrollToScreenTag("field:planting-edit:1-x")
+        compose.onNodeWithTag("field:planting-edit:1-x").assertTextContains("0,95")
+        scrollToScreenTag("map:object:area")
+        compose.onNodeWithTag("map:object:area").performClick()
+        compose.onNodeWithTag("action:menu-close").performClick()
+        val canvas = compose.onNodeWithTag("workspace:canvas")
+        val size = canvas.fetchSemanticsNode().size
+        val scale = (size.width - 36f) / 4f
+        fun marker(x: Float, y: Float) = Offset(18f + x * scale, size.height - 18f - y * scale * 0.72f)
+        canvas.performTouchInput { click(marker(0.35f, 0.5f) - Offset(0f, 20f * compose.density.density)) }
+        scrollToScreenTag("map:selection")
+        compose.onNodeWithTag("map:selection").assertTextContains("Plantation 1", substring = true)
+        scrollToScreenTag("map:object:planting:0")
+        compose.onNodeWithTag("map:object:planting:0").assertIsSelected()
+        compose.onNodeWithTag("action:menu-close").performClick()
+        canvas.performTouchInput { click(marker(0.95f, 0.9f) - Offset(0f, 20f * compose.density.density)) }
+        scrollToScreenTag("map:object:planting:1")
+        compose.onNodeWithTag("map:object:planting:1").assertIsSelected()
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rCA-w360dp-h800dp")
+    fun draggingArtworkMovesThePhysicalPlantingByThePointerDisplacement() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Artwork drag")
+        scrollToScreenTag("action:area-rectangle")
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        addBed("North")
+        scrollToScreenTag("action:choose-crop")
+        compose.onNodeWithTag("action:choose-crop").performClick()
+        compose.onNodeWithTag("menu:crops").performScrollToNode(hasTestTag("crop:tomatoes"))
+        compose.onNodeWithTag("crop:tomatoes").performClick()
+        listOf("x" to "0,5", "y" to "0,5", "width" to "1,5", "height" to "1,5").forEach { (field, value) ->
+            scrollToScreenTag("field:planting-$field")
+            compose.onNodeWithTag("field:planting-$field").performTextInput(value)
+        }
+        scrollToScreenTag("action:add-planting")
+        compose.onNodeWithTag("action:add-planting").performClick()
+        scrollToScreenTag("map:object:area")
+        compose.onNodeWithTag("map:object:area").performClick()
+        compose.onNodeWithTag("action:menu-close").performClick()
+        val canvas = compose.onNodeWithTag("workspace:canvas")
+        val size = canvas.fetchSemanticsNode().size
+        val scale = (size.width - 36f) / 4f
+        val center = Offset(18f + 0.5f * scale, size.height - 18f - 0.5f * scale * 0.72f)
+        val leaf = center + Offset(0.19f * 1.5f * scale, -0.67f * 1.5f * scale)
+        canvas.performTouchInput { click(leaf) }
+        canvas.performTouchInput {
+            down(leaf)
+            moveTo(leaf + Offset(0.2f * scale, 0f))
+            up()
+        }
+        compose.onNodeWithTag("action:selection-properties").performClick()
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:x"))
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,7")
+        compose.onNodeWithTag("field:inspector:y").assertTextContains("0,5")
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        compose.onNodeWithTag("workspace:undo").performClick()
+        compose.onNodeWithTag("workspace:rail:properties")
+            .performSemanticsAction(SemanticsActions.OnClick) { it() }
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:x"))
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,5")
+        compose.onNodeWithTag("action:inspector:close").performClick()
+        compose.onNodeWithTag("workspace:redo").performClick()
+        compose.onNodeWithTag("workspace:rail:properties")
+            .performSemanticsAction(SemanticsActions.OnClick) { it() }
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:x"))
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,7")
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rCA-w360dp-h800dp")
+    fun snappingAnArtworkDragUsesThePhysicalPlantingPositionNotTheFinger() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Artwork snapping")
+        scrollToScreenTag("action:area-rectangle")
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        addBed("North")
+        scrollToScreenTag("action:choose-crop")
+        compose.onNodeWithTag("action:choose-crop").performClick()
+        compose.onNodeWithTag("menu:crops").performScrollToNode(hasTestTag("crop:tomatoes"))
+        compose.onNodeWithTag("crop:tomatoes").performClick()
+        listOf("x" to "0,5", "y" to "0,5", "width" to "1,5", "height" to "1,5").forEach { (field, value) ->
+            scrollToScreenTag("field:planting-$field")
+            compose.onNodeWithTag("field:planting-$field").performTextInput(value)
+        }
+        scrollToScreenTag("action:add-planting")
+        compose.onNodeWithTag("action:add-planting").performClick()
+        scrollToScreenTag("action:grid-enable")
+        compose.onNodeWithTag("field:grid-spacing").performTextClearance()
+        compose.onNodeWithTag("field:grid-spacing").performTextInput("0,25")
+        compose.onNodeWithTag("action:grid-enable").performClick()
+        scrollToScreenTag("map:object:planting:0")
+        compose.onNodeWithTag("map:object:planting:0").performClick()
+        compose.onNodeWithTag("action:menu-close").performClick()
+        val canvas = compose.onNodeWithTag("workspace:canvas")
+        val size = canvas.fetchSemanticsNode().size
+        val scale = (size.width - 36f) / 4f
+        val center = Offset(18f + 0.5f * scale, size.height - 18f - 0.5f * scale * 0.72f)
+        val leaf = center + Offset(0.19f * 1.5f * scale, -0.67f * 1.5f * scale)
+        canvas.performTouchInput {
+            down(leaf)
+            moveTo(leaf + Offset(0.2f * scale, 0f))
+            up()
+        }
+        compose.onNodeWithTag("workspace:rail:properties")
+            .performSemanticsAction(SemanticsActions.OnClick) { it() }
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:x"))
+        compose.onNodeWithTag("field:inspector:x").assertTextContains("0,75")
+        compose.onNodeWithTag("field:inspector:y").assertTextContains("0,5")
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rCA-w360dp-h800dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun fitKeepsTallPlantArtworkClearOfTheDisplayPanelAndWorkspaceEdges() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Artwork fit")
+        scrollToScreenTag("action:area-rectangle")
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        addBed("North")
+        scrollToScreenTag("action:choose-crop")
+        compose.onNodeWithTag("action:choose-crop").performClick()
+        compose.onNodeWithTag("menu:crops").performScrollToNode(hasTestTag("crop:tomatoes"))
+        compose.onNodeWithTag("crop:tomatoes").performClick()
+        listOf("x" to "0,5", "y" to "0,5", "width" to "4", "height" to "4").forEach { (field, value) ->
+            scrollToScreenTag("field:planting-$field")
+            compose.onNodeWithTag("field:planting-$field").performTextInput(value)
+        }
+        scrollToScreenTag("action:add-planting")
+        compose.onNodeWithTag("action:add-planting").performClick()
+        scrollToScreenTag("action:fit-map")
+        compose.onNodeWithTag("action:fit-map").performClick()
+        compose.mainClock.advanceTimeBy(1000)
+        compose.waitForIdle()
+
+        val canvas = compose.onNodeWithTag("workspace:canvas")
+        val origin = canvas.fetchSemanticsNode().boundsInRoot.topLeft
+        val panel = compose.onNodeWithTag("screen:garden-maps").fetchSemanticsNode().boundsInRoot
+        val rail = compose.onNodeWithTag("workspace:rail").fetchSemanticsNode().boundsInRoot
+        val pixels = canvas.captureToImage().toPixelMap()
+        var artworkPixels = 0
+        for (x in 0 until pixels.width) for (y in 0 until pixels.height) {
+            val c = pixels[x, y]
+            val fruit = c.red > 0.7f && c.green in 0.25f..0.53f && c.blue < 0.40f
+            val stem = c.red in 0.25f..0.26f && c.green in 0.42f..0.43f && c.blue in 0.22f..0.23f
+            if (fruit || stem) {
+                artworkPixels++
+                val point = origin + Offset(x.toFloat(), y.toFloat())
+                assertTrue("Fit leaves artwork away from the screen edge: $x,$y color=$c of ${pixels.width}x${pixels.height}, panel=$panel, rail=$rail", x >= 8 && y >= 8 &&
+                    x < pixels.width - 8 && y < pixels.height - 8)
+                assertTrue("Fit leaves artwork outside the display panel: $point in $panel", !panel.contains(point))
+                assertTrue("Fit leaves artwork outside the rail: $point in $rail", !rail.contains(point))
+            }
+        }
+        assertTrue("Fitted tomato remains visible: $artworkPixels pixels", artworkPixels > 20)
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rCA-w1000dp-h700dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun fitKeepsTallPlantArtworkClearOfWideLayoutControls() {
+        fitKeepsTallPlantArtworkClearOfTheDisplayPanelAndWorkspaceEdges()
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rCA-w600dp-h350dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun fitKeepsTallPlantArtworkClearOfShortLayoutControls() {
+        fitKeepsTallPlantArtworkClearOfTheDisplayPanelAndWorkspaceEdges()
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rCA-w360dp-h800dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun rotatingThePhysicalFootprintLeavesTheIllustrationUpright() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Upright artwork")
+        scrollToScreenTag("action:area-rectangle")
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        addBed("North")
+        scrollToScreenTag("action:choose-crop")
+        compose.onNodeWithTag("action:choose-crop").performClick()
+        compose.onNodeWithTag("menu:crops").performScrollToNode(hasTestTag("crop:tomatoes"))
+        compose.onNodeWithTag("crop:tomatoes").performClick()
+        listOf("x" to "0,5", "y" to "0,5", "width" to "1,5", "height" to "0,8").forEach { (field, value) ->
+            scrollToScreenTag("field:planting-$field")
+            compose.onNodeWithTag("field:planting-$field").performTextInput(value)
+        }
+        scrollToScreenTag("action:add-planting")
+        compose.onNodeWithTag("action:add-planting").performClick()
+        scrollToScreenTag("action:fit-map")
+        compose.onNodeWithTag("action:fit-map").performClick()
+        scrollToScreenTag("map:object:area")
+        compose.onNodeWithTag("map:object:area").performClick()
+        compose.onNodeWithTag("action:menu-close").performClick()
+        fun tomatoPixels(): Set<Pair<Int, Int>> {
+            compose.mainClock.advanceTimeBy(500)
+            val pixels = compose.onNodeWithTag("workspace:canvas").captureToImage().toPixelMap()
+            return buildSet {
+                for (x in 0 until pixels.width) for (y in 0 until pixels.height) {
+                    val c = pixels[x, y]
+                    if (c.red > 0.7f && c.green in 0.25f..0.53f && c.blue < 0.40f) add(x to y)
+                }
+            }
+        }
+        val before = tomatoPixels()
+        scrollToScreenTag("map:object:planting:0")
+        compose.onNodeWithTag("map:object:planting:0").performClick()
+        compose.onNodeWithTag("workspace:rail:properties")
+            .performSemanticsAction(SemanticsActions.OnClick) { it() }
+        compose.onNodeWithTag("inspector:panel").performScrollToNode(hasTestTag("field:inspector:orientation"))
+        compose.onNodeWithTag("field:inspector:orientation").performTextClearance()
+        compose.onNodeWithTag("field:inspector:orientation").performTextInput("90")
+        compose.onNodeWithTag("action:inspector:apply").performClick()
+        scrollToScreenTag("map:object:area")
+        compose.onNodeWithTag("map:object:area").performClick()
+        compose.onNodeWithTag("action:menu-close").performClick()
+        val after = tomatoPixels()
+        assertTrue("The tomato should be visible before rotation", before.size > 20)
+        assertEquals("Rotating the footprint must not rotate or move its artwork", before, after)
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rCA-w360dp-h800dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun carrotPlantingShowsItsOwnIllustration() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Carrot artwork")
+        scrollToScreenTag("action:area-rectangle")
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        addBed("North")
+        scrollToScreenTag("action:choose-crop")
+        compose.onNodeWithTag("action:choose-crop").performClick()
+        compose.onNodeWithTag("menu:crops").performScrollToNode(hasTestTag("crop:carrots"))
+        compose.onNodeWithTag("crop:carrots").performClick()
+        listOf("x" to "0,5", "y" to "0,5", "width" to "1,5", "height" to "1,5").forEach { (field, value) ->
+            scrollToScreenTag("field:planting-$field")
+            compose.onNodeWithTag("field:planting-$field").performTextInput(value)
+        }
+        scrollToScreenTag("action:add-planting")
+        compose.onNodeWithTag("action:add-planting").performClick()
+        scrollToScreenTag("field:planting-edit:0-x")
+        compose.onNodeWithTag("field:planting-edit:0-x").assertTextContains("0,5")
+        compose.onNodeWithTag("action:menu-close").performSemanticsAction(SemanticsActions.OnClick) { it() }
+        compose.onAllNodesWithTag("screen:garden-maps").assertCountEquals(0)
+        compose.mainClock.advanceTimeBy(500)
+        val pixels = compose.onNodeWithTag("workspace:canvas").captureToImage().toPixelMap()
+        var orange = 0
+        for (x in 0 until pixels.width) for (y in 0 until pixels.height) {
+            val c = pixels[x, y]
+            if (c.red > 0.85f && c.green in 0.50f..0.65f && c.blue in 0.25f..0.40f) orange++
+        }
+        assertTrue("Carrot artwork should have a visible orange root: $orange pixels", orange > 30)
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rCA-w360dp-h800dp")
     fun tiltedPlantingHeightHandleEditsPhysicalHeight() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
         createMap("Tilted handle")

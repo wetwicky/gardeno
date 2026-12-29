@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="fr">
+    <string name="crop_name_unknown">Plante inconnue</string>
     <string name="measurement_grid_spacing">Espacement de la grille (%1$s)</string>
     <string name="measurement_grid_enable">Activer la grille de mesure</string>
     <string name="measurement_grid_disable">Désactiver la grille de mesure</string>

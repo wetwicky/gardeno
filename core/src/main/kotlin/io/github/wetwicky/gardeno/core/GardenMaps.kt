@@ -456,7 +456,9 @@ class GardenMapsService(private val repository: GardenMapsRepository? = null) {
         }
 
         require(map.plantings.all { planting ->
-            map.beds.any { it.id == planting.bedId } && CropCatalog.crops.any { it.id == planting.cropId }
+            map.beds.any { it.id == planting.bedId } &&
+                (CropCatalog.crops.any { it.id == planting.cropId } ||
+                    previous.plantings.any { it.cropId == planting.cropId })
         })
         val groupedPlantingIds = map.plantingGroups.flatMap { it.memberIds }
         require(groupedPlantingIds.distinct().size == groupedPlantingIds.size)

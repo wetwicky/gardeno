@@ -9,6 +9,9 @@ The Garden Map grass and soil textures are original procedural drawings created 
 approved “Jardin illustré” prototype A. They are part of the application source and distributed under
 [LICENSE](LICENSE); no third-party texture files or network access are required.
 
+The Garden Map Planting illustrations are original procedural vector drawings created for Gardeno and distributed
+under [LICENSE](LICENSE). They are bundled in the application and require no third-party artwork or network access.
+
 - **Frost statistics:** Environment and Climate Change Canada, Canadian Climate Normals 1991–2020, https://climate.weather.gc.ca/climate_normals/index_e.html (accessed 2026-12-13).
   Based on Environment and Climate Change Canada data.
   Contains information licensed under the Open Government Licence – Canada (https://open.canada.ca/en/open-government-licence-canada).
