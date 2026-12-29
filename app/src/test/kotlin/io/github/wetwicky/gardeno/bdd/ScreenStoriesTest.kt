@@ -694,7 +694,8 @@ class GroupRotationSteps {
         val angle = Math.toRadians(37.0)
         canvas.performTouchInput {
             down(origin + Offset(0f, -radius))
-            moveTo(origin + Offset((kotlin.math.sin(angle) * radius).toFloat(), (-kotlin.math.cos(angle) * radius).toFloat()))
+            moveTo(origin + Offset((kotlin.math.sin(angle) * radius).toFloat(),
+                (-kotlin.math.cos(angle) * radius * GardenMapCanvasViewport.GROUND_DEPTH_SCALE).toFloat()))
             up()
         }
     }
@@ -1551,8 +1552,8 @@ class PlantingOrientationSteps {
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
         val center = viewport.worldToCanvas(GardenPoint(0.5, 0.5), canvasSize)
         val density = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources.displayMetrics.density
-        val direction = Offset(0.70710677f, -0.70710677f)
-        val start = center + direction * (48f * density)
+        val direction = Offset(0.70710677f, -0.70710677f * GardenMapCanvasViewport.GROUND_DEPTH_SCALE)
+        val start = center + direction / direction.getDistance() * (48f * density)
         canvas.performTouchInput { down(start); moveTo(start + direction * (viewport.pixelsPerMeter(canvasSize) * 0.3f)); up() }
     }
 
@@ -1587,7 +1588,11 @@ class PlantingOrientationSteps {
         val center = viewport.worldToCanvas(GardenPoint(0.5, 0.5), canvasSize)
         val density = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources.displayMetrics.density
         val start = center - Offset(0f, 48f * density)
-        canvas.performTouchInput { down(start); moveTo(start - Offset(0f, viewport.pixelsPerMeter(canvasSize) * 0.3f)); up() }
+        canvas.performTouchInput {
+            down(start)
+            moveTo(start - Offset(0f, viewport.pixelsPerMeter(canvasSize) * 0.3f * GardenMapCanvasViewport.GROUND_DEPTH_SCALE))
+            up()
+        }
     }
 
     private fun dragWidth(cancel: Boolean) {
@@ -1698,7 +1703,11 @@ class PlantingOrientationSteps {
         val center = viewport.worldToCanvas(io.github.wetwicky.gardeno.core.GardenPoint(0.5, 0.5), canvasSize)
         val density = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources.displayMetrics.density
         val start = center - Offset(0f, 48f * density)
-        canvas.performTouchInput { down(start); moveTo(start - Offset(0f, viewport.pixelsPerMeter(canvasSize) * 0.4f)); up() }
+        canvas.performTouchInput {
+            down(start)
+            moveTo(start - Offset(0f, viewport.pixelsPerMeter(canvasSize) * 0.4f * GardenMapCanvasViewport.GROUND_DEPTH_SCALE))
+            up()
+        }
     }
 
     @Then("the canopy height changes and Undo restores it")
@@ -1916,11 +1925,13 @@ class GardenBoundarySteps {
 
     @When("the gardener drags near the Bed edge handle")
     fun resizeFromEnlargedTarget() {
+        compose.navigateToWorkspaceTag("action:pan-up")
+        compose.onNodeWithTag("action:pan-up").performClick()
         selectBed()
         val canvas = compose.workspaceCanvas()
         val size = canvas.fetchSemanticsNode().size
         val canvasSize = Size(size.width.toFloat(), size.height.toFloat())
-        val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
+        val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0)).panBy(Offset(0f, -32f))
         val density = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources.displayMetrics.density
         val offset = Offset(20f * density, 0f)
         val start = viewport.worldToCanvas(GardenPoint(1.25, 0.75), canvasSize) + offset
@@ -2589,6 +2600,9 @@ class GardenCanvasMovementSteps {
     fun dragAtZoom() {
         compose.navigateToWorkspaceTag("action:zoom-in")
         compose.onNodeWithTag("action:zoom-in").performClick()
+        compose.navigateToWorkspaceTag("action:pan-up")
+        compose.onNodeWithTag("action:pan-up").performClick()
+        compose.onNodeWithTag("action:pan-up").performClick()
         compose.navigateToWorkspaceTag("map:object:planting:0")
         compose.onNodeWithTag("map:object:planting:0").performClick()
         compose.navigateToWorkspaceTag("map:geometry-preview")
@@ -2597,6 +2611,7 @@ class GardenCanvasMovementSteps {
         val canvasSize = androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat())
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
             .zoomBy(1.25f, Offset(canvasSize.width / 2, canvasSize.height / 2), canvasSize)
+            .panBy(Offset(0f, -64f))
         val start = viewport.worldToCanvas(io.github.wetwicky.gardeno.core.GardenPoint(0.5, 1.0), canvasSize)
         val end = viewport.worldToCanvas(io.github.wetwicky.gardeno.core.GardenPoint(0.9, 1.0), canvasSize)
         canvas.performTouchInput { down(start); moveTo(end); up() }
