@@ -212,6 +212,9 @@ class ScreenStoriesTest {
     fun immersiveShellScenario() = runScenario("US-APP-57-immersive-shell.feature")
 
     @Test
+    fun mapGesturesScenario() = runScenario("US-APP-59-map-gestures.feature")
+
+    @Test
     fun adaptivePanelsScenario() = runScenario("US-APP-60-adaptive-panels.feature")
 
     @Test
@@ -273,6 +276,61 @@ class OverlayFitSteps {
         assertEquals(fittedBounds, compose.onNodeWithTag("action:selection-properties").fetchSemanticsNode().boundsInRoot)
         compose.openWorkspaceMenu("properties")
         compose.onNodeWithTag("field:inspector:width").assertTextContains("1")
+        ScreenScenario.completed = true
+    }
+}
+
+class MapGestureSteps {
+    private val compose get() = requireNotNull(ScreenScenario.compose)
+
+    @When("the gardener pans the shared rectangle placement canvas")
+    fun panPlacement() {
+        compose.navigateToWorkspaceTag("action:placement-area-rectangle")
+        compose.onNodeWithTag("action:placement-area-rectangle").performClick()
+        compose.onNodeWithTag("action:menu-close").performClick()
+        compose.onNodeWithTag("placement:canvas").performTouchInput {
+            down(Offset(width * 0.3f, height * 0.2f))
+            moveTo(Offset(width * 0.45f, height * 0.2f))
+        }
+    }
+
+    @Then("the workspace rail is unavailable during the gesture")
+    fun railUnavailable() {
+        compose.onNodeWithTag("workspace:rail:add").assertIsNotEnabled()
+    }
+
+    @When("the gardener cancels the map gesture")
+    fun cancelGesture() {
+        compose.onNodeWithTag("placement:canvas").performTouchInput { cancel() }
+    }
+
+    @Then("the rail is immediately available and the placement draft remains")
+    fun railAndDraftReturn() {
+        compose.onNodeWithTag("workspace:rail:add").assertIsEnabled().performClick()
+        compose.navigateToWorkspaceTag("action:placement-cancel")
+        compose.onNodeWithTag("action:placement-cancel").assertIsDisplayed()
+        ScreenScenario.completed = true
+    }
+
+    @When("the gardener drags the map across the Add command")
+    fun dragAcrossAdd() {
+        compose.navigateToWorkspaceTag("map:geometry-preview")
+        val canvas = compose.onNodeWithTag("workspace:canvas")
+        val bounds = canvas.fetchSemanticsNode().boundsInRoot
+        val target = compose.onNodeWithTag("workspace:rail:add").fetchSemanticsNode().boundsInRoot.center - bounds.topLeft
+        canvas.performTouchInput {
+            down(Offset(bounds.width * 0.25f, target.y))
+            moveTo(target)
+        }
+        compose.onNodeWithTag("workspace:rail:add").assertIsNotEnabled()
+        canvas.performTouchInput { up() }
+    }
+
+    @Then("Add remains closed and can be opened deliberately")
+    fun addRemainsAvailable() {
+        compose.onNodeWithTag("workspace:menu:add").assertDoesNotExist()
+        compose.onNodeWithTag("workspace:rail:add").assertIsEnabled().performTouchInput { click() }
+        compose.onNodeWithTag("workspace:menu:add").assertIsDisplayed()
         ScreenScenario.completed = true
     }
 }
@@ -599,6 +657,8 @@ class GroupRotationSteps {
 
     private fun turnHandle(interrupt: Boolean, cancel: Boolean = false) {
         compose.ensureInspector()
+        compose.scrollInspectorTo("field:inspector:orientation")
+        compose.onNodeWithTag("field:inspector:orientation").assertTextContains("0,0", substring = true)
         compose.navigateToWorkspaceTag("map:geometry-preview")
         val canvas = compose.workspaceCanvas()
         val size = canvas.fetchSemanticsNode().size
@@ -609,9 +669,7 @@ class GroupRotationSteps {
             down(0, origin + Offset(0f, -80f * density))
             moveTo(0, origin + Offset(80f * density, 0f))
         }
-        compose.onNodeWithTag("workspace:rail:properties")
-            .performSemanticsAction(SemanticsActions.OnClick) { it() }
-        compose.onNodeWithTag("field:inspector:orientation").assertTextContains("0,0", substring = true)
+        compose.onNodeWithTag("workspace:rail:properties").assertIsNotEnabled()
         canvas.performTouchInput {
             if (interrupt) {
                 down(1, origin + Offset(0f, -40f * density))
@@ -1540,11 +1598,9 @@ class PlantingOrientationSteps {
         val center = viewport.worldToCanvas(io.github.wetwicky.gardeno.core.GardenPoint(0.5, 0.5), canvasSize)
         val density = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources.displayMetrics.density
         val start = center + Offset(48f * density, 0f)
-        canvas.performTouchInput {
-            down(start)
-            moveTo(start + Offset(viewport.pixelsPerMeter(canvasSize) * 0.4f, 0f))
-            if (cancel) cancel() else up()
-        }
+        canvas.performTouchInput { down(start); moveTo(start + Offset(viewport.pixelsPerMeter(canvasSize) * 0.4f, 0f)) }
+        compose.onNodeWithTag("workspace:rail:properties").assertIsNotEnabled()
+        canvas.performTouchInput { if (cancel) cancel() else up() }
     }
 
     @When("the gardener drags the canopy width handle")
@@ -1610,7 +1666,9 @@ class PlantingOrientationSteps {
         val viewport = GardenMapCanvasViewport(GardenMapWorldBounds(0.0, 0.0, 4.0, 3.0))
         val center = viewport.worldToCanvas(io.github.wetwicky.gardeno.core.GardenPoint(0.5, 0.5), canvasSize)
         val density = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources.displayMetrics.density
-        canvas.performTouchInput { down(center + Offset(0f, -96f * density)); moveTo(center + Offset(96f * density, 0f)); up() }
+        canvas.performTouchInput { down(center + Offset(0f, -96f * density)); moveTo(center + Offset(96f * density, 0f)) }
+        compose.onNodeWithTag("workspace:rail:properties").assertIsNotEnabled()
+        canvas.performTouchInput { up() }
     }
 
     @Then("the Planting angle changes and Undo restores it")
@@ -1698,7 +1756,9 @@ class GardenBoundarySteps {
         if (zoom) viewport = viewport.zoomBy(1.25f, Offset(canvasSize.width / 2, canvasSize.height / 2), canvasSize)
         val start = viewport.worldToCanvas(GardenPoint(1.25, 1.25), canvasSize)
         val end = viewport.worldToCanvas(GardenPoint(1.65, 1.65), canvasSize)
-        canvas.performTouchInput { down(start); moveTo(end); if (cancelGesture) cancel() else up() }
+        canvas.performTouchInput { down(start); moveTo(end) }
+        compose.onNodeWithTag("workspace:rail:properties").assertIsNotEnabled()
+        canvas.performTouchInput { if (cancelGesture) cancel() else up() }
     }
 
     @When("the gardener drags the Bed corner diagonally")
