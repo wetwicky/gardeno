@@ -131,6 +131,47 @@ class GardenMapsScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "fr-rCA-w1000dp-h700dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun tiltedIrregularBedKeepsSoilInsideItsProjectedBoundary() {
+        compose.onNodeWithTag("tab:garden-maps").performClick()
+        createMap("Tilted soil")
+        scrollToScreenTag("action:area-rectangle")
+        compose.onNodeWithTag("action:area-rectangle").performClick()
+        scrollToScreenTag("action:placement-bed-polygon")
+        compose.onNodeWithTag("action:placement-bed-polygon").performClick()
+        scrollToScreenTag("field:placement-name")
+        compose.onNodeWithTag("field:placement-name").performTextInput("Triangle")
+        scrollToScreenTag("placement:canvas")
+        val canvas = compose.onNodeWithTag("placement:canvas")
+        val size = canvas.fetchSemanticsNode().size
+        val scale = (size.width - 36f) / 4f
+        fun ground(x: Float, y: Float) = Offset(18f + x * scale, size.height - 18f - y * scale * 0.72f)
+        listOf(ground(0.5f, 1f), ground(1.5f, 1f), ground(1f, 2f)).forEach { point ->
+            canvas.performTouchInput { click(point) }
+        }
+        scrollToScreenTag("action:placement-finish")
+        compose.onNodeWithTag("action:placement-finish").assertIsEnabled().performClick()
+        compose.onNodeWithTag("action:menu-close").performClick()
+        compose.mainClock.advanceTimeBy(1000)
+        compose.waitForIdle()
+
+        val pixels = compose.onNodeWithTag("workspace:canvas").captureToImage().toPixelMap()
+        fun soilPixelsAt(point: Offset): Int {
+            var count = 0
+            for (x in point.x.toInt() - 4..point.x.toInt() + 4) {
+                for (y in point.y.toInt() - 4..point.y.toInt() + 4) {
+                    val color = pixels[x, y]
+                    if (color.red in 0.68f..0.80f && color.green in 0.47f..0.62f && color.blue in 0.31f..0.47f) count++
+                }
+            }
+            return count
+        }
+        assertTrue("The projected triangle must contain soil", soilPixelsAt(ground(0.9f, 1.3f)) > 40)
+        assertEquals("Soil must not spill beyond the projected triangle", 0, soilPixelsAt(ground(1.4f, 1.7f)))
+    }
+
+    @Test
     fun immersiveWorkspaceKeepsCanvasAndRecoveryControlsOutsideDeliberateMenus() {
         compose.onNodeWithTag("tab:garden-maps").performClick()
 
