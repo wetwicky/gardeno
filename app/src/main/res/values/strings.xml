@@ -45,6 +45,7 @@
     <string name="garden_workspace_rail_display_description">Display: adjust the grid and map view</string>
     <string name="garden_workspace_empty_invitation">Add a Growing Area to begin planning this Garden Map.</string>
     <string name="garden_workspace_select_object">Choose an object from Objects to view its properties.</string>
+    <string name="garden_workspace_placement_blocks_selection">Finish or cancel the placement before selecting or editing another object.</string>
     <string name="garden_workspace_close_menu">Close menu</string>
     <string name="garden_map_name">Map name</string>
     <string name="garden_map_create">Create map</string>

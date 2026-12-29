@@ -43,6 +43,7 @@
     <string name="garden_workspace_rail_display_description">Affichage : régler la grille et le cadrage du plan</string>
     <string name="garden_workspace_empty_invitation">Ajoutez une surface de culture pour commencer à aménager ce plan de jardin.</string>
     <string name="garden_workspace_select_object">Choisissez un objet dans Objets pour afficher ses propriétés.</string>
+    <string name="garden_workspace_placement_blocks_selection">Terminez ou annulez le placement avant de sélectionner ou de modifier un autre objet.</string>
     <string name="garden_workspace_close_menu">Fermer le menu</string>
     <string name="garden_map_name">Nom du plan</string>
     <string name="garden_map_create">Créer un plan</string>

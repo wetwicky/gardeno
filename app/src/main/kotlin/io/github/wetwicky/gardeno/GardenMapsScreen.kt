@@ -853,7 +853,12 @@ fun GardenMapsScreen(
                         }
                     }
                 }
-                if (activeWorkspaceMenu == "properties" &&
+                if (placementKind != null && activeWorkspaceMenu in setOf("objects", "properties")) {
+                    Text(
+                        stringResource(R.string.garden_workspace_placement_blocks_selection),
+                        modifier = Modifier.testTag("workspace:placement-selection-blocked"),
+                    )
+                } else if (activeWorkspaceMenu == "properties" &&
                     (selectedMap == null || (selectedObjectKey.isEmpty() && !multiMode))
                 ) {
                     Text(
@@ -1483,12 +1488,14 @@ fun GardenMapsScreen(
                     Box {
                         Button(
                             onClick = { chooserExpanded = true },
+                            enabled = placementKind == null,
                             modifier = Modifier.testTag("action:select-object"),
                         ) { Text(stringResource(R.string.garden_map_select_object)) }
                         DropdownMenu(expanded = chooserExpanded, onDismissRequest = { chooserExpanded = false }) {
                             overlappingCandidates.forEach { candidate ->
                                 DropdownMenuItem(
                                     text = { Text(gardenMapObjectLabel(map, candidate)) },
+                                    enabled = placementKind == null,
                                     onClick = {
                                         requestSelection(PendingSelection(map.id, candidate.key, overlappingCandidates))
                                     },
@@ -1511,6 +1518,7 @@ fun GardenMapsScreen(
                             onClick = {
                                 requestSelection(PendingSelection(map.id, item.key, emptyList()))
                             },
+                            enabled = placementKind == null,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer
                                 else MaterialTheme.colorScheme.secondaryContainer,
