@@ -22,6 +22,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -81,28 +82,45 @@ class GardenMapsScreenTest {
             "plans" to "Plans : choisir ou créer un plan de jardin",
             "display" to "Affichage : régler la grille et le cadrage du plan",
         )
-        entries.forEach { (menu, description) ->
+        val rail = compose.onNodeWithTag("workspace:rail")
+        entries.forEachIndexed { index, (menu, description) ->
+            if (index == 3) {
+                compose.onNodeWithTag("workspace:rail:add").performTouchInput { swipeUp() }
+                val scrollRange = rail.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+                assertTrue(
+                    "Rail did not scroll: ${scrollRange.value()} of ${scrollRange.maxValue()}, " +
+                        "viewport ${rail.fetchSemanticsNode().boundsInRoot}, " +
+                        "Add ${compose.onNodeWithTag("workspace:rail:add").fetchSemanticsNode().boundsInRoot}",
+                    scrollRange.value() > 0f,
+                )
+                rail.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 240f) }
+                val endRange = rail.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+                assertEquals(240f, endRange.value(), 0.01f)
+            }
             val entry = compose.onNodeWithTag("workspace:rail:$menu")
             assertEquals(
                 description,
                 entry.fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single(),
             )
+            val entryNode = entry.fetchSemanticsNode()
             assertTrue(
-                "Rail command $menu has a 48dp touch target",
-                entry.fetchSemanticsNode().size.height >= 48f *
+                "Rail command $menu is only ${entryNode.size.height}px tall at ${entryNode.boundsInRoot}",
+                entryNode.size.height >= 48f *
                     androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
                         .resources.displayMetrics.density,
             )
             assertTrue(
-                "Rail command $menu is wide enough to tap",
-                entry.fetchSemanticsNode().size.width >= 48f *
+                "Rail command $menu is only ${entryNode.size.width}px wide at ${entryNode.boundsInRoot}",
+                entryNode.size.width >= 48f *
                     androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
                         .resources.displayMetrics.density,
             )
         }
 
-        val rail = compose.onNodeWithTag("workspace:rail")
         assertTrue(rail.fetchSemanticsNode().config.contains(SemanticsActions.ScrollBy))
+        rail.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -240f) }
+        compose.onNodeWithTag("workspace:rail:add").performTouchInput { click() }
+        compose.onNodeWithTag("workspace:menu:add").assertIsDisplayed()
         val fadedEntry = compose.onNodeWithTag("workspace:rail:objects")
         fadedEntry.performTouchInput { click() }
         compose.onNodeWithTag("workspace:menu:objects").assertDoesNotExist()
