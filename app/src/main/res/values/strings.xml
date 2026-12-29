@@ -106,6 +106,7 @@
     <string name="garden_map_invalid_geometry">This outline is invalid or a Bed would lie outside the Growing Area.</string>
     <string name="garden_map_preview_description">Scaled outline for %1$s</string>
     <string name="garden_map_canvas_description">Interactive map %1$s, zoom %2$d percent. Guidance markings are not selectable.</string>
+    <string name="garden_map_marker_description">Planting markers: %1$s. Select individual plantings from Objects.</string>
     <string name="selected_planting_footprint">Selected physical footprint: %1$s.</string>
     <string name="selected_planting_no_guidance">No spacing guidance supplied.</string>
     <string name="selected_planting_guidance">Supplied directional spacing guidance shown.</string>
