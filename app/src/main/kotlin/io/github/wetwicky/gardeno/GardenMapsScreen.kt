@@ -1,12 +1,14 @@
 package io.github.wetwicky.gardeno
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,9 +16,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -47,6 +51,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -62,12 +68,21 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -119,6 +134,100 @@ private class WorkspacePlacementCanvas {
     var highlights by mutableStateOf(emptySet<GardenMapObjectReference>())
     var onTap: (Offset, Size) -> Unit = { _, _ -> }
     var onViewportChanged: (GardenMapCanvasViewport) -> Unit = {}
+}
+
+private data class WorkspaceRailItem(
+    val menu: String,
+    val label: Int,
+    val description: Int,
+)
+
+private val workspaceRailItems = listOf(
+    WorkspaceRailItem("add", R.string.garden_workspace_menu_add, R.string.garden_workspace_rail_add_description),
+    WorkspaceRailItem(
+        "properties",
+        R.string.garden_workspace_menu_properties,
+        R.string.garden_workspace_rail_properties_description,
+    ),
+    WorkspaceRailItem("objects", R.string.garden_workspace_menu_objects, R.string.garden_workspace_rail_objects_description),
+    WorkspaceRailItem("plans", R.string.garden_workspace_menu_plans, R.string.garden_workspace_rail_plans_description),
+    WorkspaceRailItem(
+        "display",
+        R.string.garden_workspace_menu_display,
+        R.string.garden_workspace_rail_display_description,
+    ),
+)
+
+@Composable
+private fun WorkspaceRailPictogram(menu: String, tint: Color) {
+    Canvas(Modifier.size(24.dp)) {
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val unit = size.minDimension
+        val stroke = unit * 0.09f
+        when (menu) {
+            "add" -> {
+                drawLine(tint, Offset(center.x, unit * 0.16f), Offset(center.x, unit * 0.84f), stroke)
+                drawLine(tint, Offset(unit * 0.16f, center.y), Offset(unit * 0.84f, center.y), stroke)
+            }
+            "properties" -> {
+                drawCircle(tint, unit * 0.31f, center, style = Stroke(stroke))
+                drawCircle(tint, unit * 0.1f, center)
+                for (index in 0 until 8) {
+                    val angle = Math.PI * index / 4.0
+                    val inner = unit * 0.33f
+                    val outer = unit * 0.45f
+                    drawLine(
+                        tint,
+                        Offset(center.x + kotlin.math.cos(angle).toFloat() * inner, center.y + kotlin.math.sin(angle).toFloat() * inner),
+                        Offset(center.x + kotlin.math.cos(angle).toFloat() * outer, center.y + kotlin.math.sin(angle).toFloat() * outer),
+                        stroke,
+                    )
+                }
+            }
+            "objects" -> {
+                drawRect(
+                    tint,
+                    topLeft = Offset(unit * 0.15f, unit * 0.2f),
+                    size = Size(unit * 0.48f, unit * 0.55f),
+                    style = Stroke(stroke),
+                )
+                drawRect(
+                    tint,
+                    topLeft = Offset(unit * 0.38f, unit * 0.34f),
+                    size = Size(unit * 0.46f, unit * 0.48f),
+                    style = Stroke(stroke),
+                )
+            }
+            "plans" -> {
+                val path = Path().apply {
+                    moveTo(unit * 0.15f, unit * 0.23f)
+                    lineTo(unit * 0.42f, unit * 0.14f)
+                    lineTo(unit * 0.61f, unit * 0.24f)
+                    lineTo(unit * 0.85f, unit * 0.16f)
+                    lineTo(unit * 0.85f, unit * 0.77f)
+                    lineTo(unit * 0.61f, unit * 0.86f)
+                    lineTo(unit * 0.42f, unit * 0.76f)
+                    lineTo(unit * 0.15f, unit * 0.84f)
+                    close()
+                    moveTo(unit * 0.42f, unit * 0.14f)
+                    lineTo(unit * 0.42f, unit * 0.76f)
+                    moveTo(unit * 0.61f, unit * 0.24f)
+                    lineTo(unit * 0.61f, unit * 0.86f)
+                }
+                drawPath(path, tint, style = Stroke(stroke))
+            }
+            else -> {
+                val eye = Path().apply {
+                    moveTo(unit * 0.1f, center.y)
+                    cubicTo(unit * 0.3f, unit * 0.2f, unit * 0.7f, unit * 0.2f, unit * 0.9f, center.y)
+                    cubicTo(unit * 0.7f, unit * 0.8f, unit * 0.3f, unit * 0.8f, unit * 0.1f, center.y)
+                    close()
+                }
+                drawPath(eye, tint, style = Stroke(stroke))
+                drawCircle(tint, unit * 0.13f, center)
+            }
+        }
+    }
 }
 
 @Composable
@@ -213,6 +322,12 @@ fun GardenMapsScreen(
     var additionalWorkspacePointerDetected by remember(selectedMapId) { mutableStateOf(false) }
     val lifecycleOwner = LocalLifecycleOwner.current
     val workspaceMenuScrollState = rememberScrollState()
+    val workspaceRailScrollState = rememberScrollState()
+    var workspaceRailViewportHeight by remember { mutableStateOf(0) }
+    val workspaceRailRowHeight = with(LocalDensity.current) { 56.dp.toPx() }
+    val workspaceRailItemSpacing = with(LocalDensity.current) { 4.dp.toPx() }
+    val workspaceRailCenterPadding =
+        ((workspaceRailViewportHeight - workspaceRailRowHeight) / 2f - workspaceRailItemSpacing).coerceAtLeast(0f)
     LaunchedEffect(activeWorkspaceMenu) { workspaceMenuScrollState.scrollTo(0) }
     LaunchedEffect(selectedMapId, selectedObjectKey, inspectorVisible) {
         if (selectedMapId == null || selectedObjectKey.isEmpty() || inspectorVisible) {
@@ -541,23 +656,82 @@ fun GardenMapsScreen(
         Column(
             modifier = Modifier.align(Alignment.CenterEnd)
                 .onSizeChanged { workspaceRailWidth = it.width }
-                .padding(end = 8.dp)
+                .width(160.dp)
+                .heightIn(max = minOf(720, (LocalConfiguration.current.screenHeightDp - 192).coerceAtLeast(140)).dp)
+                .onSizeChanged { workspaceRailViewportHeight = it.height }
+                .verticalScroll(workspaceRailScrollState)
+                .padding(end = 20.dp)
                 .testTag("workspace:rail"),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            listOf(
-                "add" to R.string.garden_workspace_menu_add,
-                "properties" to R.string.garden_workspace_menu_properties,
-                "objects" to R.string.garden_workspace_menu_objects,
-                "plans" to R.string.garden_workspace_menu_plans,
-                "display" to R.string.garden_workspace_menu_display,
-            ).forEach { (menu, label) ->
-                TextButton(
-                    onClick = { openWorkspaceMenu(menu) },
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("workspace:rail:$menu")
-                        .semantics { selected = activeWorkspaceMenu == menu },
-                ) { Text(stringResource(label)) }
+            Spacer(Modifier.height(with(LocalDensity.current) { workspaceRailCenterPadding.toDp() }))
+            workspaceRailItems.forEachIndexed { index, item ->
+                val center = workspaceRailCenterPadding + workspaceRailItemSpacing +
+                    index * (workspaceRailRowHeight + workspaceRailItemSpacing) + workspaceRailRowHeight / 2f -
+                    workspaceRailScrollState.value
+                val centerSpan = ((workspaceRailViewportHeight - workspaceRailRowHeight) / 2f).coerceAtLeast(1f)
+                val distanceFromCenter = (kotlin.math.abs(center - workspaceRailViewportHeight / 2f) / centerSpan)
+                    .coerceIn(0f, 1.5f)
+                val opacity = (1f - distanceFromCenter).coerceIn(0f, 1f)
+                val displacement = with(LocalDensity.current) {
+                    (distanceFromCenter.coerceAtMost(1f) * distanceFromCenter.coerceAtMost(1f) * 18.dp.toPx()).toInt()
+                }
+                val menuLabel = stringResource(item.label)
+                val description = stringResource(item.description)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .offset { IntOffset(displacement, 0) }
+                        .graphicsLayer { alpha = opacity }
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
+                        .border(
+                            1.dp,
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                            androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+                        )
+                        .pointerInput(item.menu, opacity) {
+                            detectTapGestures(onTap = {
+                                if (opacity >= 0.2f) openWorkspaceMenu(item.menu)
+                            })
+                        }
+                        .onKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyUp &&
+                                (event.key == Key.Enter || event.key == Key.DirectionCenter || event.key == Key.Spacebar)
+                            ) {
+                                openWorkspaceMenu(item.menu)
+                                true
+                            } else false
+                        }
+                        .semantics(mergeDescendants = true) {
+                            contentDescription = description
+                            selected = activeWorkspaceMenu == item.menu
+                            role = Role.Button
+                            onClick(label = description) {
+                                openWorkspaceMenu(item.menu)
+                                true
+                            }
+                        }
+                        .focusable()
+                        .testTag("workspace:rail:${item.menu}"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        WorkspaceRailPictogram(item.menu, MaterialTheme.colorScheme.onSurface)
+                        Text(
+                            menuLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
+            Spacer(Modifier.height(with(LocalDensity.current) { workspaceRailCenterPadding.toDp() }))
         }
         if (activeWorkspaceMenu != null || placementKind != null) {
             Column(
