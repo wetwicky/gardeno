@@ -37,7 +37,9 @@ Feature: Reshape Garden Map boundaries
 
   Scenario: Boundary handles use real-world dimensions when zoomed
     Given the gardener has a Garden Map named "Zoom boundary garden" with a Growing Area, Bed, and Planting
-    When the gardener zooms in and resizes the Bed by half a metre
+    When the gardener zooms in before resizing the Bed
+    And the gardener pans up to keep the Bed visible
+    And the gardener resizes the Bed by half a metre
     Then the Bed width is one and a half metres
 
   Scenario: A handle can be grabbed outside its visible dot
