@@ -27,7 +27,7 @@ Keep it simple, with a clean interface that is easy to test automatically.
 - See personalized sowing and planting windows for those crops.
 - Export those dates as ICS.
 - Create named Garden Maps with real-world Growing Areas and separate editable Beds.
-- Place individual catalog crops by center coordinates inside a Bed. Enter custom, unsourced mature-canopy width and height; the scaled map shows physical-footprint warnings without preventing automatic saving. Map plantings remain independent of calendar selections.
+- Place individual catalog crops by center coordinates inside a Bed. Enter custom, unsourced mature-canopy width and height; the scaled map shows physical-footprint warnings without preventing automatic saving. Warning badges use an exclamation mark as well as color, and the canvas describes warnings for accessibility. Map plantings remain independent of calendar selections.
 - Create rows or grids with a crop, first-plant coordinates, count, directional spacing and orientation. Edit a group together or adjust individual members; custom or source-attributed guidance is advisory, and group guidance can be applied to all members. No crop-pair compatibility is inferred.
 - Select Garden Map objects before dragging them, or use the inspector's exact coordinates. Moving a Growing Area, Bed or Planting Group carries its contents; completed moves autosave and support Undo and Redo.
 - Enable the optional measurement grid and choose its spacing to snap canvas moves and boundary or Planting resize handles; it is off by default. Exact numeric controls remain available.
@@ -41,7 +41,7 @@ Keep it simple, with a clean interface that is easy to test automatically.
 - Use the Add palette to preview rectangles, traced polygons, Plantings, or row/grid Groups; Finish saves one undoable edit, while Cancel, switching maps, or leaving the app discards the preview. Exact coordinate entry is also available.
 - Confirm deletion or detach Group members without moving the others. The inspector distinguishes Layout Capacity from Active Member Count, confirms removal of occupied positions when capacity shrinks, and offers a confirmed, undoable layout reset.
 - Use Move to Bed for an independent Planting or whole Group on the same map. Choose a destination and preview by tapping or entering coordinates; Finish commits one undoable edit and Cancel discards it. Detach a Group member before moving it independently.
-- Optionally enter per-planting in-row and between-row guidance, its growing method, harvest stage, and source attribution. Purple dashed advisory distances are distinct from the physical footprint and do not imply crop compatibility. Entries are custom and any source is gardener-supplied, not verified; no crop defaults are supplied.
+- Optionally enter per-planting in-row and between-row guidance, its growing method, harvest stage, and source attribution. Select a Planting, Group, or multiple objects to reveal the selected Plantings' physical footprints and supplied purple dashed advisory distances. Guidance is distinct from the footprint and does not imply crop compatibility. Entries are custom and any source is gardener-supplied, not verified; no crop defaults are supplied.
 - Calendar workflows use BDD scenarios and TDD unit coverage; Garden Maps use focused domain, persistence, and Compose tests.
 
 The in-app language for the pilot is French.
