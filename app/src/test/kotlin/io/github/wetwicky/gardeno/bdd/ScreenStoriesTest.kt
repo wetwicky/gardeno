@@ -254,6 +254,28 @@ class MapGestureSteps {
         compose.onNodeWithTag("action:placement-cancel").assertIsDisplayed()
         ScreenScenario.completed = true
     }
+
+    @When("the gardener drags the map across the Plans command")
+    fun dragAcrossPlans() {
+        compose.navigateToWorkspaceTag("map:geometry-preview")
+        val canvas = compose.onNodeWithTag("workspace:canvas")
+        val bounds = canvas.fetchSemanticsNode().boundsInRoot
+        val target = compose.onNodeWithTag("workspace:rail:plans").fetchSemanticsNode().boundsInRoot.center - bounds.topLeft
+        canvas.performTouchInput {
+            down(Offset(bounds.width * 0.25f, target.y))
+            moveTo(target)
+        }
+        compose.onNodeWithTag("workspace:rail:plans").assertIsNotEnabled()
+        canvas.performTouchInput { up() }
+    }
+
+    @Then("Plans remains closed and can be opened deliberately")
+    fun plansRemainsAvailable() {
+        compose.onNodeWithTag("field:map-name").assertDoesNotExist()
+        compose.onNodeWithTag("workspace:rail:plans").assertIsEnabled().performClick()
+        compose.onNodeWithTag("field:map-name").assertIsDisplayed()
+        ScreenScenario.completed = true
+    }
 }
 
 class ImmersiveWorkspaceSteps {
