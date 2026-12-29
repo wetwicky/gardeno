@@ -201,7 +201,7 @@ class GardenMapsScreenTest {
             down(Offset(width * 0.3f, height * 0.2f))
             moveTo(Offset(width * 0.45f, height * 0.2f))
         }
-        compose.onNodeWithTag("workspace:rail:plans").assertIsNotEnabled()
+        compose.onNodeWithTag("workspace:rail:add").assertIsNotEnabled()
         compose.mainClock.autoAdvance = false
         try {
             canvas.performTouchInput { up() }
@@ -209,12 +209,12 @@ class GardenMapsScreenTest {
             org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
                 .idleFor(50, java.util.concurrent.TimeUnit.MILLISECONDS)
             compose.mainClock.advanceTimeBy(48)
-            compose.onNodeWithTag("workspace:rail:plans").assertIsEnabled()
+            compose.onNodeWithTag("workspace:rail:add").assertIsEnabled()
                 .performTouchInput { click() }
             org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
                 .idleFor(50, java.util.concurrent.TimeUnit.MILLISECONDS)
             compose.mainClock.advanceTimeBy(48)
-            compose.onNodeWithTag("field:map-name").assertIsDisplayed()
+            compose.onNodeWithTag("workspace:menu:add").assertIsDisplayed()
         } finally {
             compose.mainClock.autoAdvance = true
         }
